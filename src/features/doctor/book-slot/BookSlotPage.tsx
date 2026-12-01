@@ -60,6 +60,9 @@ import { getDoctorAvailability, SlotGroup } from '../doctorService'
 
 const cleanGroupLabel = (label: string) => label.replace(/\s*\(.*\)\s*$/, '')
 
+/** Video visits are not offered in this phase: the Video option is shown greyed out and cannot be picked. */
+const VIDEO_BOOKING_ENABLED = false
+
 export default function BookSlotPage() {
 	const navigation = useNavigation<NavigationProp<AppStackParamList>>()
 	const route = useRoute<RouteProp<AppStackParamList, typeof ROUTES.STACK.DOCTOR_BOOK_SLOT>>()
@@ -71,7 +74,8 @@ export default function BookSlotPage() {
 	// A clinic picked on the doctor profile (or the only clinic there is) is final: don't ask again.
 	const clinicLocked = !!route.params.hospitalSelected || hospitals.length <= 1
 
-	const [mode, setMode] = useState<AppointmentModeKey>(route.params.mode || 'clinic')
+	// Video visits cannot be booked yet (VIDEO_BOOKING_ENABLED), so a booking always starts as an in-clinic one.
+	const [mode, setMode] = useState<AppointmentModeKey>(VIDEO_BOOKING_ENABLED ? route.params.mode || 'clinic' : 'clinic')
 	const [selectedHospital, setSelectedHospital] = useState<string | null>(
 		route.params.hospitalId || primary?.hospital.id || null
 	)
@@ -219,7 +223,7 @@ export default function BookSlotPage() {
 
 	const switchMode = (next: AppointmentModeKey) => {
 		if (next === mode) return
-		if (next === 'video' && !videoFee) return
+		if (next === 'video' && (!VIDEO_BOOKING_ENABLED || !videoFee)) return
 		autoPickRef.current = true
 		setMode(next)
 		setSelectedTime(null)
@@ -317,9 +321,9 @@ export default function BookSlotPage() {
 							},
 							{
 								value: 'video',
-								label: `Video${videoFee ? ` · ${formatInr(videoFee)}` : ''}`,
+								label: VIDEO_BOOKING_ENABLED ? `Video${videoFee ? ` · ${formatInr(videoFee)}` : ''}` : 'Video · Coming soon',
 								icon: 'video-outline',
-								disabled: !videoFee,
+								disabled: !VIDEO_BOOKING_ENABLED || !videoFee,
 							},
 						]}
 					/>
