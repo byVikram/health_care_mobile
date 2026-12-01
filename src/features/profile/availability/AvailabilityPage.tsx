@@ -227,10 +227,21 @@ function DoctorAvailabilityPage() {
 
 	const saveOverride = async (o: Pick<DateOverride, 'date' | 'off' | 'ranges' | 'note'>) => {
 		try {
+			const usual = week ? dayRanges(week[parseIsoDate(o.date).getDay()]) : []
 			if (pickedOverride) await deleteRows(pickedOverride.ids)
-			await createDoctorOverride(
-				doctorOverridePayload(placeId, mode, o, week ? dayRanges(week[parseIsoDate(o.date).getDay()]) : [])
-			)
+			try {
+				await createDoctorOverride(doctorOverridePayload(placeId, mode, o, usual))
+			} catch (e) {
+				// the old rows are already gone: put the day back as it was, so a failed save does not lose it
+				if (pickedOverride) {
+					try {
+						await createDoctorOverride(doctorOverridePayload(placeId, mode, pickedOverride, usual))
+					} catch {
+						// nothing more to do: the error below is shown and the list is reloaded
+					}
+				}
+				throw e
+			}
 			Toast.show({ type: 'success', text1: 'Special day saved' })
 		} catch (e) {
 			showStatusModal({
@@ -425,7 +436,7 @@ function DoctorAvailabilityPage() {
 									overrides={overrides}
 									selected={pickedDate ?? undefined}
 									kindOf={kindOfOverride}
-									onPick={(iso) => setPickedDate(pickedDate === iso ? null : iso)}
+									onPick={setPickedDate}
 								/>
 								{pickedDate ? (
 									<OverridePanel

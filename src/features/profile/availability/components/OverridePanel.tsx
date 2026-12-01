@@ -4,7 +4,7 @@
 
 import React, { useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
-import { AppButton, AppInfoBanner, AppRadioCard } from '../../../../components/common'
+import { AppButton, AppRadioCard } from '../../../../components/common'
 import { APP_COLORS } from '../../../../config/theme'
 import {
 	DAY_SHORT,
@@ -32,8 +32,6 @@ export type OverridePanelProps = {
 	offLabel: string
 	/** The weekly ranges that apply on a date (YYYY-MM-DD). Given = the "Take a break" option is offered. */
 	weeklyRanges?: (iso: string) => TimeRange[]
-	/** Confirmed visits already booked on the date: shows a warning when there are some. */
-	booked?: number
 	onSave: (o: Pick<DateOverride, 'date' | 'off' | 'ranges'>) => Promise<void>
 	/** Remove the special day (only offered when the date has one). */
 	onRemove?: () => void
@@ -44,15 +42,7 @@ const dateLabel = (iso: string) => {
 	return `${DAY_SHORT[d.getDay()]} ${d.getDate()} ${d.toLocaleString('en-GB', { month: 'short' })}`
 }
 
-export function OverridePanel({
-	date,
-	initial,
-	offLabel,
-	weeklyRanges,
-	booked = 0,
-	onSave,
-	onRemove,
-}: OverridePanelProps) {
+export function OverridePanel({ date, initial, offLabel, weeklyRanges, onSave, onRemove }: OverridePanelProps) {
 	// A date that already has a special day opens on its own kind with its own times: a break shows the time that is cut out of the usual hours,
 	// different hours show the hours that are open.
 	const usual = weeklyRanges?.(date) ?? []
@@ -132,15 +122,6 @@ export function OverridePanel({
 					onPress={() => setMode('hours')}
 				/>
 			</View>
-
-			{booked > 0 && (
-				<AppInfoBanner
-					tone="warning"
-					icon="alert-outline"
-					title={`${booked} booked visit${booked > 1 ? 's' : ''} on this date`}
-					subtitle="Already booked visits stay. This only stops new bookings, so cancel or reschedule them from Bookings."
-				/>
-			)}
 
 			{mode === 'break' && (
 				<>
