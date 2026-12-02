@@ -112,7 +112,15 @@ export default function PersonalDetailsPage() {
 					/>
 				)
 			case 'readonly':
-				return <AppFormField key={key} label={label} value={(value as string) || '—'} editable={false} />
+				return (
+					<AppFormField
+						key={key}
+						label={label}
+						required={required}
+						value={(value as string) || '—'}
+						editable={false}
+					/>
+				)
 			case 'document':
 				return (
 					<AppDocumentRow
