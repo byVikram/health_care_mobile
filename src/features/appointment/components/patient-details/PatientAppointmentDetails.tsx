@@ -380,7 +380,7 @@ export default function PatientAppointmentDetails({ appointmentId }: { appointme
 					<AppInfoBanner
 						tone="danger"
 						size="prominent"
-						icon="close"
+						icon={null}
 						eyebrow="Cancelled"
 						title={`${isVideo ? 'Video call' : 'Appointment'} with ${doctorName}`}
 						subtitle={refundCopy}
@@ -391,7 +391,7 @@ export default function PatientAppointmentDetails({ appointmentId }: { appointme
 				{statusReason && (
 					<AppInfoBanner
 						tone={isCancelled ? 'danger' : 'warning'}
-						icon={isCancelled ? 'close' : 'calendar-clock'}
+						icon={null}
 						title={statusReason.title}
 						subtitle={statusReason.reason}
 						style={styles.bannerTop}
@@ -401,7 +401,7 @@ export default function PatientAppointmentDetails({ appointmentId }: { appointme
 				{needsNewTime && (
 					<AppInfoBanner
 						tone="warning"
-						icon="calendar-clock"
+						icon={null}
 						title="Your doctor asked you to choose a new time"
 						subtitle={`${doctorName} can’t keep this slot. Pick a new time that suits you; your booking and fee stay the same.`}
 						action={{ label: 'Choose a new time', onPress: openReschedule }}
@@ -438,7 +438,7 @@ export default function PatientAppointmentDetails({ appointmentId }: { appointme
 				{live && payment === 'pending' && (
 					<AppInfoBanner
 						tone="warning"
-						icon="clock-outline"
+						icon={null}
 						title="Payment pending"
 						subtitle={
 							fee
@@ -464,7 +464,7 @@ export default function PatientAppointmentDetails({ appointmentId }: { appointme
 				{isCompleted && (
 					<AppInfoBanner
 						tone="success"
-						icon="check"
+						icon={null}
 						title="Visit completed"
 						subtitle="Your prescription and notes are in the visit summary."
 						action={{ label: 'View', onPress: goSummary }}

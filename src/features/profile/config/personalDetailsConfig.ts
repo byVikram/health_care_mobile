@@ -134,7 +134,7 @@ export const PERSONAL_DETAILS_CONFIG: Record<HubRole, PersonalDetailsConfig> = {
 			{ key: 'basic', title: 'Basic details', fields: ['name', 'gender', 'dob', 'maritalStatus'] },
 			CONTACT_CARD,
 		],
-		required: ['name', 'gender', 'dob'],
+		required: ['name', 'gender', 'dob', 'mobile', 'email'],
 		load: async () => {
 			const d = await fetchPatientDetails()
 			return {

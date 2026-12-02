@@ -380,13 +380,6 @@ export default function HomeCareVisitView(p: HomeCareVisitViewProps) {
 				{p.isCancelled || ended ? (
 					<View style={styles.endedBanner}>
 						<View style={[styles.banner, { backgroundColor: APP_COLORS.dangerBg }]}>
-							<View style={styles.bannerIcon}>
-								<MaterialCommunityIcons
-									name="close-circle-outline"
-									size={20}
-									color={APP_COLORS.danger}
-								/>
-							</View>
 							<View style={styles.flex}>
 								<Text style={[styles.bannerTitle, { color: APP_COLORS.danger }]}>
 									{p.isCancelled ? 'Visit cancelled' : (timeline.outcome_text ?? 'Visit ended')}
@@ -424,13 +417,6 @@ export default function HomeCareVisitView(p: HomeCareVisitViewProps) {
 				{p.isCompleted ? (
 					<View style={styles.sideMargin}>
 						<View style={[styles.banner, { backgroundColor: APP_COLORS.successBg }]}>
-							<View style={styles.bannerIcon}>
-								<MaterialCommunityIcons
-									name="check-circle-outline"
-									size={20}
-									color={APP_COLORS.success}
-								/>
-							</View>
 							<View style={styles.flex}>
 								<Text style={[styles.bannerTitle, { color: APP_COLORS.success }]}>Visit completed</Text>
 								<Text style={styles.bannerSub}>

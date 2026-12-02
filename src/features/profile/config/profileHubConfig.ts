@@ -98,14 +98,6 @@ const SECURITY_ROW: HubRow = {
 	badge: newLoginBadge,
 }
 
-const HELP_ROW: HubRow = {
-	key: 'help',
-	title: 'Help & support',
-	subtitle: 'FAQs and chat',
-	icon: 'lifebuoy',
-	tone: 'sand',
-}
-
 export const PROFILE_HUB_CONFIG: Record<HubRole, HubConfig> = {
 	patient: {
 		roleLine: (d) => ['Patient', d.roleDetail].filter(Boolean).join(' · '),
@@ -172,7 +164,7 @@ export const PROFILE_HUB_CONFIG: Record<HubRole, HubConfig> = {
 					},
 				],
 			},
-			{ title: 'APP', rows: [SETTINGS_ROW, SECURITY_ROW, HELP_ROW] },
+			{ title: 'APP', rows: [SETTINGS_ROW, SECURITY_ROW] },
 		],
 	},
 
@@ -192,7 +184,7 @@ export const PROFILE_HUB_CONFIG: Record<HubRole, HubConfig> = {
 					{
 						key: 'personal',
 						title: 'Personal details',
-						subtitle: 'Name, languages, contact',
+						subtitle: 'Name, languages, contact, email',
 						icon: 'account-outline',
 						tone: 'mint',
 						route: ROUTES.STACK.PROFILE_PERSONAL,
