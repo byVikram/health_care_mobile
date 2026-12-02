@@ -108,6 +108,13 @@ const openFromBlocks = (blocks: TimeRange[]): TimeRange[] => {
 	return open
 }
 
+/**
+ * A special day is saved as the blocks around its open time, so its blocks always reach both ends of the day (00:00 and 23:59).
+ * A single blocked slot (blocked from the web app's slot view) does not, and is not a special day.
+ */
+const isSpecialDay = (blocks: TimeRange[]) =>
+	blocks.some((b) => b.start === '00:00') && blocks.some((b) => b.end === DAY_END)
+
 export const groupDoctorOverrides = (
 	rows: DoctorOverrideRow[],
 	hospitalPublicId: string,
@@ -122,11 +129,14 @@ export const groupDoctorOverrides = (
 	}
 	return [...byDate.entries()]
 		.sort(([a], [b]) => a.localeCompare(b))
-		.filter(([, list]) => list.some((r) => r.is_blocked))
 		.map(([date, list]) => {
 			const blocks = list
 				.filter((r) => r.is_blocked)
 				.map((r) => ({ start: r.start_time.slice(0, 5), end: r.end_time.slice(0, 5) }))
+			return { date, list, blocks }
+		})
+		.filter(({ blocks }) => isSpecialDay(blocks))
+		.map(({ date, list, blocks }) => {
 			const open = openFromBlocks(blocks)
 			return {
 				ids: list.map((r) => r.id),

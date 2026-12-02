@@ -8,14 +8,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import Toast from 'react-native-toast-message'
-import {
-	AppButton,
-	AppConfirmSheet,
-	AppFormCard,
-	AppSaveFooter,
-	AppSegmentedControl,
-	AppToggle,
-} from '../../../components/common'
+import { AppConfirmSheet, AppFormCard, AppSaveFooter, AppSegmentedControl, AppToggle } from '../../../components/common'
 import { APP_COLORS } from '../../../config/theme'
 import { useAuth } from '../../../context/AuthContext'
 import {
@@ -36,6 +29,7 @@ import {
 	daySummary,
 	emptyDay,
 	isDayOn,
+	overrideKind,
 	parseIsoDate,
 	toIsoDate,
 	weekHasErrors,
@@ -54,8 +48,8 @@ import {
 import { DayStrip } from './components/DayStrip'
 import { DaySections } from './components/DaySections'
 import { SlotLengthCard } from './components/SlotLengthCard'
-import { OverrideList } from './components/OverrideList'
-import { OverrideSheet } from './components/OverrideSheet'
+import { OverrideDateStrip, type OverrideKind } from './components/OverrideDateStrip'
+import { OverridePanel } from './components/OverridePanel'
 import { ClinicPickerSheet } from './components/ClinicPickerSheet'
 import { showStatusModal } from '../../../services/apiService'
 
@@ -92,7 +86,7 @@ function DoctorAvailabilityPage() {
 	const [pickerOpen, setPickerOpen] = useState(false)
 
 	const [doctorRows, setDoctorRows] = useState<DoctorOverrideRow[]>([])
-	const [sheet, setSheet] = useState<{ initial: DateOverride | null } | null>(null)
+	const [pickedDate, setPickedDate] = useState<string | null>(null)
 	const [removing, setRemoving] = useState<DateOverride | null>(null)
 
 	// ── Weekly hours (draft + footer save) ───────────────────────────────────
@@ -222,6 +216,9 @@ function DoctorAvailabilityPage() {
 		[doctorRows, placeId, mode, today]
 	)
 
+	// the special day on the open date (null when the date has none)
+	const pickedOverride = pickedDate ? (overrides.find((o) => o.date === pickedDate) ?? null) : null
+
 	const offLabel = 'Unavailable all day'
 
 	const deleteRows = async (ids: number[]) => {
@@ -230,11 +227,21 @@ function DoctorAvailabilityPage() {
 
 	const saveOverride = async (o: Pick<DateOverride, 'date' | 'off' | 'ranges' | 'note'>) => {
 		try {
-			if (sheet?.initial) await deleteRows(sheet.initial.ids)
-			await createDoctorOverride(
-				doctorOverridePayload(placeId, mode, o, week ? dayRanges(week[parseIsoDate(o.date).getDay()]) : [])
-			)
-			setSheet(null)
+			const usual = week ? dayRanges(week[parseIsoDate(o.date).getDay()]) : []
+			if (pickedOverride) await deleteRows(pickedOverride.ids)
+			try {
+				await createDoctorOverride(doctorOverridePayload(placeId, mode, o, usual))
+			} catch (e) {
+				// the old rows are already gone: put the day back as it was, so a failed save does not lose it
+				if (pickedOverride) {
+					try {
+						await createDoctorOverride(doctorOverridePayload(placeId, mode, pickedOverride, usual))
+					} catch {
+						// nothing more to do: the error below is shown and the list is reloaded
+					}
+				}
+				throw e
+			}
 			Toast.show({ type: 'success', text1: 'Special day saved' })
 		} catch (e) {
 			showStatusModal({
@@ -268,6 +275,19 @@ function DoctorAvailabilityPage() {
 
 	const currentSlot = draft?.slots[placeId]?.[mode]
 
+	// A special day is unavailable all day, a break (its open time lies inside the usual hours of that weekday) or different hours.
+	const kindOfOverride = (o: DateOverride): OverrideKind =>
+		overrideKind(o, week ? dayRanges(week[parseIsoDate(o.date).getDay()]) : [])
+
+	// "6 days a week · 1 override" under the clinic's name
+	const placeSummary = (() => {
+		if (!draft?.weeks[placeId]) return ''
+		const daysOn = [1, 2, 3, 4, 5, 6, 0].filter(
+			(d) => isDayOn(draft.weeks[placeId].clinic[d]) || isDayOn(draft.weeks[placeId].video[d])
+		).length
+		return `${daysOn} day${daysOn === 1 ? '' : 's'} a week · ${overrides.length} override${overrides.length === 1 ? '' : 's'}`
+	})()
+
 	return (
 		<ProfileScreen
 			title="Availability"
@@ -278,6 +298,7 @@ function DoctorAvailabilityPage() {
 			saveError={form.saveError}
 			onDismissSaveError={form.clearSaveError}
 			footer={
+				// the weekly hours save from here; a special day saves at once, so that tab has no footer
 				tab === 'week' && places.length > 0 ? (
 					<AppSaveFooter
 						onSave={form.submit}
@@ -303,17 +324,6 @@ function DoctorAvailabilityPage() {
 						}))}
 						selectedId={placeId}
 						onSelect={setPlaceId}
-					/>
-					<OverrideSheet
-						visible={!!sheet}
-						onClose={() => setSheet(null)}
-						initial={sheet?.initial ?? null}
-						takenDates={overrides.map((o) => o.date)}
-						offLabel={offLabel}
-						subtitle={`Only for ${placeName(placeId)} · ${mode === 'clinic' ? 'in clinic' : 'video'}`}
-						allowNote={false}
-						weeklyRanges={(iso) => (week ? dayRanges(week[parseIsoDate(iso).getDay()]) : [])}
-						onSave={saveOverride}
 					/>
 					<AppConfirmSheet
 						visible={!!removing}
@@ -354,11 +364,17 @@ function DoctorAvailabilityPage() {
 								accessibilityHint={mode === 'video' ? 'Not used for video calls' : undefined}
 							>
 								<MaterialCommunityIcons name="hospital-building" size={22} color={APP_COLORS.primary} />
-								<Text style={styles.placeName} numberOfLines={1}>
-									{placeName(placeId)}
-								</Text>
+								<View style={styles.flex}>
+									<Text style={styles.placeName} numberOfLines={1}>
+										{placeName(placeId)}
+									</Text>
+									<Text style={styles.placeSummary} numberOfLines={1}>
+										{placeSummary}
+									</Text>
+								</View>
 								{places.length > 1 && <Text style={styles.change}>Change</Text>}
 							</TouchableOpacity>
+							<Text style={styles.placeNote}>Each clinic has its own hours and date overrides.</Text>
 						</View>
 
 						<View style={styles.tabs}>
@@ -414,22 +430,33 @@ function DoctorAvailabilityPage() {
 						) : (
 							<AppFormCard
 								title="Special days"
-								helper="Time off, a break, or different hours on one particular day at this clinic."
+								helper="Holidays, half days or extra hours at this clinic only. Tap a date to add or change it."
 							>
-								<OverrideList
+								<OverrideDateStrip
 									overrides={overrides}
-									offLabel={offLabel}
-									onEdit={(o) => setSheet({ initial: o })}
-									onRemove={setRemoving}
+									selected={pickedDate ?? undefined}
+									kindOf={kindOfOverride}
+									onPick={setPickedDate}
 								/>
-								<AppButton
-									variant="outline"
-									size="md"
-									icon="calendar-plus"
-									onPress={() => setSheet({ initial: null })}
-								>
-									Add a special day
-								</AppButton>
+								{pickedDate ? (
+									<OverridePanel
+										key={`${pickedDate}:${pickedOverride?.ids.join(',') ?? 'new'}`}
+										date={pickedDate}
+										initial={pickedOverride}
+										offLabel={offLabel}
+										weeklyRanges={(iso) =>
+											week ? dayRanges(week[parseIsoDate(iso).getDay()]) : []
+										}
+										onSave={saveOverride}
+										onRemove={pickedOverride ? () => setRemoving(pickedOverride) : undefined}
+									/>
+								) : (
+									<Text style={styles.offText}>
+										{overrides.length
+											? 'Tap a coloured date to change it, or any other date to add a special day.'
+											: 'No special days yet. Your weekly hours apply on every date. Tap a date to add one.'}
+									</Text>
+								)}
 							</AppFormCard>
 						)}
 					</>
@@ -483,6 +510,16 @@ const styles = StyleSheet.create({
 		fontSize: 13,
 		fontWeight: '700',
 		color: APP_COLORS.primary,
+	},
+	placeSummary: {
+		fontSize: 12,
+		lineHeight: 16,
+		color: APP_COLORS.inkMuted,
+	},
+	placeNote: {
+		fontSize: 12,
+		lineHeight: 16,
+		color: APP_COLORS.inkMuted,
 	},
 	tabs: {
 		paddingHorizontal: 16,
