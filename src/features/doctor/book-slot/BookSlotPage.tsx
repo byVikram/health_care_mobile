@@ -33,6 +33,7 @@ import {
 	nextDays,
 	BOOKING_WINDOW_DAYS,
 } from '../../../utils/date'
+import { VIDEO_COMING_SOON_LABEL, VIDEO_CONSULTATION_ENABLED } from '../../../config/features'
 import { openDirections } from '../../../utils/maps'
 import { showComingSoon } from '../../../utils/toast'
 import {
@@ -60,9 +61,6 @@ import { getDoctorAvailability, SlotGroup } from '../doctorService'
 
 const cleanGroupLabel = (label: string) => label.replace(/\s*\(.*\)\s*$/, '')
 
-/** Video visits are not offered in this phase: the Video option is shown greyed out and cannot be picked. */
-const VIDEO_BOOKING_ENABLED = false
-
 export default function BookSlotPage() {
 	const navigation = useNavigation<NavigationProp<AppStackParamList>>()
 	const route = useRoute<RouteProp<AppStackParamList, typeof ROUTES.STACK.DOCTOR_BOOK_SLOT>>()
@@ -74,8 +72,10 @@ export default function BookSlotPage() {
 	// A clinic picked on the doctor profile (or the only clinic there is) is final: don't ask again.
 	const clinicLocked = !!route.params.hospitalSelected || hospitals.length <= 1
 
-	// Video visits cannot be booked yet (VIDEO_BOOKING_ENABLED), so a booking always starts as an in-clinic one.
-	const [mode, setMode] = useState<AppointmentModeKey>(VIDEO_BOOKING_ENABLED ? route.params.mode || 'clinic' : 'clinic')
+	// Video visits cannot be booked yet (VIDEO_CONSULTATION_ENABLED), so a booking always starts as an in-clinic one.
+	const [mode, setMode] = useState<AppointmentModeKey>(
+		VIDEO_CONSULTATION_ENABLED ? route.params.mode || 'clinic' : 'clinic'
+	)
 	const [selectedHospital, setSelectedHospital] = useState<string | null>(
 		route.params.hospitalId || primary?.hospital.id || null
 	)
@@ -223,7 +223,7 @@ export default function BookSlotPage() {
 
 	const switchMode = (next: AppointmentModeKey) => {
 		if (next === mode) return
-		if (next === 'video' && (!VIDEO_BOOKING_ENABLED || !videoFee)) return
+		if (next === 'video' && (!VIDEO_CONSULTATION_ENABLED || !videoFee)) return
 		autoPickRef.current = true
 		setMode(next)
 		setSelectedTime(null)
@@ -321,9 +321,11 @@ export default function BookSlotPage() {
 							},
 							{
 								value: 'video',
-								label: VIDEO_BOOKING_ENABLED ? `Video${videoFee ? ` · ${formatInr(videoFee)}` : ''}` : 'Video · Coming soon',
+								label: VIDEO_CONSULTATION_ENABLED
+									? `Video${videoFee ? ` · ${formatInr(videoFee)}` : ''}`
+									: `Video · ${VIDEO_COMING_SOON_LABEL}`,
 								icon: 'video-outline',
-								disabled: !VIDEO_BOOKING_ENABLED || !videoFee,
+								disabled: !VIDEO_CONSULTATION_ENABLED || !videoFee,
 							},
 						]}
 					/>
@@ -344,7 +346,9 @@ export default function BookSlotPage() {
 								<AppTypography style={styles.clinicName}>{hospitalEntry.hospital.name}</AppTypography>
 								<AppTypography style={styles.muted13} numberOfLines={2}>
 									{(hospitalEntry.hospital.address || '') +
-										(hospitalEntry.hospital.distance ? ` · ${hospitalEntry.hospital.distance} km` : '')}
+										(hospitalEntry.hospital.distance
+											? ` · ${hospitalEntry.hospital.distance} km`
+											: '')}
 								</AppTypography>
 							</View>
 							<AppIconButton
@@ -397,7 +401,14 @@ export default function BookSlotPage() {
 											size={36}
 											iconSize={16}
 											accessibilityLabel={`Directions to ${h.hospital.name}`}
-											onPress={() => openDirections(h.hospital.latitude, h.hospital.longitude, h.hospital.address, h.hospital.name)}
+											onPress={() =>
+												openDirections(
+													h.hospital.latitude,
+													h.hospital.longitude,
+													h.hospital.address,
+													h.hospital.name
+												)
+											}
 										/>
 										<AppRadio checked={on} />
 									</Pressable>
@@ -530,7 +541,6 @@ export default function BookSlotPage() {
 
 const styles = StyleSheet.create({
 	container: { flex: 1, backgroundColor: APP_COLORS.pageBg },
-
 
 	segmentWrap: {
 		backgroundColor: '#fff',

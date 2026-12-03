@@ -28,6 +28,7 @@ import { useAuth } from '../../../context/AuthContext'
 import { getSpecialities } from '../doctorService'
 import { ROUTES } from '../../../navigation/routes'
 import { APP_COLORS, SOFT_CARD_SHADOW } from '../../../config/theme'
+import { VIDEO_COMING_SOON_LABEL, VIDEO_CONSULTATION_ENABLED } from '../../../config/features'
 import { specialityVisual } from './components/specialityMeta'
 import type { NavigationProp, RouteProp } from '@react-navigation/native'
 import type { AppStackParamList, MainTabParamList } from '../../../navigation/types'
@@ -270,7 +271,10 @@ export default function SearchPage() {
 					<>
 						{/* SEE A DOCTOR FROM HOME */}
 						<View style={styles.bannerSection}>
-							<View style={styles.videoBanner}>
+							<View
+								style={[styles.videoBanner, !VIDEO_CONSULTATION_ENABLED && styles.videoBannerDisabled]}
+								accessibilityState={VIDEO_CONSULTATION_ENABLED ? undefined : { disabled: true }}
+							>
 								<AppIconTile size={48} radius={12} backgroundColor={APP_COLORS.neutralBg}>
 									<AppIcon name="video" size={26} color={APP_COLORS.primary} />
 								</AppIconTile>
@@ -279,7 +283,9 @@ export default function SearchPage() {
 										See a doctor from home
 									</AppTypography>
 									<AppTypography style={styles.videoBannerSubtitle}>
-										Video consults with doctors available today
+										{VIDEO_CONSULTATION_ENABLED
+											? 'Video consults with doctors available today'
+											: `Video consults · ${VIDEO_COMING_SOON_LABEL}`}
 									</AppTypography>
 								</View>
 							</View>
@@ -462,6 +468,9 @@ const styles = StyleSheet.create({
 	},
 
 	// Video banner
+	videoBannerDisabled: {
+		opacity: 0.55,
+	},
 	videoBanner: {
 		position: 'relative',
 		flexDirection: 'row',
