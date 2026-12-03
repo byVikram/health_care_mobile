@@ -21,6 +21,7 @@ import {
 	CONDITION_OPTIONS,
 	FAMILY_HISTORY_OPTIONS,
 	isValidIndianMobile,
+	medicineNameError,
 	withCurrent,
 } from '../../config/profileOptions'
 
@@ -104,7 +105,14 @@ export const healthToPatch = (v: HealthValues, withOwnerFields: boolean) => ({
 })
 
 const MED_FIELDS: AppListItemField[] = [
-	{ key: 'name', label: 'Medicine name', required: true, placeholder: 'e.g. Metformin 500 mg', maxLength: 200 },
+	{
+		key: 'name',
+		label: 'Medicine name',
+		required: true,
+		placeholder: 'e.g. Metformin 500 mg',
+		maxLength: 200,
+		validate: medicineNameError,
+	},
 	{ key: 'dose', label: 'Dosage', placeholder: 'e.g. 1 tablet', maxLength: 100 },
 	{ key: 'frequency', label: 'When', placeholder: 'e.g. Morning, after food', maxLength: 100 },
 ]
