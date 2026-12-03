@@ -188,3 +188,30 @@ export const upcomingDates = (count = 21): Date[] => {
 	const today = new Date()
 	return Array.from({ length: count }, (_, i) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + i))
 }
+
+/** What a special day is: unavailable all day, a break (its open time lies inside the usual hours) or different hours. */
+export const overrideKind = (
+	o: Pick<DateOverride, 'off' | 'ranges'>,
+	usual: TimeRange[]
+): 'off' | 'break' | 'hours' => {
+	if (o.off) return 'off'
+	const inside = o.ranges.every((r) =>
+		usual.some((u) => toMinutes(u.start) <= toMinutes(r.start) && toMinutes(r.end) <= toMinutes(u.end))
+	)
+	return usual.length > 0 && inside ? 'break' : 'hours'
+}
+
+/** Ranges laid out in the Morning / Afternoon / Evening sections (each range cut to the sections it covers). */
+export const rangesToDay = (ranges: TimeRange[]): DaySections => {
+	const day = emptyDay()
+	for (const key of SECTION_KEYS) {
+		const { from, to } = SECTION_META[key]
+		for (const r of ranges) {
+			const start = Math.max(toMinutes(r.start), from)
+			const end = Math.min(toMinutes(r.end), to)
+			if (end > start) day[key].push({ start: toHHMM(start), end: toHHMM(end) })
+		}
+		day[key].sort((a, b) => toMinutes(a.start) - toMinutes(b.start))
+	}
+	return day
+}

@@ -256,7 +256,7 @@ export default function ProfessionalDetailsPage() {
 
 	return (
 		<ProfileScreen
-			title="Professional details"
+			title="Professional & documents"
 			subtitle={isNew ? 'New doctor · nothing uploaded yet' : 'Qualifications, certificates and ID'}
 			loading={form.loading}
 			loadError={form.loadError}
