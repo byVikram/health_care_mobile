@@ -5,6 +5,7 @@
 import type { KeyboardTypeOptions } from 'react-native'
 import { z } from 'zod'
 import { formatApiDateForDisplay, formatDateStringForApi } from '../../../utils/date'
+import { EXPERIENCE_YEARS_ERROR, isValidEmail, isValidExperienceYears } from '../../../utils/regex'
 import { fetchProviderProfile, updateProviderProfileBackend } from '../../ancillary/ancillaryService'
 import { fetchPatientDetails, savePatientDetails } from '../patient/PatientProfileService'
 import { fetchDoctorPersonal, saveDoctorPersonal } from '../doctor/doctorProfileService'
@@ -291,10 +292,10 @@ export const personalSchemaFor = (required: PersonalFieldKey[]) =>
 					})
 				}
 			}
-			if (v.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email.trim())) {
+			if (v.email.trim() && !isValidEmail(v.email)) {
 				ctx.addIssue({ code: 'custom', path: ['email'], message: 'Enter a valid email address' })
 			}
-			if (v.experience && !/^\d{1,2}$/.test(v.experience)) {
-				ctx.addIssue({ code: 'custom', path: ['experience'], message: 'Enter years as a number' })
+			if (v.experience && !isValidExperienceYears(v.experience)) {
+				ctx.addIssue({ code: 'custom', path: ['experience'], message: EXPERIENCE_YEARS_ERROR })
 			}
 		})

@@ -20,10 +20,9 @@ import {
 	BLOOD_GROUP_OPTIONS,
 	CONDITION_OPTIONS,
 	FAMILY_HISTORY_OPTIONS,
-	isValidIndianMobile,
-	medicineNameError,
 	withCurrent,
 } from '../../config/profileOptions'
+import { isValidIndianMobile, medicineNameError } from '../../../../utils/regex'
 
 // The picker takes {label, value} options; these lists are plain strings.
 const ALLERGY_CHOICES = ALLERGY_OPTIONS.map((o) => ({ value: o, label: o }))

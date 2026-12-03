@@ -28,6 +28,7 @@ import {
 } from './doctorProfileService'
 import { ProfileScreen } from '../shared/components/ProfileScreen'
 import { pickCertificateFile, type PickedFile } from '../../../utils/pickedFile'
+import { INVALID_YEAR_ERROR, isValidYear } from '../../../utils/regex'
 import { showStatusModal } from '../../../services/apiService'
 
 const FIELDS: AppListItemField[] = [
@@ -40,7 +41,7 @@ const FIELDS: AppListItemField[] = [
 		keyboardType: 'number-pad',
 		maxLength: 4,
 		validate: (v) =>
-			!v || (/^\d{4}$/.test(v) && Number(v) <= new Date().getFullYear()) ? null : 'Enter a valid year',
+			!v || isValidYear(v) ? null : INVALID_YEAR_ERROR,
 	},
 	{
 		key: 'description',

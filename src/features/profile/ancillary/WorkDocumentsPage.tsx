@@ -24,6 +24,12 @@ import {
 import { useAncillarySpecialty } from '../../../context/AuthContext'
 import { pickCertificateFile, type PickedFile } from '../../../utils/pickedFile'
 import {
+	EXPERIENCE_YEARS_ERROR,
+	INVALID_YEAR_ERROR,
+	isValidExperienceYears,
+	isValidYear,
+} from '../../../utils/regex'
+import {
 	fetchAncillaryServicesBackend,
 	fetchAncillarySubspecialtiesBackend,
 	fetchProviderProfile,
@@ -78,7 +84,7 @@ const QUAL_FIELDS: AppListItemField[] = [
 		keyboardType: 'number-pad',
 		maxLength: 4,
 		validate: (v) =>
-			!v || (/^\d{4}$/.test(v) && Number(v) <= new Date().getFullYear()) ? null : 'Enter a valid year',
+			!v || isValidYear(v) ? null : INVALID_YEAR_ERROR,
 	},
 ]
 
@@ -130,7 +136,7 @@ const validate = (d: WorkDraft, config: AncillaryProfileConfig) => {
 	const errors: Record<string, string> = {}
 	if (config.registrationRequired && d.licenceNumber.trim().length < 3)
 		errors.licenceNumber = 'Enter your registration number'
-	if (d.experience && !/^\d{1,2}$/.test(d.experience)) errors.experience = 'Enter years as a number'
+	if (d.experience && !isValidExperienceYears(d.experience)) errors.experience = EXPERIENCE_YEARS_ERROR
 	// At least one government ID is compulsory: one already stored (whatever its review status), or one picked and
 	// waiting to be saved. The error is keyed by `identityFiles`, the field the provider changes: the form clears a
 	// field's error when that field is set, so adding an ID clears the message (and re-enables Save).

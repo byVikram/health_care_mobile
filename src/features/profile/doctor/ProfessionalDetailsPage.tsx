@@ -36,6 +36,7 @@ import { useProfileForm } from '../hooks/useProfileForm'
 import { IdentityDocumentsField } from '../shared/components/IdentityDocumentsField'
 import { ProfileScreen } from '../shared/components/ProfileScreen'
 import { pickCertificateFile, type PickedFile } from '../../../utils/pickedFile'
+import { INVALID_YEAR_ERROR, isValidYear } from '../../../utils/regex'
 
 interface Qualification {
 	/** Set for a degree already saved, so saving again keeps it (and its certificate). */
@@ -94,7 +95,7 @@ const QUAL_FIELDS: AppListItemField[] = [
 		keyboardType: 'number-pad',
 		maxLength: 4,
 		validate: (v) =>
-			!v || (/^\d{4}$/.test(v) && Number(v) <= new Date().getFullYear()) ? null : 'Enter a valid year',
+			!v || isValidYear(v) ? null : INVALID_YEAR_ERROR,
 	},
 ]
 

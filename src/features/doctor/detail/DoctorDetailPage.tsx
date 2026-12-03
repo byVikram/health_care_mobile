@@ -45,6 +45,7 @@ import { capitalize } from '../../../utils/formatters'
 import { openDirections } from '../../../utils/maps'
 import { AppointmentModeKey, firstOpenSlot, normalizeAvailabilityByMode } from '../availability'
 import { APP_COLORS, SOFT_CARD_SHADOW, formatInr } from '../../../config/theme'
+import { VIDEO_COMING_SOON_LABEL, VIDEO_CONSULTATION_ENABLED } from '../../../config/features'
 import { DOCTOR_PROFILE_GOOD_TO_KNOW_MOCK } from './doctorProfileMockData'
 import { CollapsingProfileHeader, PROFILE_AVATAR_SIZE } from './CollapsingProfileHeader'
 
@@ -230,6 +231,7 @@ export default function DoctorDetailPage() {
 
 	const goToBookSlot = (hospitalId?: string, mode: AppointmentModeKey = 'clinic') => {
 		if (!doctor) return
+		if (mode === 'video' && !VIDEO_CONSULTATION_ENABLED) return
 		navigation.navigate(ROUTES.STACK.DOCTOR_BOOK_SLOT, {
 			doctor,
 			hospitalId: hospitalId || primaryHospital?.hospital.id,
@@ -415,7 +417,7 @@ export default function DoctorDetailPage() {
 						)}
 
 						<View style={styles.badgeRow}>
-							{hasVideoConsult && (
+							{hasVideoConsult && VIDEO_CONSULTATION_ENABLED && (
 								<AppTag
 									label="Video consult"
 									bg={NEUTRAL_BG}
@@ -593,7 +595,12 @@ export default function DoctorDetailPage() {
 								nextSlot={slot ? `Today, ${slot.start_time}` : slotsKnown ? 'See all slots' : '…'}
 								nextToday={!!slot}
 								onDirections={() =>
-									openDirections(entry.hospital.latitude, entry.hospital.longitude, entry.hospital.address, entry.hospital.name)
+									openDirections(
+										entry.hospital.latitude,
+										entry.hospital.longitude,
+										entry.hospital.address,
+										entry.hospital.name
+									)
 								}
 								directionsLabel={`Directions to ${entry.hospital.name}`}
 								onBook={() => goToBookSlot(entry.hospital.id, 'clinic')}
@@ -609,14 +616,17 @@ export default function DoctorDetailPage() {
 							subtitle="Join from the app, no travel"
 							fee={formatInr(videoFee)}
 							feeUnit="per call"
+							disabled={!VIDEO_CONSULTATION_ENABLED}
 							nextSlot={
-								videoNextSlot
-									? `Today, ${videoNextSlot.start_time}`
-									: slotsKnown
-										? 'See all slots'
-										: '…'
+								!VIDEO_CONSULTATION_ENABLED
+									? VIDEO_COMING_SOON_LABEL
+									: videoNextSlot
+										? `Today, ${videoNextSlot.start_time}`
+										: slotsKnown
+											? 'See all slots'
+											: '…'
 							}
-							nextToday={!!videoNextSlot}
+							nextToday={VIDEO_CONSULTATION_ENABLED && !!videoNextSlot}
 							onBook={() => goToBookSlot(videoHospital.hospital.id, 'video')}
 						/>
 					)}
@@ -738,12 +748,17 @@ function PractiseCard(props: {
 	feeUnit: string
 	nextSlot: string
 	nextToday: boolean
+	/** Greyed out and not bookable (e.g. video consultation switched off). */
+	disabled?: boolean
 	onBook: () => void
 	onDirections?: () => void
 	directionsLabel?: string
 }) {
 	return (
-		<View style={styles.practiseCard}>
+		<View
+			style={[styles.practiseCard, props.disabled && styles.practiseCardDisabled]}
+			accessibilityState={props.disabled ? { disabled: true } : undefined}
+		>
 			<View style={styles.practiseTop}>
 				<AppIconTile
 					icon={props.icon}
@@ -790,6 +805,7 @@ function PractiseCard(props: {
 					variant="filled"
 					size="md"
 					onPress={props.onBook}
+					disabled={props.disabled}
 					style={styles.practiseBook}
 				/>
 			</View>
@@ -801,6 +817,7 @@ function PractiseCard(props: {
 // Styles
 // ----------------------------------------------------------------------
 const styles = StyleSheet.create({
+	practiseCardDisabled: { opacity: 0.55 },
 	container: { flex: 1, backgroundColor: PAGE_BG },
 	scrollArea: { flex: 1 },
 
