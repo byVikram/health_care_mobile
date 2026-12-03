@@ -16,6 +16,7 @@ import React, { useEffect, useState } from 'react'
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { APP_COLORS } from '../../../../config/theme'
+import { isSixDigitPincode } from '../../../../utils/regex'
 import { AppBottomSheet } from '../../layout/AppBottomSheet'
 import { AppButton } from '../../buttons/AppButton'
 import { AppChip } from '../../inputs/AppChip'
@@ -151,7 +152,7 @@ export function AppAddressSheet({
 		draft.flat.trim().length > 1 &&
 		draft.area.trim().length > 1 &&
 		draft.city.trim().length > 1 &&
-		/^\d{6}$/.test(draft.pincode.trim())
+		isSixDigitPincode(draft.pincode.trim())
 
 	const handleSave = async () => {
 		if (!onSaveNew || !canSave) return
