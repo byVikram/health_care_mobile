@@ -28,7 +28,7 @@ import {
 	updatePatientAddress,
 	type PatientAddressInput,
 } from './PatientProfileService'
-import { isValidIndianMobile } from '../config/profileOptions'
+import { hasLetter, isValidIndianMobile } from '../config/profileOptions'
 import { useProfileForm } from '../hooks/useProfileForm'
 import { ProfileScreen } from '../shared/components/ProfileScreen'
 
@@ -66,13 +66,21 @@ const EMPTY: AddressDraft = {
 const schema = z
 	.object({
 		flat: z.string().trim().min(1, 'Enter the flat / house number and building'),
-		area: z.string().trim().min(2, 'Enter the street and area'),
-		city: z.string().trim().min(2, 'Enter the city'),
+		area: z
+			.string()
+			.trim()
+			.min(2, 'Enter the street and area')
+			.refine(hasLetter, 'Enter a valid street and area'),
+		city: z.string().trim().min(2, 'Enter the city').refine(hasLetter, 'Enter a valid city name'),
 		pincode: z
 			.string()
 			.trim()
 			.regex(/^\d{6}$/, 'Enter a 6-digit PIN code'),
-		contactName: z.string().trim().min(2, 'Who should the nurse ask for?'),
+		contactName: z
+			.string()
+			.trim()
+			.min(2, 'Who should the nurse ask for?')
+			.refine(hasLetter, 'Enter a valid contact name'),
 		contactPhone: z.string().refine(isValidIndianMobile, 'Enter a valid 10-digit mobile number'),
 		tag: z.string(),
 		customLabel: z.string(),
