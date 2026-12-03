@@ -10,7 +10,6 @@ import { useNavigation, type NavigationProp } from '@react-navigation/native'
 import { AppAvatarStack, AppIconTile, AppPathIcon, AppSkeleton, AppTag } from '../../../components/common'
 import type { AppAvatarStackItem } from '../../../components/common'
 import { APP_COLORS, TONES } from '../../../config/theme'
-import { VIDEO_COMING_SOON_LABEL, VIDEO_CONSULTATION_ENABLED } from '../../../config/features'
 import { ROUTES } from '../../../navigation/routes'
 import type { AppStackParamList } from '../../../navigation/types'
 import { getDoctors } from '../../doctor/doctorService'
@@ -88,39 +87,27 @@ function ServicesSection({ specialityCount, specialitiesLoading = false, refresh
 			<View style={styles.sideCol}>
 				{/* Video consultation */}
 				<TouchableOpacity
-					style={[
-						styles.smallCard,
-						{ backgroundColor: TONES.sky.bg },
-						!VIDEO_CONSULTATION_ENABLED && styles.smallCardDisabled,
-					]}
+					style={[styles.smallCard, { backgroundColor: TONES.sky.bg }]}
 					activeOpacity={0.9}
-					disabled={!VIDEO_CONSULTATION_ENABLED}
 					onPress={() => navigation.navigate(ROUTES.STACK.DOCTOR_SEARCH, { mode: 'video' })}
 					accessibilityRole="button"
-					accessibilityState={{ disabled: !VIDEO_CONSULTATION_ENABLED }}
-					accessibilityLabel={
-						VIDEO_CONSULTATION_ENABLED
-							? 'Video consultation, online. Connect in 60 seconds'
-							: `Video consultation, ${VIDEO_COMING_SOON_LABEL}`
-					}
+					accessibilityLabel="Video consultation, online. Connect in 60 seconds"
 				>
 					<View style={styles.smallTop}>
 						<AppIconTile size={32} radius={10} backgroundColor={APP_COLORS.surface}>
 							<AppPathIcon d={HOME_ICONS.video} size={18} strokeWidth={2} color={TONES.sky.ink} />
 						</AppIconTile>
 						<AppTag
-							label={VIDEO_CONSULTATION_ENABLED ? 'Online' : VIDEO_COMING_SOON_LABEL}
-							dot={VIDEO_CONSULTATION_ENABLED}
+							label="Online"
+							dot
 							bg={APP_COLORS.surface}
-							ink={VIDEO_CONSULTATION_ENABLED ? APP_COLORS.success : APP_COLORS.inkMuted}
+							ink={APP_COLORS.success}
 							style={styles.onlineTag}
 							textStyle={styles.onlineText}
 						/>
 					</View>
 					<Text style={styles.smallTitle}>Video consultation</Text>
-					<Text style={[styles.smallSub, { color: TONES.sky.ink }]}>
-						{VIDEO_CONSULTATION_ENABLED ? 'Connect in 60 sec' : 'Not available yet'}
-					</Text>
+					<Text style={[styles.smallSub, { color: TONES.sky.ink }]}>Connect in 60 sec</Text>
 				</TouchableOpacity>
 
 				{/* Lab tests at home */}
@@ -209,9 +196,6 @@ const styles = StyleSheet.create({
 		padding: 12,
 		borderRadius: 12,
 		gap: 4,
-	},
-	smallCardDisabled: {
-		opacity: 0.55,
 	},
 	smallTop: {
 		flexDirection: 'row',

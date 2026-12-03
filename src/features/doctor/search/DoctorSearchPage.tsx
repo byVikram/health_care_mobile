@@ -32,7 +32,6 @@ import type { AppStackParamList } from '../../../navigation/types'
 import { ROUTES } from '../../../navigation/routes'
 import { useAuth } from '../../../context/AuthContext'
 import { APP_COLORS, SOFT_CARD_SHADOW } from '../../../config/theme'
-import { VIDEO_COMING_SOON_LABEL, VIDEO_CONSULTATION_ENABLED } from '../../../config/features'
 import DoctorFilterSheet from './components/DoctorFilterSheet'
 import DoctorSortSheet from './components/DoctorSortSheet'
 import {
@@ -55,8 +54,7 @@ const SORT_ICON = 'M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4'
 const CHEVRON_DOWN_ICON = 'M6 9l6 6 6-6'
 
 /** A route's consult-type hint ('all' | 'video' | 'clinic') as a filter. */
-const modeFromRoute = (mode?: string): ConsultMode =>
-	mode === 'clinic' || (mode === 'video' && VIDEO_CONSULTATION_ENABLED) ? mode : 'any'
+const modeFromRoute = (mode?: string): ConsultMode => (mode === 'video' || mode === 'clinic' ? mode : 'any')
 
 // ─── Toolbar chip ─────────────────────────────────────────────────────────
 // 36 high, radius 8, 1.5px border; on = mint fill + primary border and text.
@@ -68,27 +66,16 @@ type ToolbarChipProps = {
 	trailing?: React.ReactNode
 	accessibilityLabel?: string
 	pressed?: boolean
-	disabled?: boolean
 }
-function ToolbarChip({
-	label,
-	on = false,
-	onPress,
-	leading,
-	trailing,
-	accessibilityLabel,
-	pressed,
-	disabled = false,
-}: ToolbarChipProps) {
+function ToolbarChip({ label, on = false, onPress, leading, trailing, accessibilityLabel, pressed }: ToolbarChipProps) {
 	return (
 		<TouchableOpacity
 			onPress={onPress}
-			disabled={disabled}
 			activeOpacity={0.85}
 			accessibilityRole="button"
 			accessibilityLabel={accessibilityLabel ?? label}
-			accessibilityState={{ disabled, ...(pressed === undefined ? {} : { selected: pressed }) }}
-			style={[styles.chip, on && styles.chipOn, disabled && styles.chipDisabled]}
+			accessibilityState={pressed === undefined ? undefined : { selected: pressed }}
+			style={[styles.chip, on && styles.chipOn]}
 		>
 			{leading}
 			<Text style={[styles.chipText, on && styles.chipTextOn]} numberOfLines={1}>
@@ -429,10 +416,7 @@ export default function DoctorSearchPage() {
 						onPress={() => setFilters((f) => ({ ...f, avail: f.avail === 'today' ? 'any' : 'today' }))}
 					/>
 					<ToolbarChip
-						label={
-							VIDEO_CONSULTATION_ENABLED ? 'Video consult' : `Video consult · ${VIDEO_COMING_SOON_LABEL}`
-						}
-						disabled={!VIDEO_CONSULTATION_ENABLED}
+						label="Video consult"
 						on={filters.mode === 'video'}
 						pressed={filters.mode === 'video'}
 						onPress={() => setFilters((f) => ({ ...f, mode: f.mode === 'video' ? 'any' : 'video' }))}
@@ -573,9 +557,6 @@ const styles = StyleSheet.create({
 		borderWidth: 1.5,
 		borderColor: APP_COLORS.divider,
 		backgroundColor: APP_COLORS.surface,
-	},
-	chipDisabled: {
-		opacity: 0.5,
 	},
 	chipOn: {
 		borderColor: APP_COLORS.primary,
