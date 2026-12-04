@@ -28,7 +28,7 @@ import {
 	updatePatientAddress,
 	type PatientAddressInput,
 } from './PatientProfileService'
-import { hasLetter, isValidIndianMobile } from '../config/profileOptions'
+import { hasLetter, isValidIndianMobile, PINCODE_SIX_DIGITS_REGEX } from '../../../utils/regex'
 import { useProfileForm } from '../hooks/useProfileForm'
 import { ProfileScreen } from '../shared/components/ProfileScreen'
 
@@ -75,7 +75,7 @@ const schema = z
 		pincode: z
 			.string()
 			.trim()
-			.regex(/^\d{6}$/, 'Enter a 6-digit PIN code'),
+			.regex(PINCODE_SIX_DIGITS_REGEX, 'Enter a 6-digit PIN code'),
 		contactName: z
 			.string()
 			.trim()

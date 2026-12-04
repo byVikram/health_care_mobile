@@ -47,10 +47,10 @@ import {
 	FAMILY_RELATION_OPTIONS,
 	canonicalValue,
 	GENDER_OPTIONS,
-	isValidIndianMobile,
 	relationLabel,
 	withCurrent,
 } from '../config/profileOptions'
+import { isValidIndianMobile } from '../../../utils/regex'
 import { useProfileForm } from '../hooks/useProfileForm'
 import { ProfileScreen } from '../shared/components/ProfileScreen'
 

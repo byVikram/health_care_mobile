@@ -223,6 +223,8 @@ export const API_ENDPOINTS = {
 	},
 	QA: {
 		LIST: `${BASE_URL}/api/qa`,
+		// The single topics of the public questions: the Health questions screen's chips
+		TAGS: `${BASE_URL}/api/qa/tags`,
 		DETAIL: (id: string) => `${BASE_URL}/api/qa/${id}`,
 		SUBMIT_QUESTION: `${BASE_URL}/api/qa/questions`,
 		SUBMIT_ANSWER: (questionId: string) => `${BASE_URL}/api/qa/questions/${questionId}/answers`,

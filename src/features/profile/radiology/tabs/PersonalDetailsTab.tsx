@@ -16,6 +16,7 @@ import { useAuth } from '../../../../context/AuthContext'
 import { mergeRadiologyProfileData, updateRadiologyProfile } from '../radiologyService'
 import { RadiologyProfileData } from '../../../../types/radiology-profile-api'
 import { showStatusModal } from '../../../../services/apiService'
+import { isValidEmail, isValidPhone } from '../../../../utils/regex'
 
 const DEFAULT_PROFILE_IMAGE = require('../../../../assets/Banner/doctor.png')
 const SUCCESS_MESSAGE = 'Personal details saved successfully'
@@ -124,9 +125,6 @@ function InputField({
 		</View>
 	)
 }
-
-const isValidEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())
-const isValidPhone = (value: string) => value.replace(/\D/g, '').length >= 10
 
 export default function PersonalDetailsTab({ profileData, onProfileChange }: PersonalDetailsTabProps) {
 	const { user, updateUser } = useAuth()
