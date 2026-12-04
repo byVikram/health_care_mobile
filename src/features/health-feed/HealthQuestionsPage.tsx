@@ -267,7 +267,9 @@ export default function HealthQuestionsPage() {
 				ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
 				renderItem={({ item }) => <QuestionCard q={item} onPress={() => openThread(item)} />}
 				ListFooterComponent={
-					loadingMore ? <ActivityIndicator style={{ marginVertical: 16 }} color={APP_COLORS.primary} /> : null
+					loadingMore ? (
+						<ActivityIndicator style={{ marginVertical: 16 }} color={APP_COLORS.primary} />
+					) : undefined
 				}
 				ListEmptyComponent={
 					loading ? (
