@@ -35,6 +35,7 @@ export const ROUTES = {
 		HEALTH_PROFILE: 'HealthProfile',
 		SETTINGS: 'Settings',
 		DOCTOR_WELCOME: 'DoctorWelcome',
+		WELCOME: 'Welcome',
 		ACCOUNT: 'Account',
 		VIDEO_CONSULTATION: 'VideoConsultation',
 		RESCHEDULE_APPOINTMENT: 'RescheduleAppointment',
