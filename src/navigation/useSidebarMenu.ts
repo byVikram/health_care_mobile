@@ -46,7 +46,6 @@ export function useSidebarMenu(active: boolean): AppSidebarSection[] {
 			appointments: isDoctor ? openSchedule('up') : openBookings('doctor'),
 			medicine_orders: openBookings('medicine'),
 			lab_bookings: openBookings('lab'),
-			radiology_bookings: openBookings('radiology'),
 			home_care_orders: openBookings('ancillary'),
 			care_ai: () => navigation.navigate(ROUTES.STACK.CARE_AI),
 			medical_records: () => navigation.navigate(ROUTES.STACK.MEDICAL_RECORDS),

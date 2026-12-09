@@ -14,7 +14,7 @@ import AppAvatar from '../display/AppAvatar'
 import { AppPathIcon } from '../display/AppIcon'
 import { AppIconButton } from '../buttons/AppIconButton'
 import { AppHeaderBackdrop } from './AppScreenHeader'
-import { APP_COLORS } from '../../../config/theme'
+import { APP_COLORS, HEADER_TEAL } from '../../../config/theme'
 import type { SearchContextKey } from '../../../config/searchContexts'
 import { getUnreadNotificationCount } from '../../../services/homeService'
 import { onNotificationsChanged } from '../../../services/notificationEvents'
@@ -181,7 +181,7 @@ function PatientHomeHeader({ userName = 'there', location, avatarUri, onAvatarPr
 	return (
 		<Animated.View onLayout={handleLayout} style={[patientStyles.shell, { shadowOpacity, elevation }]}>
 			<Animated.View style={[patientStyles.bar, { paddingTop: insets.top + 8, paddingBottom }]}>
-				<AppHeaderBackdrop />
+				<AppHeaderBackdrop variant="teal" />
 
 				{/* Avatar / greeting / actions */}
 				<View style={patientStyles.topRow}>
@@ -271,7 +271,7 @@ const patientStyles = StyleSheet.create({
 		zIndex: 10,
 		borderBottomLeftRadius: 24,
 		borderBottomRightRadius: 24,
-		backgroundColor: APP_COLORS.ink,
+		backgroundColor: HEADER_TEAL.mid,
 		shadowColor: APP_COLORS.shadow,
 		shadowOffset: { width: 0, height: 4 },
 		shadowRadius: 12,
@@ -280,7 +280,7 @@ const patientStyles = StyleSheet.create({
 		paddingHorizontal: 16,
 		borderBottomLeftRadius: 24,
 		borderBottomRightRadius: 24,
-		backgroundColor: APP_COLORS.ink,
+		backgroundColor: HEADER_TEAL.mid,
 		overflow: 'hidden',
 	},
 	topRow: {
@@ -574,7 +574,12 @@ function RoleHomeHeader({
 		} else {
 			// Tap-through for dashboard (navigates to appropriate search page)
 			return (
-				<AppSearchBar context={searchContext} tone="onDark" onPress={handleSearchPress} style={{ marginTop: 20 }} />
+				<AppSearchBar
+					context={searchContext}
+					tone="onDark"
+					onPress={handleSearchPress}
+					style={{ marginTop: 20 }}
+				/>
 			)
 		}
 	}

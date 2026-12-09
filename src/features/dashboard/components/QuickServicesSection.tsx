@@ -7,15 +7,11 @@ import {
 	Modal,
 	Pressable,
 	Animated,
-	Text,
 	useWindowDimensions,
 	type ImageSourcePropType,
 } from 'react-native'
 import { BlurView } from 'expo-blur'
-import { AppIconTile, AppTypography } from '../../../components/common'
-import { APP_COLORS } from '../../../config/theme'
-import { isPatientRole } from '../../../constants/constants'
-import { useHomeSheets } from '../HomeSheetsContext'
+import { AppTypography } from '../../../components/common'
 import { ROUTES } from '../../../navigation/routes'
 import { navigate as navigateRoot } from '../../../navigation/navigationService'
 import { showComingSoon } from '../../../utils/toast'
@@ -27,18 +23,15 @@ import IcuIcon from '../../../assets/quick-services/icu.svg'
 import AppointmentsIcon from '../../../assets/quick-services/appointments.svg'
 import PharmacyIcon from '../../../assets/quick-services/pharmacy.svg'
 import LabIcon from '../../../assets/quick-services/lab.svg'
-import RadiologyIcon from '../../../assets/quick-services/radiology.svg'
 import AncilaryIcon from '../../../assets/quick-services/ancilary.svg'
-import HomePharmacyIcon from '../../../assets/quick-services/home/pharmacy.png'
-import HomeLabIcon from '../../../assets/quick-services/home/lab-tests.png'
-import HomeRadiologyIcon from '../../../assets/quick-services/home/radiology.png'
-import HomeAncillaryIcon from '../../../assets/quick-services/home/ancillary.png'
 import AlliedIcon from '../../../assets/quick-services/allied.png'
 import TherapeuticIcon from '../../../assets/quick-services/therapeutic.png'
-import ScanTypeSelectorModal from '../../radiology/components/ScanTypeSelectorModal'
 
 import AlliedSelectorModal from './AlliedSelectorModal'
 import TherapeuticSelector from './TherapeuticSelector'
+
+// Medicines are ordered through LabStack now and no pincode is served yet: the tile stays and says so.
+const MEDICINES_SOON = 'Medicine delivery is coming soon in your area.'
 
 type Role = 'doctor' | 'patient' | 'radiology' | 'ancillary' | 'nurse' | null
 type PopupSvgIconItem = {
@@ -53,98 +46,11 @@ type PopupImageIconItem = {
 }
 type PopupIconItem = PopupSvgIconItem | PopupImageIconItem
 
+// The patient Home has its own Find care block (ServiceSection); this row is for the staff roles.
 export default function QuickServicesSection({ role }: { role: Role }) {
-	if (isPatientRole(role)) return <PatientQuickActions />
 	return <StaffQuickServices role={role} />
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Patient Home quick actions ("1 · Home"): four 56px tone tiles. "Ancillary care" opens the ancillary
-// services sheet (HomeSheetsContext); "More" lives in the bottom bar; Radiology keeps the scan-type picker.
-// ─────────────────────────────────────────────────────────────────────────────
-
-type QuickActionKey = 'pharmacy' | 'lab' | 'radiology' | 'ancillary'
-
-// Medicines are ordered through LabStack now and no pincode is served yet: the tile stays and says so.
-const MEDICINES_SOON = 'Medicine delivery is coming soon in your area.'
-
-// Tile colours and artwork from the "1 · Home — new icons" design.
-const QUICK_ACTIONS: { key: QuickActionKey; label: string; bg: string; image: ImageSourcePropType }[] = [
-	{ key: 'pharmacy', label: 'Pharmacy', bg: '#FDEEDC', image: HomePharmacyIcon },
-	{ key: 'lab', label: 'Lab tests', bg: '#F6E4F1', image: HomeLabIcon },
-	{ key: 'radiology', label: 'Radiology', bg: '#E3E9F8', image: HomeRadiologyIcon },
-	{ key: 'ancillary', label: 'Ancillary care', bg: '#F0F2DC', image: HomeAncillaryIcon },
-]
-
-function PatientQuickActions() {
-	const { open } = useHomeSheets()
-	const [showScanTypeModal, setShowScanTypeModal] = useState(false)
-
-	const handlePress = (key: QuickActionKey) => {
-		if (key === 'pharmacy') showComingSoon(MEDICINES_SOON)
-		else if (key === 'lab') navigateRoot(ROUTES.STACK.LABORATORY_LIST)
-		else if (key === 'radiology') setShowScanTypeModal(true)
-		else open('ancillary')
-	}
-
-	return (
-		<View style={patientStyles.row} accessibilityLabel="Quick actions">
-			{QUICK_ACTIONS.map((a) => (
-				<TouchableOpacity
-					key={a.key}
-					style={patientStyles.item}
-					activeOpacity={0.8}
-					onPress={() => handlePress(a.key)}
-					accessibilityRole="button"
-					accessibilityLabel={a.label}
-					accessibilityHint={a.key === 'ancillary' ? 'Opens ancillary care services' : undefined}
-				>
-					<AppIconTile size={56} radius={18} backgroundColor={a.bg}>
-						<Image source={a.image} style={patientStyles.icon} resizeMode="contain" />
-					</AppIconTile>
-					<Text style={patientStyles.label} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-						{a.label}
-					</Text>
-				</TouchableOpacity>
-			))}
-
-			<ScanTypeSelectorModal
-				visible={showScanTypeModal}
-				onClose={() => setShowScanTypeModal(false)}
-				onSelect={(scanTypeId, scanTypeName) => {
-					setShowScanTypeModal(false)
-					navigateRoot(ROUTES.STACK.RADIOLOGY_LIST, { scanTypeId, scanTypeName } as any)
-				}}
-			/>
-		</View>
-	)
-}
-
-const patientStyles = StyleSheet.create({
-	row: {
-		flexDirection: 'row',
-		paddingHorizontal: 8,
-		gap: 2,
-	},
-	item: {
-		flex: 1,
-		minWidth: 0,
-		alignItems: 'center',
-		gap: 6,
-	},
-	icon: {
-		width: 36,
-		height: 36,
-	},
-	// One line each: 11px fits "Ancillary care" in a quarter of a phone-width row, and smaller screens shrink it
-	label: {
-		fontSize: 11,
-		lineHeight: 16,
-		fontWeight: '700',
-		color: APP_COLORS.ink,
-		textAlign: 'center',
-	},
-})
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Staff roles (doctor / radiology): original quick services row + "Others" popup. Unchanged.
@@ -174,12 +80,8 @@ function StaffQuickServices({ role }: { role: Role }) {
 			)
 		: Math.max(12, (width - popupMenuWidth) / 2)
 
-	const [showScanTypeModal, setShowScanTypeModal] = useState(false)
-
 	const [showAlliedModal, setShowAlliedModal] = useState(false)
 	const [showTherapeuticModal, setShowTherapeuticModal] = useState(false)
-	const [selectedScanTypeId, setSelectedScanTypeId] = useState<number | undefined>()
-	const [selectedScanTypeName, setSelectedScanTypeName] = useState<string | undefined>()
 
 	const [showOthersModal, setShowOthersModal] = useState(false)
 	const popupScale = useRef(new Animated.Value(0.7)).current
@@ -251,7 +153,6 @@ function StaffQuickServices({ role }: { role: Role }) {
 		{ title: 'Appointment', Component: AppointmentsIcon },
 		{ title: 'Pharmacy', Component: PharmacyIcon },
 		{ title: 'Laboratory', Component: LabIcon },
-		{ title: 'Radiology', Component: RadiologyIcon },
 		{ title: 'Others', Component: null },
 	]
 
@@ -270,8 +171,6 @@ function StaffQuickServices({ role }: { role: Role }) {
 			navigateRoot(ROUTES.MAIN.TABS, { screen: ROUTES.MAIN.PORTAL, params: { filter: 'doctor' } } as never) // the Bookings tab
 		} else if (title === 'Pharmacy') {
 			showComingSoon(MEDICINES_SOON)
-		} else if (title === 'Radiology') {
-			setShowScanTypeModal(true)
 		} else if (title === 'Laboratory') {
 			navigateRoot(ROUTES.STACK.LABORATORY_LIST)
 		}
@@ -423,20 +322,6 @@ function StaffQuickServices({ role }: { role: Role }) {
 					</Animated.View>
 				</Pressable>
 			</Modal>
-
-			<ScanTypeSelectorModal
-				visible={showScanTypeModal}
-				onClose={() => setShowScanTypeModal(false)}
-				onSelect={(scanTypeId, scanTypeName) => {
-					setSelectedScanTypeId(scanTypeId)
-					setSelectedScanTypeName(scanTypeName)
-					setShowScanTypeModal(false)
-					navigateRoot(ROUTES.STACK.RADIOLOGY_LIST, {
-						scanTypeId,
-						scanTypeName,
-					} as any)
-				}}
-			/>
 
 			<AlliedSelectorModal
 				open={showAlliedModal}

@@ -19,7 +19,6 @@ import { WalletTransactionsPage } from '../features/wallet/WalletTransactionsPag
 import { WalletTransactionDetailPage } from '../features/wallet/WalletTransactionDetailPage'
 
 import DoctorSearchPage from '../features/doctor/search/DoctorSearchPage'
-import SymptomsPage from '../features/doctor/symptoms/SymptomsPage'
 import CommunitiesPage from '../features/portal/CommunitiesPage'
 import DoctorDetailPage from '../features/doctor/detail/DoctorDetailPage'
 import BookSlotPage from '../features/doctor/book-slot/BookSlotPage'
@@ -63,8 +62,6 @@ import OrderListRadiologyPage from '../features/radiology/OrderListRadiologyPage
 // To bring it back, un-comment this import and the screen below, and restore ROUTES.STACK.ALL_SPECIALITIES ('AllSpecialitiesPage')
 // in routes.ts and types.ts.
 // import AllSpecialitiesPage from '../features/dashboard/components/AllSpecialitiesPage'
-
-
 
 import AllEventsPage from '../features/events/AllEventsPage'
 import EventDetailsPage from '../features/events/EventDetailsPage'
@@ -136,14 +133,46 @@ function AuthenticatedNavigator() {
 				<AppStack.Screen name={ROUTES.STACK.SEARCH} component={SearchPage} options={{ headerShown: false }} />
 
 				{/* Health feed screens render their own headers. */}
-				<AppStack.Screen name={ROUTES.STACK.BLOG_LIST as keyof AppStackParamList} component={HealthReadsPage} options={{ headerShown: false }} />
-				<AppStack.Screen name={ROUTES.STACK.BLOG_ARTICLE as keyof AppStackParamList} component={ReadArticlePage} options={{ headerShown: false }} />
-				<AppStack.Screen name={ROUTES.STACK.PATIENT_QUESTIONS_LIST as keyof AppStackParamList} component={HealthQuestionsPage} options={{ headerShown: false }} />
-				<AppStack.Screen name={ROUTES.STACK.PATIENT_QUESTION_DETAIL as keyof AppStackParamList} component={QuestionThreadPage} options={{ headerShown: false }} />
-				<AppStack.Screen name={ROUTES.STACK.PATIENT_MY_QUESTIONS as keyof AppStackParamList} component={MyQuestionsPage} options={{ headerShown: false }} />
-				<AppStack.Screen name={ROUTES.STACK.PATIENT_MY_QUESTION_DETAIL as keyof AppStackParamList} component={MyQuestionDetailPage} options={{ headerShown: false }} />
-				<AppStack.Screen name={ROUTES.STACK.DOCTOR_MY_ANSWERS as keyof AppStackParamList} component={MyAnswersPage} options={{ headerShown: false }} />
-				<AppStack.Screen name={ROUTES.STACK.DOCTOR_MY_ANSWER_DETAIL as keyof AppStackParamList} component={MyAnswerDetailPage} options={{ headerShown: false }} />
+				<AppStack.Screen
+					name={ROUTES.STACK.BLOG_LIST as keyof AppStackParamList}
+					component={HealthReadsPage}
+					options={{ headerShown: false }}
+				/>
+				<AppStack.Screen
+					name={ROUTES.STACK.BLOG_ARTICLE as keyof AppStackParamList}
+					component={ReadArticlePage}
+					options={{ headerShown: false }}
+				/>
+				<AppStack.Screen
+					name={ROUTES.STACK.PATIENT_QUESTIONS_LIST as keyof AppStackParamList}
+					component={HealthQuestionsPage}
+					options={{ headerShown: false }}
+				/>
+				<AppStack.Screen
+					name={ROUTES.STACK.PATIENT_QUESTION_DETAIL as keyof AppStackParamList}
+					component={QuestionThreadPage}
+					options={{ headerShown: false }}
+				/>
+				<AppStack.Screen
+					name={ROUTES.STACK.PATIENT_MY_QUESTIONS as keyof AppStackParamList}
+					component={MyQuestionsPage}
+					options={{ headerShown: false }}
+				/>
+				<AppStack.Screen
+					name={ROUTES.STACK.PATIENT_MY_QUESTION_DETAIL as keyof AppStackParamList}
+					component={MyQuestionDetailPage}
+					options={{ headerShown: false }}
+				/>
+				<AppStack.Screen
+					name={ROUTES.STACK.DOCTOR_MY_ANSWERS as keyof AppStackParamList}
+					component={MyAnswersPage}
+					options={{ headerShown: false }}
+				/>
+				<AppStack.Screen
+					name={ROUTES.STACK.DOCTOR_MY_ANSWER_DETAIL as keyof AppStackParamList}
+					component={MyAnswerDetailPage}
+					options={{ headerShown: false }}
+				/>
 
 				<AppStack.Screen
 					name={ROUTES.STACK.RADIOLOGY_ORDERS as keyof AppStackParamList}
@@ -167,16 +196,36 @@ function AuthenticatedNavigator() {
 				/>
 
 				{/* Lab Tests Ordering flow: every screen renders its own header. */}
-				<AppStack.Screen name={ROUTES.STACK.LABORATORY_LIST as keyof AppStackParamList} component={LabCatalogPage} options={{ headerShown: false }} />
-				<AppStack.Screen name={ROUTES.STACK.LABORATORY_SAMPLE_COLLECTION as keyof AppStackParamList} component={LabCartPage} options={{ headerShown: false }} />
-				<AppStack.Screen name={ROUTES.STACK.LABORATORY_BOOKING_SUMMARY as keyof AppStackParamList} component={LabReviewPage} options={{ headerShown: false }} />
+				<AppStack.Screen
+					name={ROUTES.STACK.LABORATORY_LIST as keyof AppStackParamList}
+					component={LabCatalogPage}
+					options={{ headerShown: false }}
+				/>
+				<AppStack.Screen
+					name={ROUTES.STACK.LABORATORY_SAMPLE_COLLECTION as keyof AppStackParamList}
+					component={LabCartPage}
+					options={{ headerShown: false }}
+				/>
+				<AppStack.Screen
+					name={ROUTES.STACK.LABORATORY_BOOKING_SUMMARY as keyof AppStackParamList}
+					component={LabReviewPage}
+					options={{ headerShown: false }}
+				/>
 				<AppStack.Screen
 					name={ROUTES.STACK.LABORATORY_PAYMENT_SUCCESS as keyof AppStackParamList}
 					component={LabSuccessPage}
 					options={{ headerShown: false, gestureEnabled: false }}
 				/>
-				<AppStack.Screen name={ROUTES.STACK.LABORATORY_BOOKING_TRACKING as keyof AppStackParamList} component={LabOrderPage} options={{ headerShown: false }} />
-				<AppStack.Screen name={ROUTES.STACK.LABORATORY_REPORT as keyof AppStackParamList} component={LabReportPage} options={{ headerShown: false }} />
+				<AppStack.Screen
+					name={ROUTES.STACK.LABORATORY_BOOKING_TRACKING as keyof AppStackParamList}
+					component={LabOrderPage}
+					options={{ headerShown: false }}
+				/>
+				<AppStack.Screen
+					name={ROUTES.STACK.LABORATORY_REPORT as keyof AppStackParamList}
+					component={LabReportPage}
+					options={{ headerShown: false }}
+				/>
 				{/* AllSpecialitiesPage is switched off (see the import above).
 				<AppStack.Screen
 					name={ROUTES.STACK.ALL_SPECIALITIES}
@@ -188,11 +237,12 @@ function AuthenticatedNavigator() {
 				/>
 				*/}
 
-				{/* SymptomsPage renders its own AppScreenHeader too. */}
-				<AppStack.Screen name={ROUTES.STACK.SYMPTOMS} component={SymptomsPage} options={{ headerShown: false }} />
-
 				{/* Communities renders its own header. */}
-				<AppStack.Screen name={ROUTES.STACK.COMMUNITIES} component={CommunitiesPage} options={{ headerShown: false }} />
+				<AppStack.Screen
+					name={ROUTES.STACK.COMMUNITIES}
+					component={CommunitiesPage}
+					options={{ headerShown: false }}
+				/>
 
 				{/* DoctorSearchPage renders its own single AppScreenHeader — no navigator header here. */}
 				<AppStack.Screen

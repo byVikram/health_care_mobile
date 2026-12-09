@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
 	AppChip,
 	AppHeaderBackdrop,
+	AppSegmentedControl,
 	AppIconTile,
 	AppNavRow,
 	AppTypography,
@@ -25,7 +26,10 @@ import {
 	LocationSelector,
 } from '../../../components/common'
 import { useAuth } from '../../../context/AuthContext'
-import { getSpecialities } from '../doctorService'
+import { getSpecialities, getSymptoms } from '../doctorService'
+import { openSymptomDoctors } from '../symptoms/openSymptomDoctors'
+import { symptomMeta, symptomSearchText } from '../../dashboard/symptomCardMeta'
+import type { SymptomItem } from '../../../types/speciality'
 import { ROUTES } from '../../../navigation/routes'
 import { APP_COLORS, SOFT_CARD_SHADOW } from '../../../config/theme'
 import { specialityVisual } from './components/specialityMeta'
@@ -54,7 +58,7 @@ function SpecialityGridItem({ spec, width, onPress }: { spec: Speciality; width:
 	return (
 		<TouchableOpacity style={[styles.specItem, { width }]} onPress={onPress} activeOpacity={0.75}>
 			<AppIconTile
-				size={68}
+				size={70}
 				radius={16}
 				backgroundColor={APP_COLORS.surface}
 				borderColor={APP_COLORS.cardBorder}
@@ -92,6 +96,9 @@ export default function SearchPage() {
 	const [specialities, setSpecialities] = useState<Speciality[]>([])
 	const [loadingSpecs, setLoadingSpecs] = useState(true)
 	const [query, setQuery] = useState('')
+	const [tab, setTab] = useState<'specialities' | 'symptoms'>('specialities')
+	const [symptoms, setSymptoms] = useState<SymptomItem[]>([])
+	const [loadingSymptoms, setLoadingSymptoms] = useState(true)
 
 	// Coming from the Home search bar: open the keyboard straight away. The flag is used once and cleared, so a tap on the
 	// Search tab itself does not pop the keyboard.
@@ -101,6 +108,22 @@ export default function SearchPage() {
 	const focusSearch = route.params?.focusSearch
 	// The Home mic: listen as soon as this tab is focused. Used once and cleared (a repeat visit does not listen again).
 	const startVoice = route.params?.startVoice
+	// Which toggle the tab opens on: Home's symptoms "View all" asks for Symptoms once (`tab` param, cleared here);
+	// every other arrival (bottom tab, Home search bar or mic, "Browse") lands on Specialities.
+	const requestedTab = route.params?.tab
+	const pendingTabRef = useRef<'specialities' | 'symptoms' | undefined>(undefined)
+	useEffect(() => {
+		if (!requestedTab) return
+		pendingTabRef.current = requestedTab
+		setTab(requestedTab)
+		tabNavigation.setParams({ tab: undefined })
+	}, [requestedTab, tabNavigation])
+	useFocusEffect(
+		useCallback(() => {
+			setTab(pendingTabRef.current ?? 'specialities')
+			pendingTabRef.current = undefined
+		}, [])
+	)
 	const clearStartVoice = useCallback(() => tabNavigation.setParams({ startVoice: undefined }), [tabNavigation])
 	useFocusEffect(
 		useCallback(() => {
@@ -162,6 +185,24 @@ export default function SearchPage() {
 		loadSpecialities()
 	}, [])
 
+	useEffect(() => {
+		let active = true
+		const loadSymptoms = async () => {
+			try {
+				const res = await getSymptoms()
+				if (active && res?.success && Array.isArray(res.data)) setSymptoms(res.data)
+			} catch (error) {
+				console.error('Error fetching symptoms:', error)
+			} finally {
+				if (active) setLoadingSymptoms(false)
+			}
+		}
+		void loadSymptoms()
+		return () => {
+			active = false
+		}
+	}, [])
+
 	const firstName = useMemo(() => {
 		const name = user?.name?.trim()
 		if (!name) return ''
@@ -170,6 +211,11 @@ export default function SearchPage() {
 
 	const q = query.trim().toLowerCase()
 	const filtered = useMemo(() => specialities.filter((spec) => !q || spec.haystack.includes(q)), [specialities, q])
+
+	const matchedSymptoms = useMemo(
+		() => (q ? symptoms.filter((s) => symptomSearchText(s).includes(q)) : []),
+		[symptoms, q]
+	)
 
 	const itemWidth = Math.floor((width - SIDE_PADDING * 2 - GRID_COL_GAP * 2) / 3)
 
@@ -180,6 +226,36 @@ export default function SearchPage() {
 			specialityName: spec.label,
 		})
 	}
+
+	const handleSymptomTilePress = (symptom: SymptomItem) => void openSymptomDoctors(navigation, symptom)
+
+	// Symptoms use the same tiles as the specialities (icon, label, the speciality they lead to as the hint).
+	const renderSymptomTiles = (items: SymptomItem[], loading = false) => (
+		<View style={styles.specGrid}>
+			{loading
+				? Array.from({ length: SKELETON_COUNT }, (_, index) => (
+						<SpecialityGridSkeleton key={`symptom-skeleton-${index}`} width={itemWidth} />
+					))
+				: items.map((s) => {
+						const meta = symptomMeta(s)
+						const tile: Speciality = {
+							id: String(s.id),
+							label: meta.label,
+							icon: meta.icon,
+							hint: s.speciality_label ?? '',
+							haystack: '',
+						}
+						return (
+							<SpecialityGridItem
+								key={tile.id}
+								spec={tile}
+								width={itemWidth}
+								onPress={() => handleSymptomTilePress(s)}
+							/>
+						)
+					})}
+		</View>
+	)
 
 	const handleSymptomPress = (symptom: string) => {
 		navigation.navigate(ROUTES.STACK.DOCTOR_SEARCH, { query: symptom })
@@ -200,7 +276,7 @@ export default function SearchPage() {
 	const shadowOpacity = progress.interpolate({ inputRange: [0, 1], outputRange: [0, 0.16] })
 	const elevation = progress.interpolate({ inputRange: [0, 1], outputRange: [0, 4] })
 
-	const showSymptoms = !q
+	const searching = !!q
 
 	return (
 		<View style={styles.container}>
@@ -266,11 +342,34 @@ export default function SearchPage() {
 				onScroll={handleScroll}
 				scrollEventThrottle={16}
 			>
-				{showSymptoms && (
+				<View style={styles.toggleWrap}>
+					{!searching && (
+						<AppSegmentedControl
+							shape="rounded"
+							tone="mint"
+							tabs
+							accessibilityLabel="Browse by"
+							options={[
+								{ value: 'specialities', label: 'Specialities' },
+								{ value: 'symptoms', label: 'Symptoms' },
+							]}
+							value={tab}
+							onChange={setTab}
+						/>
+					)}
+				</View>
+
+				{!searching && tab === 'specialities' && (
 					<>
 						{/* SEE A DOCTOR FROM HOME */}
 						<View style={styles.bannerSection}>
-							<View style={styles.videoBanner}>
+							<TouchableOpacity
+								style={styles.videoBanner}
+								activeOpacity={0.85}
+								onPress={() => navigation.navigate(ROUTES.STACK.DOCTOR_SEARCH, { mode: 'video' })}
+								accessibilityRole="button"
+								accessibilityLabel="See a doctor from home. Video consults with doctors available today"
+							>
 								<AppIconTile size={48} radius={12} backgroundColor={APP_COLORS.neutralBg}>
 									<AppIcon name="video" size={26} color={APP_COLORS.primary} />
 								</AppIconTile>
@@ -282,7 +381,10 @@ export default function SearchPage() {
 										Video consults with doctors available today
 									</AppTypography>
 								</View>
-							</View>
+								<View style={styles.videoBannerGo}>
+									<AppIcon name="chevronRight" size={18} color={APP_COLORS.surface} />
+								</View>
+							</TouchableOpacity>
 						</View>
 
 						{/* NOT SURE WHO TO SEE */}
@@ -307,22 +409,37 @@ export default function SearchPage() {
 					</>
 				)}
 
-				{/* ALL SPECIALITIES */}
-				<View style={styles.specSection}>
-					<View style={styles.sectionHeaderRow}>
-						<AppTypography style={styles.sectionTitle}>
-							{q ? 'Matching specialities' : 'All specialities'}
-						</AppTypography>
-					</View>
-
-					{loadingSpecs ? (
-						<View style={styles.specGrid} accessibilityLabel="Loading specialities">
-							{Array.from({ length: SKELETON_COUNT }, (_, index) => (
-								<SpecialityGridSkeleton key={`spec-skeleton-${index}`} width={itemWidth} />
-							))}
+				{/* SYMPTOMS TAB */}
+				{!searching && tab === 'symptoms' && (
+					<View style={styles.specSection}>
+						<View style={styles.sectionHeaderRow}>
+							<AppTypography style={styles.sectionTitle}>All symptoms</AppTypography>
 						</View>
-					) : (
-						<>
+						{renderSymptomTiles(symptoms, loadingSymptoms)}
+					</View>
+				)}
+
+				{/* ALL / MATCHING SPECIALITIES */}
+				{(searching || tab === 'specialities') && (
+					<View style={styles.specSection}>
+						<View style={styles.sectionHeaderRow}>
+							<AppTypography style={styles.sectionTitle}>
+								{searching ? 'Matching specialities' : 'All specialities'}
+							</AppTypography>
+							{!loadingSpecs && (
+								<AppTypography
+									style={styles.sectionCount}
+								>{`${filtered.length} of ${specialities.length}`}</AppTypography>
+							)}
+						</View>
+
+						{loadingSpecs ? (
+							<View style={styles.specGrid} accessibilityLabel="Loading specialities">
+								{Array.from({ length: SKELETON_COUNT }, (_, index) => (
+									<SpecialityGridSkeleton key={`spec-skeleton-${index}`} width={itemWidth} />
+								))}
+							</View>
+						) : (
 							<View style={styles.specGrid}>
 								{filtered.map((spec) => (
 									<SpecialityGridItem
@@ -333,14 +450,28 @@ export default function SearchPage() {
 									/>
 								))}
 							</View>
-							{filtered.length === 0 && (
-								<AppTypography style={styles.noResults}>
-									No speciality matches. Try a symptom like "fever" or "back pain".
-								</AppTypography>
-							)}
-						</>
-					)}
-				</View>
+						)}
+						{searching && !loadingSpecs && filtered.length === 0 && matchedSymptoms.length === 0 && (
+							<AppTypography style={styles.noResults}>
+								No speciality or symptom matches. Try a word like &ldquo;fever&rdquo; or &ldquo;back
+								pain&rdquo;.
+							</AppTypography>
+						)}
+					</View>
+				)}
+
+				{/* SYMPTOMS FOUND BY THE SEARCH */}
+				{searching && matchedSymptoms.length > 0 && (
+					<View style={styles.specSection}>
+						<View style={styles.sectionHeaderRow}>
+							<AppTypography style={styles.sectionTitle}>Symptoms</AppTypography>
+							<AppTypography
+								style={styles.sectionCount}
+							>{`${matchedSymptoms.length} matches`}</AppTypography>
+						</View>
+						{renderSymptomTiles(matchedSymptoms)}
+					</View>
+				)}
 
 				{/* SEE ALL DOCTORS */}
 				<AppNavRow
@@ -454,6 +585,16 @@ const styles = StyleSheet.create({
 		alignItems: 'baseline',
 		justifyContent: 'space-between',
 	},
+	toggleWrap: {
+		paddingHorizontal: 16,
+		paddingTop: 12,
+		paddingBottom: 4,
+	},
+	sectionCount: {
+		fontSize: 12,
+		lineHeight: 16,
+		color: APP_COLORS.inkMuted,
+	},
 	sectionTitle: {
 		fontSize: 18,
 		lineHeight: 26,
@@ -474,6 +615,14 @@ const styles = StyleSheet.create({
 		borderWidth: 1,
 		borderColor: APP_COLORS.cardBorder,
 		...SOFT_CARD_SHADOW,
+	},
+	videoBannerGo: {
+		width: 36,
+		height: 36,
+		borderRadius: 10,
+		backgroundColor: APP_COLORS.primary,
+		alignItems: 'center',
+		justifyContent: 'center',
 	},
 	videoBannerTextCol: {
 		flex: 1,
@@ -522,7 +671,7 @@ const styles = StyleSheet.create({
 	specLabel: {
 		fontSize: 13,
 		lineHeight: 18,
-		fontWeight: '600',
+		fontWeight: '700',
 		color: APP_COLORS.ink,
 		textAlign: 'center',
 	},

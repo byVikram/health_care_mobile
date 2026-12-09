@@ -13,6 +13,7 @@ import {
 	AppAvatar,
 	AppIcon,
 	AppIconButton,
+	AppIconTile,
 	AppPathIcon,
 	AppSection,
 	AppSkeleton,
@@ -38,7 +39,7 @@ type Props = {
 const CLOSED_STATUSES = new Set(['cancelled', 'completed', 'rejected', 'no_show'])
 
 const statusLabel = (status: ApiAppointment['status']) =>
-	(typeof status === 'string' ? status : status?.label ?? 'pending').toLowerCase()
+	(typeof status === 'string' ? status : (status?.label ?? 'pending')).toLowerCase()
 
 const STATUS_TAG: Record<string, AppTagTone> = {
 	confirmed: 'confirmed',
@@ -103,7 +104,7 @@ export default function PatientUpcomingAppointments({ refreshToken, onRefreshCom
 		return [...open].sort((a, b) => at(a) - at(b))[0] ?? null
 	}, [items])
 
-	if (!loading && (failed || !next)) return null
+	if (!loading && failed) return null
 
 	const header = (
 		<AppTextLink
@@ -111,6 +112,30 @@ export default function PatientUpcomingAppointments({ refreshToken, onRefreshCom
 			onPress={() => navigation.navigate(ROUTES.MAIN.TABS, { screen: ROUTES.MAIN.PORTAL })}
 		/>
 	)
+
+	if (!loading && !next) {
+		return (
+			<AppSection title="Upcoming" right={header} {...homeSectionProps(10)}>
+				<View style={styles.emptyCard}>
+					<AppIconTile size={44} radius={12} backgroundColor={TONES.mint.bg}>
+						<AppPathIcon d={HOME_ICONS.calendar} size={22} strokeWidth={2} color={APP_COLORS.primary} />
+					</AppIconTile>
+					<View style={styles.doctorCol}>
+						<Text style={styles.doctorName}>No upcoming bookings</Text>
+						<Text style={styles.doctorSub}>Book a doctor visit and it shows up here.</Text>
+					</View>
+					<AppActionChip
+						label="Book"
+						filled
+						size="md"
+						accessibilityLabel="Book a doctor visit"
+						onPress={() => navigation.navigate(ROUTES.MAIN.TABS, { screen: ROUTES.MAIN.SEARCH })}
+						style={styles.viewButton}
+					/>
+				</View>
+			</AppSection>
+		)
+	}
 
 	if (loading || !next) {
 		return (
@@ -159,7 +184,11 @@ export default function PatientUpcomingAppointments({ refreshToken, onRefreshCom
 							{`${specialty} · ${video ? 'Video consultation' : 'In-clinic visit'}`}
 						</Text>
 					</View>
-					<AppTag label={statusText(status)} tone={STATUS_TAG[status] ?? 'upcoming'} style={styles.statusTag} />
+					<AppTag
+						label={statusText(status)}
+						tone={STATUS_TAG[status] ?? 'upcoming'}
+						style={styles.statusTag}
+					/>
 				</View>
 
 				{status === NEEDS_NEW_TIME && (
@@ -169,7 +198,12 @@ export default function PatientUpcomingAppointments({ refreshToken, onRefreshCom
 				<View style={styles.footer}>
 					<View style={styles.whenCol}>
 						<View style={styles.inline}>
-							<AppPathIcon d={HOME_ICONS.calendar} size={16} strokeWidth={2.2} color={APP_COLORS.primary} />
+							<AppPathIcon
+								d={HOME_ICONS.calendar}
+								size={16}
+								strokeWidth={2.2}
+								color={APP_COLORS.primary}
+							/>
 							<Text style={styles.whenText} numberOfLines={1}>
 								{when}
 							</Text>
@@ -189,7 +223,14 @@ export default function PatientUpcomingAppointments({ refreshToken, onRefreshCom
 					{canDirect && (
 						<AppIconButton
 							accessibilityLabel={`Directions to ${hospital?.name ?? 'clinic'}`}
-							onPress={() => openDirections(hospital?.latitude, hospital?.longitude, hospital?.address, hospital?.name)}
+							onPress={() =>
+								openDirections(
+									hospital?.latitude,
+									hospital?.longitude,
+									hospital?.address,
+									hospital?.name
+								)
+							}
 						>
 							<AppIcon name="directions" size={18} color={APP_COLORS.primary} rounded />
 						</AppIconButton>
@@ -203,7 +244,9 @@ export default function PatientUpcomingAppointments({ refreshToken, onRefreshCom
 								? `Choose a new time for your appointment with ${next.doctor?.name ?? 'doctor'}`
 								: `View appointment with ${next.doctor?.name ?? 'doctor'}`
 						}
-						onPress={() => navigation.navigate(ROUTES.STACK.APPOINTMENT_DETAILS, { appointmentId: next.id })}
+						onPress={() =>
+							navigation.navigate(ROUTES.STACK.APPOINTMENT_DETAILS, { appointmentId: next.id })
+						}
 						style={styles.viewButton}
 					/>
 				</View>
@@ -220,6 +263,17 @@ const styles = StyleSheet.create({
 		borderWidth: 1,
 		borderColor: APP_COLORS.divider,
 		overflow: 'hidden',
+	},
+	emptyCard: {
+		marginHorizontal: 16,
+		flexDirection: 'row',
+		alignItems: 'center',
+		gap: 12,
+		padding: 14,
+		borderRadius: 12,
+		backgroundColor: APP_COLORS.surface,
+		borderWidth: 1,
+		borderColor: APP_COLORS.divider,
 	},
 	topRow: {
 		flexDirection: 'row',

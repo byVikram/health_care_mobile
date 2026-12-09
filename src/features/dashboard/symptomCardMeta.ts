@@ -3,9 +3,8 @@
 // How a symptom (from GET /api/specialities/symptoms) looks as a card: its server label, tone and glyph. Shared by Home's "Not feeling well?"
 // row and the Symptoms page, so the two always draw a symptom the same way.
 //
-// - SYMPTOM_META: the six symptoms Home has always shown, keyed by their icon_key. They keep their tones and glyphs; the NAME is always
+// - SYMPTOM_META: the six original symptoms, keyed by their icon_key. They keep their tones and glyphs; the NAME is always
 //   the server's label, the same text the web app shows (never a shortened copy).
-//   Home shows its four cards from THESE keys only (see isHomeSymptom), so symptoms added later never change Home.
 // - NEW_SYMPTOM_ICONS / SYMPTOM_TAGS: glyphs (24x24 strokes from the "0 · Symptoms" design) and search keywords of the symptoms added by
 //   health_care_backend/scripts/seed_symptom_library.py, keyed by the same icon_key. A key not listed here (an admin added a symptom) gets
 //   a pulse glyph and a tone from its label.
@@ -105,9 +104,6 @@ export const SYMPTOM_TAGS: Record<string, string> = {
 	dizzy: 'dizziness migraine vertigo',
 	kidney: 'urine urinary burning',
 }
-
-/** A symptom Home has always shown: its icon_key is one of the six in SYMPTOM_META. Home's cards are picked with this. */
-export const isHomeSymptom = (s: SymptomItem) => !!s.icon_key && s.icon_key in SYMPTOM_META
 
 /** The card: the server's label, a tone pair and a glyph. The six old symptoms keep their own tone and glyph. */
 export const symptomMeta = (s: SymptomItem) => {

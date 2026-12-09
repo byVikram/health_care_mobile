@@ -1,18 +1,21 @@
 // src/features/dashboard/components/ServiceSection.tsx
 //
-// Patient Home "Care options" bento ("1 · Home"): a tall primary "Find doctors near you" card (avatar
-// stack of doctors from the search API, "{N} specialities · Confirmed appointments") beside two short
-// tone cards — "Video consultation" (sky, Online tag) and "Lab tests at home" (lilac).
+// Patient Home "Find care" block ("1 · Home — new icons"): four 68px columns. The "Find doctors near you" card (teal gradient,
+// avatar row, in-clinic panel, "Book a visit") spans three columns and three rows; Ambulance, Blood bank and ICU care sit in the
+// fourth column beside it, and Lab tests, Pharmacy, Ancillary care and Emergency are the row below. Tiles are white with a hairline
+// border and a soft shadow.
 import React, { useEffect, useState } from 'react'
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native'
 import { useNavigation, type NavigationProp } from '@react-navigation/native'
 
-import { AppAvatarStack, AppIconTile, AppPathIcon, AppSkeleton, AppTag } from '../../../components/common'
+import { AppAvatarStack, AppHeaderBackdrop, AppIconTile, AppPathIcon, AppTypography } from '../../../components/common'
 import type { AppAvatarStackItem } from '../../../components/common'
-import { APP_COLORS, TONES } from '../../../config/theme'
+import { APP_COLORS, HEADER_TEAL, TILE_SHADOW } from '../../../config/theme'
 import { ROUTES } from '../../../navigation/routes'
 import type { AppStackParamList } from '../../../navigation/types'
+import { showComingSoon, showServiceComingSoon } from '../../../utils/toast'
 import { getDoctors } from '../../doctor/doctorService'
+import { useHomeSheets } from '../HomeSheetsContext'
 import { HOME_ICONS } from '../homeTheme'
 
 type Props = {
@@ -22,9 +25,40 @@ type Props = {
 	refreshToken?: number
 }
 
-function ServicesSection({ specialityCount, specialitiesLoading = false, refreshToken }: Props) {
+// Medicines are ordered through LabStack now and no pincode is served yet: the tile stays and says so.
+const MEDICINES_SOON = 'Medicine delivery is coming soon in your area.'
+
+const TILE = 68
+const SIDE_PADDING = 16
+const ROW_GAP = 14
+/** A tile plus its label: 68 + 8 + 18. */
+const TILE_BLOCK = TILE + 8 + 18
+
+// Stroke icons (24x24) from the design.
+const ICONS = {
+	ambulance:
+		'M3 7h11v9H3zM14 10h4l3 3v3h-7M6.5 18.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM17.5 18.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM8.5 9v4M6.5 11h4',
+	bloodBank: 'M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11zM12 11v5M9.5 13.5h5',
+	icu: 'M3 18V8M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5M7 11.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM14 3l1.5 2.5L17 3l1.5 2.5',
+	lab: 'M9 3h6M10 3v12a2 2 0 0 0 4 0V3M10 10h4M7 21h10',
+	pharmacy: 'M10.5 20.5a5 5 0 0 1-7-7l6-6a5 5 0 0 1 7 7zM8.5 8.5l7 7',
+	ancillary: 'M12 21s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.6-7 10-7 10zM12 10v4M10 12h4',
+	emergency: 'M7 18v-6a5 5 0 0 1 10 0v6M5 21h14M12 3v2M4.2 6.2l1.4 1.4M19.8 6.2l-1.4 1.4M10 14h4',
+} as const
+
+type Tile = { key: string; label: string; icon: string; danger?: boolean; hint?: string; onPress: () => void }
+
+function ServicesSection({ refreshToken }: Props) {
 	const navigation = useNavigation<NavigationProp<AppStackParamList>>()
+	const { open } = useHomeSheets()
+	const { width } = useWindowDimensions()
 	const [doctors, setDoctors] = useState<AppAvatarStackItem[]>([])
+	const [totalDoctors, setTotalDoctors] = useState(0)
+
+	// Three tile columns plus the two gaps between them (the four columns are spread edge to edge).
+	const colGap = (width - SIDE_PADDING * 2 - TILE * 4) / 3
+	const cardWidth = TILE * 3 + colGap * 2
+	const cardHeight = TILE_BLOCK * 3 + ROW_GAP * 2
 
 	useEffect(() => {
 		let active = true
@@ -32,15 +66,10 @@ function ServicesSection({ specialityCount, specialitiesLoading = false, refresh
 			try {
 				const res = await getDoctors({ page: 1, limit: 3 })
 				if (!active || !res?.success || !Array.isArray(res.data)) return
-				setDoctors(
-					res.data.slice(0, 3).map((d) => ({
-						uri: d.avatar_s3_key,
-						name: d.name,
-						label: d.name,
-					}))
-				)
+				setDoctors(res.data.slice(0, 3).map((d) => ({ uri: d.avatar_s3_key, name: d.name, label: d.name })))
+				setTotalDoctors(typeof res.total === 'number' ? res.total : 0)
 			} catch {
-				// Decorative only: the card simply shows without the avatar stack.
+				// Decorative only: the card simply shows without the avatars.
 			}
 		}
 		void load()
@@ -49,82 +78,117 @@ function ServicesSection({ specialityCount, specialitiesLoading = false, refresh
 		}
 	}, [refreshToken])
 
-	const subtitle =
-		specialityCount && specialityCount > 0
-			? `${specialityCount} specialities · Confirmed appointments`
-			: 'Confirmed appointments'
+	const openSearch = () =>
+		navigation.navigate(ROUTES.MAIN.TABS, { screen: ROUTES.MAIN.SEARCH, params: { mode: 'clinic' } })
+
+	const sideTiles: Tile[] = [
+		{ key: 'ambulance', label: 'Ambulance', icon: ICONS.ambulance, onPress: showServiceComingSoon },
+		{ key: 'blood', label: 'Blood bank', icon: ICONS.bloodBank, onPress: showServiceComingSoon },
+		{ key: 'icu', label: 'ICU care', icon: ICONS.icu, onPress: showServiceComingSoon },
+	]
+	const rowTiles: Tile[] = [
+		{
+			key: 'lab',
+			label: 'Lab tests',
+			icon: ICONS.lab,
+			onPress: () => navigation.navigate(ROUTES.STACK.LABORATORY_LIST),
+		},
+		{ key: 'pharmacy', label: 'Pharmacy', icon: ICONS.pharmacy, onPress: () => showComingSoon(MEDICINES_SOON) },
+		{
+			key: 'ancillary',
+			label: 'Ancillary care',
+			icon: ICONS.ancillary,
+			hint: 'Opens ancillary care services',
+			onPress: () => open('ancillary'),
+		},
+		{ key: 'emergency', label: 'Emergency', icon: ICONS.emergency, danger: true, onPress: showServiceComingSoon },
+	]
+
+	const renderTile = (t: Tile) => (
+		<TouchableOpacity
+			key={t.key}
+			style={styles.tile}
+			activeOpacity={0.8}
+			onPress={t.onPress}
+			accessibilityRole="button"
+			accessibilityLabel={t.label}
+			accessibilityHint={t.hint}
+		>
+			<AppIconTile
+				size={TILE}
+				radius={20}
+				backgroundColor={t.danger ? APP_COLORS.dangerBg : APP_COLORS.surface}
+				borderColor={t.danger ? '#F3C5BF' : APP_COLORS.cardBorder}
+				style={TILE_SHADOW}
+			>
+				<AppPathIcon
+					d={t.icon}
+					size={28}
+					strokeWidth={1.8}
+					color={t.danger ? APP_COLORS.danger : APP_COLORS.primary}
+				/>
+			</AppIconTile>
+			<Text style={styles.tileLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+				{t.label}
+			</Text>
+		</TouchableOpacity>
+	)
 
 	return (
-		<View style={styles.grid} accessibilityLabel="Care options">
-			{/* Find doctors (tall) */}
-			<TouchableOpacity
-				style={styles.primaryCard}
-				activeOpacity={0.9}
-				onPress={() =>
-					navigation.navigate(ROUTES.MAIN.TABS, { screen: ROUTES.MAIN.SEARCH, params: { mode: 'clinic' } })
-				}
-				accessibilityRole="button"
-				accessibilityLabel={`Find doctors near you. ${subtitle}. Book visit`}
-			>
-				<View style={styles.primaryCircle} importantForAccessibility="no-hide-descendants" />
-				{doctors.length > 0 ? (
-					<AppAvatarStack items={doctors} size={40} overlap={12} max={3} />
-				) : (
-					<View style={styles.avatarPlaceholder} />
-				)}
-				<Text style={styles.primaryTitle}>Find doctors near you</Text>
-				{specialitiesLoading ? (
-					<AppSkeleton width={140} height={12} borderRadius={4} color={APP_COLORS.primaryDark} />
-				) : (
-					<Text style={styles.primarySub}>{subtitle}</Text>
-				)}
-				<View style={styles.bookButton}>
-					<Text style={styles.bookButtonText}>Book visit</Text>
-					<AppPathIcon d={HOME_ICONS.chevronRight} size={14} strokeWidth={2.6} color={APP_COLORS.ink} />
-				</View>
-			</TouchableOpacity>
-
-			<View style={styles.sideCol}>
-				{/* Video consultation */}
-				<TouchableOpacity
-					style={[styles.smallCard, { backgroundColor: TONES.sky.bg }]}
-					activeOpacity={0.9}
-					onPress={() => navigation.navigate(ROUTES.STACK.DOCTOR_SEARCH, { mode: 'video' })}
-					accessibilityRole="button"
-					accessibilityLabel="Video consultation, online. Connect in 60 seconds"
-				>
-					<View style={styles.smallTop}>
-						<AppIconTile size={32} radius={10} backgroundColor={APP_COLORS.surface}>
-							<AppPathIcon d={HOME_ICONS.video} size={18} strokeWidth={2} color={TONES.sky.ink} />
-						</AppIconTile>
-						<AppTag
-							label="Online"
-							dot
-							bg={APP_COLORS.surface}
-							ink={APP_COLORS.success}
-							style={styles.onlineTag}
-							textStyle={styles.onlineText}
+		<View style={styles.grid} accessibilityLabel="Find care">
+			<View style={styles.topRow}>
+				<View style={[styles.primaryCard, { width: cardWidth, height: cardHeight }]}>
+					<AppHeaderBackdrop variant="teal" />
+					<View style={styles.primaryRing} importantForAccessibility="no-hide-descendants" />
+					<View style={styles.watermark} importantForAccessibility="no-hide-descendants" pointerEvents="none">
+						<AppPathIcon
+							d={HOME_ICONS.stethoscope}
+							size={150}
+							strokeWidth={1.2}
+							color="rgba(255,255,255,0.1)"
 						/>
 					</View>
-					<Text style={styles.smallTitle}>Video consultation</Text>
-					<Text style={[styles.smallSub, { color: TONES.sky.ink }]}>Connect in 60 sec</Text>
-				</TouchableOpacity>
-
-				{/* Lab tests at home */}
-				<TouchableOpacity
-					style={[styles.smallCard, { backgroundColor: TONES.lilac.bg }]}
-					activeOpacity={0.9}
-					onPress={() => navigation.navigate(ROUTES.STACK.LABORATORY_LIST)}
-					accessibilityRole="button"
-					accessibilityLabel="Lab tests at home. Free sample pickup"
-				>
-					<AppIconTile size={32} radius={10} backgroundColor={APP_COLORS.surface}>
-						<AppPathIcon d={HOME_ICONS.flask} size={18} strokeWidth={2} color={TONES.lilac.ink} />
-					</AppIconTile>
-					<Text style={styles.smallTitle}>Lab tests at home</Text>
-					<Text style={[styles.smallSub, { color: TONES.lilac.ink }]}>Free sample pickup</Text>
-				</TouchableOpacity>
+					<View style={styles.primaryHead}>
+						<Text style={styles.eyebrow}>CONSULT A DOCTOR</Text>
+						<Text style={styles.primaryTitle}>{'Find doctors\nnear you'}</Text>
+						<Text style={styles.verifiedSub}>Verified doctors · Slots open today</Text>
+					</View>
+					{doctors.length > 0 ? (
+						<View style={styles.avatars}>
+							<AppAvatarStack
+								items={doctors}
+								size={52}
+								overlap={14}
+								max={3}
+								borderColor={HEADER_TEAL.mid}
+							/>
+							<TouchableOpacity
+								style={styles.moreCircle}
+								activeOpacity={0.8}
+								onPress={openSearch}
+								accessibilityRole="button"
+								accessibilityLabel="See all doctors"
+							>
+								<Text style={styles.moreText}>{totalDoctors > 3 ? `+${totalDoctors - 3}` : '+'}</Text>
+							</TouchableOpacity>
+						</View>
+					) : (
+						<View style={styles.avatarGap} />
+					)}
+					<TouchableOpacity
+						style={styles.bookButton}
+						activeOpacity={0.85}
+						onPress={openSearch}
+						accessibilityRole="button"
+						accessibilityLabel="Book a visit"
+					>
+						<AppTypography style={styles.bookButtonText}>Book a visit</AppTypography>
+						<AppPathIcon d={HOME_ICONS.chevronRight} size={16} strokeWidth={2.4} color="#0F5F60" />
+					</TouchableOpacity>
+				</View>
+				<View style={[styles.sideCol, { height: cardHeight }]}>{sideTiles.map((t) => renderTile(t))}</View>
 			</View>
+			<View style={styles.bottomRow}>{rowTiles.map((t) => renderTile(t))}</View>
 		</View>
 	)
 }
@@ -133,91 +197,114 @@ export default React.memo(ServicesSection)
 
 const styles = StyleSheet.create({
 	grid: {
+		paddingHorizontal: SIDE_PADDING,
+		gap: ROW_GAP,
+	},
+	topRow: {
 		flexDirection: 'row',
-		gap: 10,
-		paddingHorizontal: 16,
+		justifyContent: 'space-between',
 	},
 	primaryCard: {
-		flex: 1.1,
-		minHeight: 184,
-		padding: 14,
-		borderRadius: 12,
-		backgroundColor: APP_COLORS.primary,
+		padding: 16,
+		borderRadius: 18,
 		overflow: 'hidden',
-		gap: 6,
 	},
-	primaryCircle: {
+	primaryRing: {
 		position: 'absolute',
-		right: -40,
-		bottom: -40,
-		width: 140,
-		height: 140,
-		borderRadius: 70,
-		backgroundColor: APP_COLORS.primaryDark,
+		right: -30,
+		top: -30,
+		width: 110,
+		height: 110,
+		borderRadius: 55,
+		borderWidth: 18,
+		borderColor: 'rgba(255,255,255,0.05)',
 	},
-	avatarPlaceholder: {
-		height: 40,
+	primaryHead: {
+		gap: 4,
+	},
+	eyebrow: {
+		fontSize: 11,
+		lineHeight: 14,
+		fontWeight: '800',
+		letterSpacing: 0.88,
+		color: APP_COLORS.mintAccent,
 	},
 	primaryTitle: {
-		marginTop: 'auto',
-		fontSize: 17,
-		lineHeight: 22,
+		fontSize: 21,
+		lineHeight: 26,
 		fontWeight: '800',
 		color: APP_COLORS.surface,
 	},
-	primarySub: {
+	verifiedSub: {
 		fontSize: 12,
 		lineHeight: 16,
-		color: APP_COLORS.mint,
+		color: '#CFE7E6',
+	},
+	avatars: {
+		marginTop: 18,
+		flexDirection: 'row',
+		alignItems: 'center',
+	},
+	moreCircle: {
+		width: 52,
+		height: 52,
+		marginLeft: -14,
+		borderRadius: 26,
+		borderWidth: 2,
+		borderColor: HEADER_TEAL.mid,
+		backgroundColor: 'rgba(255,255,255,0.22)',
+		alignItems: 'center',
+		justifyContent: 'center',
+	},
+	moreText: {
+		fontSize: 15,
+		lineHeight: 20,
+		fontWeight: '800',
+		color: APP_COLORS.surface,
+	},
+	avatarGap: {
+		marginTop: 18,
+		height: 52,
+	},
+	watermark: {
+		position: 'absolute',
+		right: -22,
+		top: 72,
 	},
 	bookButton: {
-		alignSelf: 'flex-start',
-		marginTop: 4,
-		height: 32,
-		paddingHorizontal: 12,
-		borderRadius: 8,
+		marginTop: 'auto',
+		height: 42,
+		borderRadius: 12,
 		backgroundColor: APP_COLORS.surface,
 		flexDirection: 'row',
 		alignItems: 'center',
-		gap: 2,
-	},
-	bookButtonText: {
-		fontSize: 13,
-		fontWeight: '700',
-		color: APP_COLORS.ink,
-	},
-	sideCol: {
-		flex: 1,
-		gap: 10,
-	},
-	smallCard: {
-		flex: 1,
-		minHeight: 87,
-		padding: 12,
-		borderRadius: 12,
+		justifyContent: 'center',
 		gap: 4,
 	},
-	smallTop: {
-		flexDirection: 'row',
-		alignItems: 'center',
+	bookButtonText: {
+		fontSize: 14,
+		fontWeight: '800',
+		color: '#0F5F60',
+	},
+	sideCol: {
+		width: TILE,
 		justifyContent: 'space-between',
 	},
-	onlineTag: {
-		paddingHorizontal: 6,
+	bottomRow: {
+		flexDirection: 'row',
+		justifyContent: 'space-between',
 	},
-	onlineText: {
-		fontSize: 11,
-		lineHeight: 14,
+	tile: {
+		width: TILE,
+		alignItems: 'center',
+		gap: 8,
 	},
-	smallTitle: {
-		fontSize: 14,
+	tileLabel: {
+		width: 92,
+		fontSize: 13,
 		lineHeight: 18,
-		fontWeight: '800',
-		color: APP_COLORS.ink,
-	},
-	smallSub: {
-		fontSize: 12,
-		lineHeight: 16,
 		fontWeight: '600',
+		color: APP_COLORS.ink,
+		textAlign: 'center',
 	},
 })
