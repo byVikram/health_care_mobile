@@ -1,24 +1,23 @@
 // src/features/dashboard/components/SpecialitySection.tsx
 //
-// Patient Home "Not feeling well?" ("1 · Home"): the first four symptoms as 64px circular tone tiles
-// with short labels. A tap resolves the symptom to its speciality and opens doctor search (unchanged
-// logic); "All symptoms" opens the Symptoms page (every symptom, A-Z). Falls back to a built-in symptom list when the
-// symptoms API is empty or fails.
-//
-// The four cards are picked from the six symptoms Home has always had (isHomeSymptom), so symptoms added later (they all appear on the
-// Symptoms page) never change which cards Home shows or in what order.
+// Patient Home "Not feeling well?" ("1 · Home"): a rail of round symptom tiles (the first nine symptoms from the API) ending with a
+// "View all" tile that opens the Search tab on its Symptoms toggle. A tap resolves the symptom to its speciality and opens doctor search. Falls back to a
+// built-in symptom list when the symptoms API is empty or fails.
 import React, { useEffect, useState } from 'react'
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useNavigation, type NavigationProp } from '@react-navigation/native'
 
-import { AppIconTile, AppPathIcon, AppSection, AppSkeleton, AppTextLink } from '../../../components/common'
-import { APP_COLORS } from '../../../config/theme'
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { AppIconTile, AppPathIcon, AppSection, AppSkeleton, AppTypography } from '../../../components/common'
+import { APP_COLORS, TILE_SHADOW } from '../../../config/theme'
 import { ROUTES } from '../../../navigation/routes'
 import type { AppStackParamList } from '../../../navigation/types'
 import type { SpecialityItem, SymptomItem } from '../../../types/speciality'
 import { getSpecialities, getSymptoms } from '../../doctor/doctorService'
-import { homeSectionProps } from '../homeTheme'
-import { isHomeSymptom, symptomMeta } from '../symptomCardMeta'
+import { HOME_ICONS, homeSectionProps } from '../homeTheme'
+import { symptomMeta } from '../symptomCardMeta'
+
+// Home shows the first nine symptoms; the rest are behind "View all" (the Search tab).
+const SHOWN = 9
 
 // Fallback symptoms when the symptoms API is empty or offline (design order first).
 const DEFAULT_SYMPTOMS: SymptomItem[] = [
@@ -150,9 +149,7 @@ function SpecialitySection({ specialities = [], refreshToken }: Props) {
 				const res = await getSymptoms()
 				if (!active) return
 				if (res?.success && res.data && res.data.length > 0) {
-					// Home keeps its own cards (same order as the API gave them); symptoms added later are on the Symptoms page.
-					const own = res.data.filter(isHomeSymptom)
-					setSymptoms(own.length >= 4 ? own : res.data)
+					setSymptoms(res.data)
 				} else {
 					setSymptoms(DEFAULT_SYMPTOMS)
 				}
@@ -193,65 +190,98 @@ function SpecialitySection({ specialities = [], refreshToken }: Props) {
 		})
 	}
 
+	const openAll = () =>
+		navigation.navigate(ROUTES.MAIN.TABS, { screen: ROUTES.MAIN.SEARCH, params: { tab: 'symptoms' } })
+
 	return (
-		<AppSection
-			title="Not feeling well?"
-			right={<AppTextLink label="All symptoms" onPress={() => navigation.navigate(ROUTES.STACK.SYMPTOMS)} />}
-			{...homeSectionProps(12)}
-		>
-			<View style={styles.grid}>
+		<AppSection title="Not feeling well?" {...homeSectionProps(12)}>
+			<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail}>
 				{loading
-					? [0, 1, 2, 3].map((i) => (
+					? Array.from({ length: 5 }, (_, i) => (
 							<View key={i} style={styles.item}>
 								<AppSkeleton width={64} height={64} borderRadius={32} color={APP_COLORS.divider} />
-								<AppSkeleton width={56} height={12} color={APP_COLORS.divider} />
+								<AppSkeleton width={48} height={12} color={APP_COLORS.divider} />
 							</View>
 						))
-					: symptoms.slice(0, 4).map((s) => {
+					: symptoms.slice(0, SHOWN).map((s) => {
 							const meta = symptomMeta(s)
 							return (
 								<TouchableOpacity
 									key={s.id}
 									style={styles.item}
 									activeOpacity={0.8}
-									onPress={() => handleConsult(s)}
 									accessibilityRole="button"
 									accessibilityLabel={meta.label}
 									accessibilityHint="Find doctors for this symptom"
+									onPress={() => void handleConsult(s)}
 								>
-									<AppIconTile size={64} circle backgroundColor={meta.pair.bg}>
-										<AppPathIcon d={meta.icon} size={28} strokeWidth={2} color={meta.pair.ink} />
+									<AppIconTile
+										size={64}
+										circle
+										backgroundColor={APP_COLORS.surface}
+										borderColor={APP_COLORS.cardBorder}
+										style={TILE_SHADOW}
+									>
+										<AppPathIcon
+											d={meta.icon}
+											size={28}
+											strokeWidth={2}
+											color={APP_COLORS.primary}
+										/>
 									</AppIconTile>
-									<Text style={styles.label} numberOfLines={2}>
+									<AppTypography
+										style={styles.label}
+										numberOfLines={1}
+										adjustsFontSizeToFit
+										minimumFontScale={0.8}
+									>
 										{meta.label}
-									</Text>
+									</AppTypography>
 								</TouchableOpacity>
 							)
 						})}
-			</View>
+				{!loading ? (
+					<TouchableOpacity
+						style={styles.item}
+						activeOpacity={0.8}
+						onPress={openAll}
+						accessibilityRole="button"
+						accessibilityLabel="View all symptoms"
+					>
+						<AppIconTile
+							size={64}
+							circle
+							backgroundColor="#F0F7F7"
+							borderColor="#CFE3E3"
+							style={styles.viewAllTile}
+						>
+							<AppIconTile size={30} circle backgroundColor={APP_COLORS.ink}>
+								<AppPathIcon
+									d={HOME_ICONS.plus}
+									size={16}
+									strokeWidth={2.6}
+									color={APP_COLORS.surface}
+								/>
+							</AppIconTile>
+							{symptoms.length > SHOWN ? (
+								<Text style={styles.moreText}>{`${symptoms.length - SHOWN} more`}</Text>
+							) : null}
+						</AppIconTile>
+						<AppTypography style={styles.label} numberOfLines={1}>
+							View all
+						</AppTypography>
+					</TouchableOpacity>
+				) : null}
+			</ScrollView>
 		</AppSection>
 	)
 }
 
-export default React.memo(SpecialitySection)
-
 const styles = StyleSheet.create({
-	grid: {
-		flexDirection: 'row',
-		gap: 8,
-		paddingHorizontal: 16,
-	},
-	item: {
-		flex: 1,
-		minWidth: 0,
-		alignItems: 'center',
-		gap: 6,
-	},
-	label: {
-		fontSize: 12,
-		lineHeight: 16,
-		fontWeight: '700',
-		color: APP_COLORS.ink,
-		textAlign: 'center',
-	},
+	rail: { paddingHorizontal: 16, paddingBottom: 2, gap: 10 },
+	item: { width: 76, alignItems: 'center', gap: 6 },
+	viewAllTile: { flexDirection: 'column', gap: 2 },
+	moreText: { fontSize: 10, lineHeight: 12, fontWeight: '700', color: APP_COLORS.primary },
+	label: { fontSize: 12, lineHeight: 16, fontWeight: '700', color: APP_COLORS.ink, textAlign: 'center' },
 })
+export default React.memo(SpecialitySection)

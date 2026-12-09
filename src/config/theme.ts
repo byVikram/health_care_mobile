@@ -1,28 +1,28 @@
-import { MD3LightTheme as DefaultTheme } from 'react-native-paper';
+import { MD3LightTheme as DefaultTheme } from 'react-native-paper'
 
 export const theme = {
-  ...DefaultTheme,
-  colors: {
-    ...DefaultTheme.colors,
-    primary: '#2B6F71',
-    primaryContainer: '#276668',
-    onPrimary: '#ffffff',
-    secondary: '#c6e6e7',
-    secondaryContainer: '#b6d6d8',
-    onSecondary: '#ffffff',
-    error: '#d32f2f',
-    background: '#f4f6f9',
-    surface: '#ffffff',
-    surfaceVariant: '#e0e7ef', // used for divider/borders
-    onSurface: '#1a2b3c', // text primary
-    onSurfaceVariant: '#546e7a', // text secondary
-    elevation: {
-      ...DefaultTheme.colors.elevation,
-      level1: '#ffffff',
-    },
-  },
-  roundness: 10,
-};
+	...DefaultTheme,
+	colors: {
+		...DefaultTheme.colors,
+		primary: '#2B6F71',
+		primaryContainer: '#276668',
+		onPrimary: '#ffffff',
+		secondary: '#c6e6e7',
+		secondaryContainer: '#b6d6d8',
+		onSecondary: '#ffffff',
+		error: '#d32f2f',
+		background: '#f4f6f9',
+		surface: '#ffffff',
+		surfaceVariant: '#e0e7ef', // used for divider/borders
+		onSurface: '#1a2b3c', // text primary
+		onSurfaceVariant: '#546e7a', // text secondary
+		elevation: {
+			...DefaultTheme.colors.elevation,
+			level1: '#ffffff',
+		},
+	},
+	roundness: 10,
+}
 
 // ----------------------------------------------------------------------
 // App design tokens -- the KarolaHealth design language every screen is being
@@ -131,6 +131,14 @@ export const CARD_SHADOW = {
  * booking cards): the design's `0 8px 12px rgba(18, 55, 62, 0.14)`, written as a CSS box-shadow so it renders the same
  * on web, iOS and Android (React Native's own shadow props and `elevation` each blur differently per platform).
  */
+/** The teal Home header / hero gradient (165deg from -> mid -> to) with a lighter glow at the top right. */
+export const HEADER_TEAL = { from: '#157575', mid: '#0F6666', to: '#0C5658', glow: '#1A8A87' } as const
+
+/** The hairline-bordered white tile's lift on Home (icon tiles, rails). */
+export const TILE_SHADOW = {
+	boxShadow: '0px 4px 12px rgba(18, 55, 62, 0.08)',
+} as const
+
 export const SOFT_CARD_SHADOW = {
 	boxShadow: '0px 8px 12px rgba(18, 55, 62, 0.14)',
 } as const

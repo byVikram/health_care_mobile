@@ -26,6 +26,8 @@ export type AppAvatarStackProps = {
 	overlap?: number
 	/** Max avatars before collapsing into "+N". Defaults to 4. */
 	max?: number
+	/** How many more there are in total, when that is more than the items passed (a list that was fetched one page at a time). */
+	more?: number
 	/** Border (ring) colour. Defaults to white. */
 	borderColor?: string
 	onPressItem?: (item: AppAvatarStackItem, index: number) => void
@@ -38,13 +40,14 @@ export function AppAvatarStack({
 	size = 36,
 	overlap = 8,
 	max = 4,
+	more,
 	borderColor = APP_COLORS.surface,
 	onPressItem,
 	accessibilityLabel,
 	style,
 }: AppAvatarStackProps) {
 	const shown = items.slice(0, max)
-	const extra = items.length - shown.length
+	const extra = more ?? items.length - shown.length
 
 	return (
 		<View
@@ -53,7 +56,11 @@ export function AppAvatarStack({
 			accessibilityLabel={
 				onPressItem
 					? undefined
-					: (accessibilityLabel ?? items.map((it) => it.label ?? it.name ?? '').filter(Boolean).join(', '))
+					: (accessibilityLabel ??
+						items
+							.map((it) => it.label ?? it.name ?? '')
+							.filter(Boolean)
+							.join(', '))
 			}
 		>
 			{shown.map((item, i) => {
