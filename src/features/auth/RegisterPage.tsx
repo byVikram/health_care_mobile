@@ -77,9 +77,9 @@ export default function RegisterPage({ navigation, route }: AuthScreenProps<type
 				<OtpForm
 					contactNumber={contactNumber}
 					onVerify={() => {
-						// New account: straight to the Profile tab to fill in their details.
+						// New account: the Welcome screen first (its Set up my profile goes on to the Profile tab to fill in the details).
 						setTimeout(() => {
-							resetNavigation(ROUTES.MAIN.TABS, { screen: ROUTES.MAIN.PROFILE })
+							resetNavigation(ROUTES.STACK.WELCOME)
 						}, 0)
 					}}
 					onEditContact={() => {

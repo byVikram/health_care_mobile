@@ -207,6 +207,7 @@ export type AppStackParamList = {
 	[ROUTES.STACK.HEALTH_PROFILE]: undefined
 	[ROUTES.STACK.SETTINGS]: undefined
 	[ROUTES.STACK.DOCTOR_WELCOME]: undefined
+	[ROUTES.STACK.WELCOME]: undefined
 	[ROUTES.STACK.ACCOUNT]: undefined
 	[ROUTES.STACK.RESCHEDULE_APPOINTMENT]: { appointmentId: string }
 	[ROUTES.STACK.CANCEL_APPOINTMENT]: { appointmentId: string }

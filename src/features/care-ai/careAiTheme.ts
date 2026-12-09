@@ -27,7 +27,6 @@ export const CARE_AI = {
 	noteText: '#5C3D00',
 	/** Urgent-care card. */
 	urgentBorder: '#F3C1BA',
-	urgentButtonBorder: '#E9A79E',
 	urgentBody: '#4A3A38',
 	/** Composer outline and the disabled send button. */
 	composerBorder: '#C9D6D7',
