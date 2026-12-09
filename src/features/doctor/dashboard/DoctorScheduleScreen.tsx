@@ -848,6 +848,10 @@ export function DoctorScheduleScreen() {
 			else action = { kind: 'checkin', busy: checkingInId === apt.id, onPress: () => handleToggleCheckIn(apt) }
 		}
 		const menu = !outcome && !done && !noShow && !needsNewTime
+		// A patient who is checked in at the clinic and has not given the code yet: tapping the row starts the consultation, the same
+		// as Start consult on Home (the server starts it, then the code page opens), so the doctor need not go back to Home.
+		const startOnTap =
+			isToday && !video && label === 'checked_in' && !apt.access_verified && !outcome && !done && !noShow && !needsNewTime && !referrals[apt.id]
 		return (
 			<ScheduleRow
 				key={apt.id}
@@ -861,7 +865,10 @@ export function DoctorScheduleScreen() {
 				chip={chip}
 				muted={done || noShow || !!outcome}
 				divider={divider}
-				onPress={() => openAppointment(apt)}
+				onPress={() => {
+					if (!startOnTap) openAppointment(apt)
+					else if (startingId !== apt.id) void startVisit(apt)
+				}}
 				onMore={menu ? () => setTodaySheet({ mode: 'menu', appt: apt }) : undefined}
 			/>
 		)
