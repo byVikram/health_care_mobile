@@ -146,6 +146,9 @@ export interface TreatmentRecord {
   notes_image_url?: string | null;
   /** Set once the notes are submitted; from then on `notes` and the image can no longer change (409). */
   notes_submitted_at?: string | null;
+  /** The prescription as data, in the doctor's order; empty on a visit from before it was kept. */
+  medicines?: PrescriptionMedicinePayload[];
+  lab_items?: PrescriptionLabItemPayload[];
 }
 
 export interface LaboratoryReportRecord {
@@ -240,6 +243,32 @@ export interface TreatmentSavePayload {
   follow_up_date?: string | null; // "YYYY-MM-DD"
 }
 
+export interface PrescriptionMedicinePayload {
+  /** "Metformin 500 mg": each strength is its own LabStack product. */
+  medicine_name: string;
+  /** LabStack's catalogue id (LSD...), null for a medicine the doctor typed. */
+  labstack_drug_id: string | null;
+  /** How much to take at each time of the day; 0 = not then. Quarter steps, up to 10. */
+  dose_morning: number;
+  dose_afternoon: number;
+  dose_night: number;
+  food_timing: "BEFORE_FOOD" | "AFTER_FOOD";
+  /** For how many days (a week is 7, a month 30); null = ongoing. */
+  duration_days: number | null;
+}
+
+export interface PrescriptionLabItemPayload {
+  item_name: string;
+  /** Our own lab catalogue id, null for a test the doctor typed. */
+  lab_catalogue_item_id: string | null;
+  item_type: "TEST" | "PACKAGE";
+}
+
+export interface PrescriptionPayload {
+  medicines: PrescriptionMedicinePayload[];
+  lab_items: PrescriptionLabItemPayload[];
+}
+
 export interface SubmitNotesPayload {
   /** The scribble as a PNG data URL ("data:image/png;base64,..."), as react-native-signature-canvas returns it. */
   sketchDataUrl?: string | null;
@@ -247,6 +276,8 @@ export interface SubmitNotesPayload {
   /** Shown in the patient grid of the prescription page; also kept in front of the notes as text. */
   diagnosis?: string | null;
   follow_up_date?: string | null; // "YYYY-MM-DD"
+  /** The medicines and tests as data (see consultationRx.buildPrescription): stored with the notes, final with them. */
+  prescription?: PrescriptionPayload | null;
 }
 
 export interface PrescriptionLink {
@@ -306,6 +337,9 @@ export const treatmentService = {
     if (payload.notes) form.append("notes", payload.notes);
     if (payload.diagnosis) form.append("diagnosis", payload.diagnosis);
     if (payload.follow_up_date) form.append("follow_up_date", payload.follow_up_date);
+    if (payload.prescription && (payload.prescription.medicines.length || payload.prescription.lab_items.length)) {
+      form.append("prescription", JSON.stringify(payload.prescription));
+    }
 
     let path: string | null = null;
     try {
