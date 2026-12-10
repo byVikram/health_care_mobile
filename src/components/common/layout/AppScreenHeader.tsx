@@ -23,7 +23,10 @@ import { APP_COLORS, HEADER_TEAL } from '../../../config/theme'
 type AppHeaderBackdropProps = {
 	/** Replaces the ink base colour; the glows are still drawn on top. */
 	base?: string
-	/** 'teal' = the Home header's teal gradient with one soft glow (instead of the ink bar's three glows). */
+	/**
+	 * 'teal' (the default) = the Home header's teal gradient with one soft glow. 'ink' = the older dark bar with three glows;
+	 * it is only used when a `base` colour is given, because the teal gradient covers the whole bar.
+	 */
 	variant?: 'ink' | 'teal'
 	style?: StyleProp<ViewStyle>
 }
@@ -40,8 +43,8 @@ const TEAL_GLOWS = [
 	{ id: 'hbTealGlow', cx: 0.85, cy: 0, rx: 0.7, ry: 0.9, color: HEADER_TEAL.glow, opacity: 0.8 },
 ] as const
 
-export function AppHeaderBackdrop({ variant = 'ink', base, style }: AppHeaderBackdropProps) {
-	const teal = variant === 'teal'
+export function AppHeaderBackdrop({ variant, base, style }: AppHeaderBackdropProps) {
+	const teal = (variant ?? (base ? 'ink' : 'teal')) === 'teal'
 	const glows = teal ? TEAL_GLOWS : GLOWS
 	const baseColor = base ?? (teal ? HEADER_TEAL.mid : APP_COLORS.ink)
 	// Gradient ids must be unique per drawn header: the screens under the current one stay mounted, and a repeated id makes the browser
@@ -110,8 +113,8 @@ interface AppScreenHeaderProps {
 	 */
 	variant?: 'hero' | 'flat' | 'bar'
 	/**
-	 * A plain solid APP_COLORS.primary header (or `backgroundColor`) instead of the shared ink-and-glow backdrop.
-	 * Inner profile screens and the booking flows use it; the home screens and the profile hub keep the gradient.
+	 * Kept for the screens that pass it. Without a `backgroundColor` it draws the same teal gradient as every other header; with
+	 * a `backgroundColor` it is a plain bar of that colour.
 	 */
 	solid?: boolean
 	/** 'bar' only: 12/16 mint line under the title. */
@@ -170,6 +173,8 @@ export default function AppScreenHeader({
 	const { width } = useWindowDimensions()
 	const isTablet = width >= 768
 	const isFlat = variant === 'flat'
+	// `solid` with its own colour is a plain bar; every other header (solid or not) gets the teal gradient backdrop.
+	const plain = solid && !!backgroundColor
 
 	const handleBack = () => {
 		if (onBack) {
@@ -186,12 +191,12 @@ export default function AppScreenHeader({
 			<View
 				style={[
 					styles.bar,
-					solid && { backgroundColor: backgroundColor ?? APP_COLORS.primary },
+					plain && { backgroundColor },
 					{ paddingTop: insets.top },
 					style,
 				]}
 			>
-				{!solid && <AppHeaderBackdrop base={backgroundColor} />}
+				{!plain && <AppHeaderBackdrop base={backgroundColor} />}
 				<View style={[styles.barRow, isTablet && styles.headerContentTablet]}>
 					{showBack && (
 						<TouchableOpacity
@@ -249,10 +254,10 @@ export default function AppScreenHeader({
 				styles.header,
 				{ paddingTop: Math.max(insets.top, 12) + (isFlat ? 4 : 14) },
 				isFlat && styles.headerFlat,
-				solid && { backgroundColor: backgroundColor ?? APP_COLORS.primary },
+				plain && { backgroundColor },
 			]}
 		>
-			{!solid && <AppHeaderBackdrop base={backgroundColor} />}
+			{!plain && <AppHeaderBackdrop base={backgroundColor} />}
 
 			<View style={[styles.headerContent, isTablet && styles.headerContentTablet]}>
 				{showBack && (
@@ -333,7 +338,7 @@ const styles = StyleSheet.create({
 
 	// variant 'bar' (KarolaHealth design app bar)
 	bar: {
-		backgroundColor: APP_COLORS.ink,
+		backgroundColor: HEADER_TEAL.mid,
 		overflow: 'hidden',
 		paddingHorizontal: 16,
 		zIndex: 2,
