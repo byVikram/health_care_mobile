@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { AppHeaderBackdrop } from './AppScreenHeader'
 import AppAvatar from '../display/AppAvatar'
 import { AppTag, type AppTagTone } from '../display/AppTag'
-import { APP_COLORS } from '../../../config/theme'
+import { APP_COLORS, HEADER_TEAL } from '../../../config/theme'
 
 type IconName = keyof typeof MaterialCommunityIcons.glyphMap
 
@@ -136,7 +136,7 @@ const styles = StyleSheet.create({
 	header: {
 		position: 'relative',
 		overflow: 'hidden',
-		backgroundColor: APP_COLORS.ink,
+		backgroundColor: HEADER_TEAL.mid,
 		paddingHorizontal: 16,
 		paddingBottom: 16,
 		gap: 12,

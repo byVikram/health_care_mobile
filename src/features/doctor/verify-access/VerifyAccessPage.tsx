@@ -13,7 +13,7 @@ import { useNavigation, useRoute, type RouteProp } from '@react-navigation/nativ
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import Toast from 'react-native-toast-message'
 import { AppHeaderBackdrop, AppOtpInput, AppPathIcon, AppSoftCard } from '../../../components/common'
-import { APP_COLORS } from '../../../config/theme'
+import { APP_COLORS, HEADER_TEAL } from '../../../config/theme'
 import { ROUTES } from '../../../navigation/routes'
 import type { RootStackParamList } from '../../../navigation/types'
 import { startConsultation, verifyPatientAccessOtp } from '../doctorService'
@@ -271,7 +271,7 @@ const styles = StyleSheet.create({
 	header: {
 		position: 'relative',
 		overflow: 'hidden',
-		backgroundColor: APP_COLORS.ink,
+		backgroundColor: HEADER_TEAL.mid,
 		// paddingTop is set inline (insets.top + 8) so it clears the status bar/notch -- see AppHeader.
 		paddingHorizontal: 16,
 		paddingBottom: 28,

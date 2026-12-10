@@ -8,7 +8,7 @@ import React from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { AppAvatar, AppHeaderBackdrop, AppPathIcon } from '../../../../components/common'
-import { APP_COLORS } from '../../../../config/theme'
+import { APP_COLORS, HEADER_TEAL } from '../../../../config/theme'
 import { HOME_CHROME_PATHS } from '../../../dashboard/homeChromeIcons'
 import { PATHS } from '../schedule/scheduleTheme'
 
@@ -129,7 +129,7 @@ const styles = StyleSheet.create({
 	header: {
 		position: 'relative',
 		overflow: 'hidden',
-		backgroundColor: APP_COLORS.ink,
+		backgroundColor: HEADER_TEAL.mid,
 		paddingHorizontal: 16,
 		paddingBottom: 16,
 		borderBottomLeftRadius: 24,

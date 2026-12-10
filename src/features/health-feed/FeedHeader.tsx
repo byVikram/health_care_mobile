@@ -8,7 +8,7 @@ import React from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { AppHeaderBackdrop, AppPathIcon, AppSearchBar } from '../../components/common'
-import { APP_COLORS } from '../../config/theme'
+import { APP_COLORS, HEADER_TEAL } from '../../config/theme'
 import type { SearchContextKey } from '../../config/searchContexts'
 import { FEED_ICONS } from './feedTheme'
 
@@ -32,10 +32,9 @@ export function FeedHeader({ title, subtitle, onBack, action, search, paddingBot
 			style={[
 				styles.header,
 				{ paddingTop: insets.top + 8, paddingBottom },
-				solid && { backgroundColor: APP_COLORS.primary },
 			]}
 		>
-			{!solid && <AppHeaderBackdrop />}
+			<AppHeaderBackdrop />
 			<View style={styles.topRow}>
 				<Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Back" style={styles.backBtn}>
 					<AppPathIcon d={FEED_ICONS.back} size={22} strokeWidth={2.2} color="#FFFFFF" />
@@ -68,7 +67,7 @@ const styles = StyleSheet.create({
 	header: {
 		zIndex: 2,
 		overflow: 'hidden',
-		backgroundColor: APP_COLORS.ink,
+		backgroundColor: HEADER_TEAL.mid,
 		paddingHorizontal: 16,
 		gap: 12,
 		borderBottomLeftRadius: 24,
