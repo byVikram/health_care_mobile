@@ -43,3 +43,6 @@ yarn-error.*
 /ios
 /android
 /.vscode
+
+# Design reference exports (HTML mockups), kept locally; not part of the app
+/design

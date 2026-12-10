@@ -40,6 +40,8 @@ export interface AppSegmentedControlProps<T extends string = string> {
 	tabs?: boolean
 	/** Accessibility label for the whole group. */
 	accessibilityLabel?: string
+	/** 'mint' = the Consult a doctor toggle: a mint track without the border. */
+	tone?: 'default' | 'mint'
 	/** The control sits on a dark (ink) header: inactive segment labels render white instead of muted grey. */
 	onDark?: boolean
 	style?: StyleProp<ViewStyle>
@@ -53,12 +55,13 @@ export function AppSegmentedControl<T extends string = string>({
 	tabs = false,
 	accessibilityLabel,
 	onDark = false,
+	tone = 'default',
 	style,
 }: AppSegmentedControlProps<T>) {
 	const rounded = shape === 'rounded'
 	return (
 		<View
-			style={[styles.group, rounded && styles.groupRounded, style]}
+			style={[styles.group, rounded && styles.groupRounded, tone === 'mint' && styles.groupMint, style]}
 			accessibilityRole={tabs ? 'tablist' : 'radiogroup'}
 			accessibilityLabel={accessibilityLabel}
 		>
@@ -129,6 +132,10 @@ const styles = StyleSheet.create({
 	},
 	groupRounded: {
 		borderRadius: 12,
+	},
+	groupMint: {
+		backgroundColor: APP_COLORS.mint,
+		borderWidth: 0,
 	},
 	segmentRounded: {
 		borderRadius: 9,

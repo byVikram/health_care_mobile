@@ -12,9 +12,9 @@ import {
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { useNavigation } from '@react-navigation/native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg'
+import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg'
 import { AppTypography } from '../display/AppTypography'
-import { APP_COLORS } from '../../../config/theme'
+import { APP_COLORS, HEADER_TEAL } from '../../../config/theme'
 
 // The top-bar background from the Doctor Consultation design ("1 · Specialities — minimal colour"): the ink base
 // with three soft radial glows (teal top-right, blue left, mint bottom). AppScreenHeader draws it, and so do the
@@ -23,6 +23,8 @@ import { APP_COLORS } from '../../../config/theme'
 type AppHeaderBackdropProps = {
 	/** Replaces the ink base colour; the glows are still drawn on top. */
 	base?: string
+	/** 'teal' = the Home header's teal gradient with one soft glow (instead of the ink bar's three glows). */
+	variant?: 'ink' | 'teal'
 	style?: StyleProp<ViewStyle>
 }
 
@@ -34,7 +36,14 @@ const GLOWS = [
 	{ id: 'hbMint', cx: 0.72, cy: 1.15, rx: 0.45, ry: 0.6, color: '#9FD3D1', opacity: 0.4 },
 ] as const
 
-export function AppHeaderBackdrop({ base = APP_COLORS.ink, style }: AppHeaderBackdropProps) {
+const TEAL_GLOWS = [
+	{ id: 'hbTealGlow', cx: 0.85, cy: 0, rx: 0.7, ry: 0.9, color: HEADER_TEAL.glow, opacity: 0.8 },
+] as const
+
+export function AppHeaderBackdrop({ variant = 'ink', base, style }: AppHeaderBackdropProps) {
+	const teal = variant === 'teal'
+	const glows = teal ? TEAL_GLOWS : GLOWS
+	const baseColor = base ?? (teal ? HEADER_TEAL.mid : APP_COLORS.ink)
 	// Gradient ids must be unique per drawn header: the screens under the current one stay mounted, and a repeated id makes the browser
 	// pick the first (hidden, zero-size) copy, so the glows vanish on web.
 	const uid = useId().replace(/[^a-zA-Z0-9]/g, '')
@@ -43,11 +52,18 @@ export function AppHeaderBackdrop({ base = APP_COLORS.ink, style }: AppHeaderBac
 			pointerEvents="none"
 			importantForAccessibility="no-hide-descendants"
 			accessibilityElementsHidden
-			style={[StyleSheet.absoluteFill, { backgroundColor: base }, style]}
+			style={[StyleSheet.absoluteFill, { backgroundColor: baseColor }, style]}
 		>
 			<Svg width="100%" height="100%">
 				<Defs>
-					{GLOWS.map((g) => (
+					{teal ? (
+						<LinearGradient id={`hbLine${uid}`} x1="0" y1="0" x2="0.26" y2="1">
+							<Stop offset="0" stopColor={HEADER_TEAL.from} />
+							<Stop offset="0.5" stopColor={HEADER_TEAL.mid} />
+							<Stop offset="1" stopColor={HEADER_TEAL.to} />
+						</LinearGradient>
+					) : null}
+					{glows.map((g) => (
 						<RadialGradient
 							key={g.id}
 							id={`${g.id}${uid}`}
@@ -69,7 +85,8 @@ export function AppHeaderBackdrop({ base = APP_COLORS.ink, style }: AppHeaderBac
 						</RadialGradient>
 					))}
 				</Defs>
-				{GLOWS.map((g) => (
+				{teal ? <Rect x="0" y="0" width="100%" height="100%" fill={`url(#hbLine${uid})`} /> : null}
+				{glows.map((g) => (
 					<Rect key={g.id} x="0" y="0" width="100%" height="100%" fill={`url(#${g.id}${uid})`} />
 				))}
 			</Svg>

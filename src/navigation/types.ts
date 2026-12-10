@@ -29,6 +29,8 @@ export type MainTabParamList = {
 	[ROUTES.MAIN.SEARCH]:
 		| {
 				mode?: 'clinic' | 'video'
+				/** Which list the Search tab opens on (used once and cleared). */
+				tab?: 'specialities' | 'symptoms'
 				/** Set by the Home search bar: open the keyboard on arrival (the Search tab clears it). */
 				focusSearch?: boolean
 				/** Set by the Home search bar's mic: start listening on arrival (the Search tab clears it). */
@@ -186,7 +188,6 @@ export type AppStackParamList = {
 	[ROUTES.MAIN.TABS]: NavigatorScreenParams<MainTabParamList> | undefined
 	[ROUTES.STACK.SEARCH]: undefined
 	/** Every symptom (A-Z) with search: from Home's "All symptoms". A card opens doctor search for its speciality. */
-	[ROUTES.STACK.SYMPTOMS]: undefined
 	[ROUTES.STACK.DOCTOR_SEARCH]:
 		| {
 				query?: string
@@ -213,7 +214,12 @@ export type AppStackParamList = {
 	[ROUTES.STACK.VISIT_SUMMARY]: { appointmentId: string }
 	[ROUTES.STACK.APPOINTMENT_CONFIRMED]: AppointmentConfirmedParams
 	[ROUTES.STACK.APPOINTMENT_DETAILS]: { appointmentId: string }
-	[ROUTES.STACK.DOCTOR_PAST_VISIT]: { appointmentId: string; kind: 'noshow' | 'referred' | 'cancelled' | 'other'; referralId?: string; token?: string }
+	[ROUTES.STACK.DOCTOR_PAST_VISIT]: {
+		appointmentId: string
+		kind: 'noshow' | 'referred' | 'cancelled' | 'other'
+		referralId?: string
+		token?: string
+	}
 	[ROUTES.STACK.CONSENT_FORM]: { paymentParams: Omit<PatientPaymentParams, 'consentVersionId'> }
 	[ROUTES.STACK.VERIFY_ACCESS]: VerifyAccessParams | undefined
 	[ROUTES.STACK.PLACE_RADIOLOGY_ORDER]: {

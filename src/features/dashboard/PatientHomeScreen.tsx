@@ -1,13 +1,12 @@
 // src/features/dashboard/PatientHomeScreen.tsx
 //
-// The patient's Home ("1 · Home" design), top to bottom; sections are 24px apart. Pulling down refreshes every
+// The patient's Home ("1 · Home" design), top to bottom; sections are 24px apart: Find care, Offers, Book by speciality, Not feeling well?, Upcoming, then the reading and community sections. Pulling down refreshes every
 // section (each reloads when `refreshToken` changes). The doctor, provider and staff Homes are separate screens, picked
 // by role in MainTabNavigator.
 
 import React, { useCallback, useEffect, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 
-import { useAuth } from '../../context/AuthContext'
 import type { SpecialityItem } from '../../types/speciality'
 import { getSpecialities } from '../doctor/doctorService'
 import AskDoctorSection from './components/AskDoctorSection'
@@ -18,12 +17,10 @@ import HomeOffersSection from './components/HomeOffersSection'
 import HomeScrollView from './components/HomeScrollView'
 import UpcomingEventsSection from './components/EventSection'
 import PatientUpcomingAppointments from './components/PatientUpcomingAppointments'
-import QuickServicesSection from './components/QuickServicesSection'
 import ServicesSection from './components/ServiceSection'
 import SpecialitySection from './components/SpecialitySection'
 
 export default function PatientHomeScreen() {
-	const { role } = useAuth()
 	const [refreshing, setRefreshing] = useState(false)
 	const [refreshToken, setRefreshToken] = useState(0)
 
@@ -72,19 +69,18 @@ export default function PatientHomeScreen() {
 			onRefresh={handleRefresh}
 		>
 			<View style={styles.content}>
-				<QuickServicesSection role={role} />
 				<ServicesSection
 					specialityCount={specialities.length || null}
 					specialitiesLoading={specialitiesLoading}
 					refreshToken={refreshToken}
 				/>
 				<HomeOffersSection refreshToken={refreshToken} />
+				<ConsultSection specialities={specialities} loading={specialitiesLoading} />
+				<SpecialitySection specialities={specialities} refreshToken={refreshToken} />
 				<PatientUpcomingAppointments
 					refreshToken={refreshToken}
 					onRefreshComplete={handleAppointmentsRefreshComplete}
 				/>
-				<SpecialitySection specialities={specialities} refreshToken={refreshToken} />
-				<ConsultSection specialities={specialities} />
 				<HomeHealthReadsSection refreshToken={refreshToken} />
 				<HomeCommunitiesSection refreshToken={refreshToken} />
 				<UpcomingEventsSection refreshToken={refreshToken} />

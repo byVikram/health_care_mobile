@@ -26,7 +26,6 @@ export const ROUTES = {
 		LEGAL: 'LegalStack',
 		SEARCH: 'SplashScreen',
 		DOCTOR_SEARCH: 'DoctorSearch',
-		SYMPTOMS: 'Symptoms',
 		DOCTOR_DETAIL: 'DoctorDetail',
 		DOCTOR_BOOK_SLOT: 'DoctorBookSlot',
 		FAVOURITE_DOCTOR: 'FavouriteDoctor',
