@@ -13,9 +13,9 @@ import {
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
-	AppChip,
 	AppHeaderBackdrop,
 	AppSegmentedControl,
+	AppAvatar,
 	AppIconTile,
 	AppNavRow,
 	AppTypography,
@@ -26,23 +26,27 @@ import {
 	LocationSelector,
 } from '../../../components/common'
 import { useAuth } from '../../../context/AuthContext'
-import { getSpecialities, getSymptoms } from '../doctorService'
+import { getDoctors, getSpecialities, getSymptoms } from '../doctorService'
 import { openSymptomDoctors } from '../symptoms/openSymptomDoctors'
 import { symptomMeta, symptomSearchText } from '../../dashboard/symptomCardMeta'
 import type { SymptomItem } from '../../../types/speciality'
+import type { DoctorSearchItem } from '../../../types/doctor-search'
+import { initialsOf } from '../../../utils/formatters'
 import { ROUTES } from '../../../navigation/routes'
-import { APP_COLORS, SOFT_CARD_SHADOW } from '../../../config/theme'
+import { APP_COLORS, SOFT_CARD_SHADOW, TILE_SHADOW } from '../../../config/theme'
 import { specialityVisual } from './components/specialityMeta'
 import type { NavigationProp, RouteProp } from '@react-navigation/native'
 import type { AppStackParamList, MainTabParamList } from '../../../navigation/types'
-
-const SYMPTOM_CHIPS = ['Fever', 'Cough', 'Headache', 'Back pain', 'Skin rash', 'Stomach pain', 'Anxiety', 'Joint pain']
 
 const GRID_COL_GAP = 8
 const GRID_ROW_GAP = 16
 const SIDE_PADDING = 16
 /** Placeholder cards shown while the specialities load (3 rows of 3). */
 const SKELETON_COUNT = 9
+/** Doctors shown under the search box before "See all". */
+const DOCTOR_PREVIEW = 3
+/** Symptom matches shown while searching. */
+const SYMPTOM_PREVIEW = 8
 
 type Speciality = {
 	id: string
@@ -75,6 +79,42 @@ function SpecialityGridItem({ spec, width, onPress }: { spec: Speciality; width:
 	)
 }
 
+// ─── Symptom Grid Item (round tile, as on Home) ───────────────────────────────
+function SymptomGridItem({
+	label,
+	icon,
+	width,
+	onPress,
+}: {
+	label: string
+	icon: string
+	width: number
+	onPress: () => void
+}) {
+	return (
+		<TouchableOpacity
+			style={[styles.specItem, { width }]}
+			onPress={onPress}
+			activeOpacity={0.8}
+			accessibilityRole="button"
+			accessibilityLabel={label}
+		>
+			<AppIconTile
+				size={64}
+				circle
+				backgroundColor={APP_COLORS.surface}
+				borderColor={APP_COLORS.cardBorder}
+				style={TILE_SHADOW}
+			>
+				<AppPathIcon d={icon} size={28} strokeWidth={2} color={APP_COLORS.primary} />
+			</AppIconTile>
+			<AppTypography style={styles.specLabel} numberOfLines={2}>
+				{label}
+			</AppTypography>
+		</TouchableOpacity>
+	)
+}
+
 // ─── Speciality Grid Skeleton ─────────────────────────────────────────────────
 // Same footprint as SpecialityGridItem (68px tile + one label line) so nothing jumps when the data lands.
 function SpecialityGridSkeleton({ width }: { width: number }) {
@@ -99,6 +139,10 @@ export default function SearchPage() {
 	const [tab, setTab] = useState<'specialities' | 'symptoms'>('specialities')
 	const [symptoms, setSymptoms] = useState<SymptomItem[]>([])
 	const [loadingSymptoms, setLoadingSymptoms] = useState(true)
+	// Doctors matching the search box (the first few; `doctorTotal` is how many the server found).
+	const [doctorMatches, setDoctorMatches] = useState<DoctorSearchItem[]>([])
+	const [doctorTotal, setDoctorTotal] = useState(0)
+	const [doctorsSettled, setDoctorsSettled] = useState(true)
 
 	// Coming from the Home search bar: open the keyboard straight away. The flag is used once and cleared, so a tap on the
 	// Search tab itself does not pop the keyboard.
@@ -203,6 +247,42 @@ export default function SearchPage() {
 		}
 	}, [])
 
+	// Search box: doctors by name, speciality or clinic, asked of the server once typing pauses.
+	const doctorQuery = query.trim()
+	useEffect(() => {
+		if (doctorQuery.length < 2) {
+			setDoctorMatches([])
+			setDoctorTotal(0)
+			setDoctorsSettled(true)
+			return
+		}
+		let active = true
+		setDoctorsSettled(false)
+		const timer = setTimeout(() => {
+			const searchDoctors = async () => {
+				try {
+					const res = await getDoctors({ search: doctorQuery, limit: DOCTOR_PREVIEW, page: 1 })
+					if (!active) return
+					const rows = res?.success && Array.isArray(res.data) ? res.data : []
+					setDoctorMatches(rows.slice(0, DOCTOR_PREVIEW))
+					setDoctorTotal(typeof res?.total === 'number' ? res.total : rows.length)
+				} catch (error) {
+					if (!active) return
+					console.error('Error searching doctors:', error)
+					setDoctorMatches([])
+					setDoctorTotal(0)
+				} finally {
+					if (active) setDoctorsSettled(true)
+				}
+			}
+			void searchDoctors()
+		}, 350)
+		return () => {
+			active = false
+			clearTimeout(timer)
+		}
+	}, [doctorQuery])
+
 	const firstName = useMemo(() => {
 		const name = user?.name?.trim()
 		if (!name) return ''
@@ -229,26 +309,23 @@ export default function SearchPage() {
 
 	const handleSymptomTilePress = (symptom: SymptomItem) => void openSymptomDoctors(navigation, symptom)
 
-	// Symptoms use the same tiles as the specialities (icon, label, the speciality they lead to as the hint).
+	// Symptoms are round tiles like Home's "Not feeling well?", three to a row.
 	const renderSymptomTiles = (items: SymptomItem[], loading = false) => (
 		<View style={styles.specGrid}>
 			{loading
 				? Array.from({ length: SKELETON_COUNT }, (_, index) => (
-						<SpecialityGridSkeleton key={`symptom-skeleton-${index}`} width={itemWidth} />
+						<View key={`symptom-skeleton-${index}`} style={[styles.specItem, { width: itemWidth }]}>
+							<AppSkeleton width={64} height={64} borderRadius={32} color={APP_COLORS.divider} />
+							<AppSkeleton width={56} height={12} borderRadius={4} color={APP_COLORS.divider} />
+						</View>
 					))
 				: items.map((s) => {
 						const meta = symptomMeta(s)
-						const tile: Speciality = {
-							id: String(s.id),
-							label: meta.label,
-							icon: meta.icon,
-							hint: s.speciality_label ?? '',
-							haystack: '',
-						}
 						return (
-							<SpecialityGridItem
-								key={tile.id}
-								spec={tile}
+							<SymptomGridItem
+								key={String(s.id)}
+								label={meta.label}
+								icon={meta.icon}
 								width={itemWidth}
 								onPress={() => handleSymptomTilePress(s)}
 							/>
@@ -257,9 +334,10 @@ export default function SearchPage() {
 		</View>
 	)
 
-	const handleSymptomPress = (symptom: string) => {
-		navigation.navigate(ROUTES.STACK.DOCTOR_SEARCH, { query: symptom })
-	}
+	const handleDoctorPress = (doctor: DoctorSearchItem) =>
+		navigation.navigate(ROUTES.STACK.DOCTOR_DETAIL, { id: doctor.id })
+
+	const handleSeeAllMatches = () => navigation.navigate(ROUTES.STACK.DOCTOR_SEARCH, { query: query.trim() })
 
 	const handleSeeAllDoctors = () => {
 		navigation.navigate(ROUTES.STACK.DOCTOR_SEARCH as any)
@@ -359,56 +437,6 @@ export default function SearchPage() {
 					)}
 				</View>
 
-				{!searching && tab === 'specialities' && (
-					<>
-						{/* SEE A DOCTOR FROM HOME */}
-						<View style={styles.bannerSection}>
-							<TouchableOpacity
-								style={styles.videoBanner}
-								activeOpacity={0.85}
-								onPress={() => navigation.navigate(ROUTES.STACK.DOCTOR_SEARCH, { mode: 'video' })}
-								accessibilityRole="button"
-								accessibilityLabel="See a doctor from home. Video consults with doctors available today"
-							>
-								<AppIconTile size={48} radius={12} backgroundColor={APP_COLORS.neutralBg}>
-									<AppIcon name="video" size={26} color={APP_COLORS.primary} />
-								</AppIconTile>
-								<View style={styles.videoBannerTextCol}>
-									<AppTypography style={styles.videoBannerTitle}>
-										See a doctor from home
-									</AppTypography>
-									<AppTypography style={styles.videoBannerSubtitle}>
-										Video consults with doctors available today
-									</AppTypography>
-								</View>
-								<View style={styles.videoBannerGo}>
-									<AppIcon name="chevronRight" size={18} color={APP_COLORS.surface} />
-								</View>
-							</TouchableOpacity>
-						</View>
-
-						{/* NOT SURE WHO TO SEE */}
-						<View style={styles.symptomSection}>
-							<AppTypography style={styles.sectionTitle}>
-								Not sure who to see? Pick a symptom
-							</AppTypography>
-							<View style={styles.symptomRow}>
-								{SYMPTOM_CHIPS.map((symptom) => (
-									<AppChip
-										key={symptom}
-										label={symptom}
-										onPress={() => handleSymptomPress(symptom)}
-										size="sm"
-										shape="rounded"
-										borderWidth={0}
-										style={styles.symptomChip}
-									/>
-								))}
-							</View>
-						</View>
-					</>
-				)}
-
 				{/* SYMPTOMS TAB */}
 				{!searching && tab === 'symptoms' && (
 					<View style={styles.specSection}>
@@ -419,18 +447,71 @@ export default function SearchPage() {
 					</View>
 				)}
 
+				{/* DOCTORS FOUND BY THE SEARCH */}
+				{searching && doctorMatches.length > 0 && (
+					<View style={styles.specSection}>
+						<View style={styles.sectionHeaderRow}>
+							<AppTypography style={styles.sectionTitle}>Doctors</AppTypography>
+							<AppTypography style={styles.sectionCount}>
+								{`${doctorTotal} ${doctorTotal === 1 ? 'match' : 'matches'}`}
+							</AppTypography>
+						</View>
+						<View>
+							{doctorMatches.map((doctor) => (
+								<TouchableOpacity
+									key={doctor.id}
+									style={styles.doctorRow}
+									onPress={() => handleDoctorPress(doctor)}
+									activeOpacity={0.75}
+									accessibilityRole="button"
+									accessibilityLabel={`${doctor.name}, ${doctor.specialities?.[0] ?? 'doctor'}`}
+								>
+									<AppAvatar
+										uri={doctor.avatar_s3_key}
+										name={initialsOf(doctor.name)}
+										size={52}
+										radius={14}
+										backgroundColor={APP_COLORS.neutralBg}
+										initialsColor={APP_COLORS.primary}
+									/>
+									<View style={styles.doctorTextCol}>
+										<AppTypography style={styles.doctorName} numberOfLines={1}>
+											{doctor.name}
+										</AppTypography>
+										<AppTypography style={styles.doctorMeta} numberOfLines={1}>
+											{[doctor.specialities?.[0], doctor.hospital?.name]
+												.filter(Boolean)
+												.join(' · ')}
+										</AppTypography>
+										{!!doctor.available_today && (
+											<AppTypography style={styles.doctorToday}>Available today</AppTypography>
+										)}
+									</View>
+									<AppIcon name="chevronRight" size={18} color={APP_COLORS.inkMuted} />
+								</TouchableOpacity>
+							))}
+						</View>
+						{doctorTotal > doctorMatches.length && (
+							<TouchableOpacity
+								onPress={handleSeeAllMatches}
+								activeOpacity={0.75}
+								accessibilityRole="button"
+							>
+								<AppTypography style={styles.seeAllMatches}>
+									{`See all ${doctorTotal} doctors for \u201C${query.trim()}\u201D`}
+								</AppTypography>
+							</TouchableOpacity>
+						)}
+					</View>
+				)}
+
 				{/* ALL / MATCHING SPECIALITIES */}
-				{(searching || tab === 'specialities') && (
+				{(searching ? loadingSpecs || filtered.length > 0 : tab === 'specialities') && (
 					<View style={styles.specSection}>
 						<View style={styles.sectionHeaderRow}>
 							<AppTypography style={styles.sectionTitle}>
 								{searching ? 'Matching specialities' : 'All specialities'}
 							</AppTypography>
-							{!loadingSpecs && (
-								<AppTypography
-									style={styles.sectionCount}
-								>{`${filtered.length} of ${specialities.length}`}</AppTypography>
-							)}
 						</View>
 
 						{loadingSpecs ? (
@@ -451,12 +532,6 @@ export default function SearchPage() {
 								))}
 							</View>
 						)}
-						{searching && !loadingSpecs && filtered.length === 0 && matchedSymptoms.length === 0 && (
-							<AppTypography style={styles.noResults}>
-								No speciality or symptom matches. Try a word like &ldquo;fever&rdquo; or &ldquo;back
-								pain&rdquo;.
-							</AppTypography>
-						)}
 					</View>
 				)}
 
@@ -465,13 +540,39 @@ export default function SearchPage() {
 					<View style={styles.specSection}>
 						<View style={styles.sectionHeaderRow}>
 							<AppTypography style={styles.sectionTitle}>Symptoms</AppTypography>
-							<AppTypography
-								style={styles.sectionCount}
-							>{`${matchedSymptoms.length} matches`}</AppTypography>
+							<AppTypography style={styles.sectionCount}>
+								{`${matchedSymptoms.length} ${matchedSymptoms.length === 1 ? 'match' : 'matches'}`}
+							</AppTypography>
 						</View>
-						{renderSymptomTiles(matchedSymptoms)}
+						{renderSymptomTiles(matchedSymptoms.slice(0, SYMPTOM_PREVIEW))}
 					</View>
 				)}
+
+				{/* NOTHING FOUND */}
+				{searching &&
+					!loadingSpecs &&
+					doctorsSettled &&
+					filtered.length === 0 &&
+					matchedSymptoms.length === 0 &&
+					doctorMatches.length === 0 && (
+						<View style={styles.noMatchSection}>
+							<AppTypography style={styles.noMatchTitle}>
+								{`No doctor or speciality matches \u201C${query.trim()}\u201D`}
+							</AppTypography>
+							<AppTypography style={styles.noMatchText}>
+								Check the spelling, or try a symptom like &ldquo;fever&rdquo; or &ldquo;back
+								pain&rdquo;.
+							</AppTypography>
+							<TouchableOpacity
+								style={styles.noMatchButton}
+								onPress={handleSeeAllDoctors}
+								activeOpacity={0.85}
+								accessibilityRole="button"
+							>
+								<AppTypography style={styles.noMatchButtonText}>Browse all doctors</AppTypography>
+							</TouchableOpacity>
+						</View>
+					)}
 
 				{/* SEE ALL DOCTORS */}
 				<AppNavRow
@@ -560,21 +661,6 @@ const styles = StyleSheet.create({
 
 	// Scroll content (design <main>: gap 8, padding-bottom 8)
 	scrollContent: { paddingBottom: 8, gap: 8 },
-	// The banner's shadow falls below the card, onto the next (white) section: room for it (8, as the design) and a
-	// zIndex so this section is painted over the one that follows instead of under it.
-	bannerSection: {
-		backgroundColor: APP_COLORS.surface,
-		paddingTop: 16,
-		paddingBottom: 8,
-		paddingHorizontal: 16,
-		zIndex: 1,
-	},
-	symptomSection: {
-		backgroundColor: APP_COLORS.surface,
-		padding: 16,
-		marginTop: -8,
-		gap: 10,
-	},
 	specSection: {
 		backgroundColor: APP_COLORS.surface,
 		padding: 16,
@@ -602,55 +688,6 @@ const styles = StyleSheet.create({
 		color: APP_COLORS.ink,
 	},
 
-	// Video banner
-	videoBanner: {
-		position: 'relative',
-		flexDirection: 'row',
-		alignItems: 'center',
-		gap: 12,
-		paddingVertical: 14,
-		paddingHorizontal: 16,
-		borderRadius: 16,
-		backgroundColor: APP_COLORS.surface,
-		borderWidth: 1,
-		borderColor: APP_COLORS.cardBorder,
-		...SOFT_CARD_SHADOW,
-	},
-	videoBannerGo: {
-		width: 36,
-		height: 36,
-		borderRadius: 10,
-		backgroundColor: APP_COLORS.primary,
-		alignItems: 'center',
-		justifyContent: 'center',
-	},
-	videoBannerTextCol: {
-		flex: 1,
-		gap: 2,
-	},
-	videoBannerTitle: {
-		fontSize: 16,
-		lineHeight: 22,
-		fontWeight: '700',
-		color: APP_COLORS.ink,
-	},
-	videoBannerSubtitle: {
-		fontSize: 13,
-		lineHeight: 18,
-		color: APP_COLORS.inkMuted,
-	},
-
-	// Symptom chips: AppChip sm (36h, 13/600) on a neutral background, 14px side padding
-	symptomRow: {
-		flexDirection: 'row',
-		flexWrap: 'wrap',
-		gap: 8,
-	},
-	symptomChip: {
-		paddingHorizontal: 14,
-		backgroundColor: APP_COLORS.neutralBg,
-	},
-
 	// Speciality grid (3 cols, 16px row gap, 8px column gap)
 	specGrid: {
 		flexDirection: 'row',
@@ -674,6 +711,79 @@ const styles = StyleSheet.create({
 		fontWeight: '700',
 		color: APP_COLORS.ink,
 		textAlign: 'center',
+	},
+	// Doctors found by the search
+	doctorRow: {
+		flexDirection: 'row',
+		alignItems: 'center',
+		gap: 12,
+		paddingVertical: 12,
+		borderBottomWidth: 1,
+		borderBottomColor: APP_COLORS.neutralBg,
+	},
+	doctorTextCol: {
+		flex: 1,
+		minWidth: 0,
+		gap: 1,
+	},
+	doctorName: {
+		fontSize: 15,
+		lineHeight: 20,
+		fontWeight: '700',
+		color: APP_COLORS.ink,
+	},
+	doctorMeta: {
+		fontSize: 13,
+		lineHeight: 18,
+		color: APP_COLORS.inkMuted,
+	},
+	doctorToday: {
+		fontSize: 12,
+		lineHeight: 16,
+		fontWeight: '700',
+		color: APP_COLORS.success,
+	},
+	seeAllMatches: {
+		paddingTop: 2,
+		fontSize: 14,
+		lineHeight: 20,
+		fontWeight: '700',
+		color: APP_COLORS.primary,
+	},
+	// Nothing matched
+	noMatchSection: {
+		backgroundColor: APP_COLORS.surface,
+		paddingVertical: 28,
+		paddingHorizontal: 16,
+		alignItems: 'center',
+		gap: 6,
+	},
+	noMatchTitle: {
+		fontSize: 16,
+		lineHeight: 22,
+		fontWeight: '700',
+		color: APP_COLORS.ink,
+		textAlign: 'center',
+	},
+	noMatchText: {
+		fontSize: 14,
+		lineHeight: 20,
+		color: APP_COLORS.inkMuted,
+		textAlign: 'center',
+	},
+	noMatchButton: {
+		marginTop: 8,
+		height: 44,
+		paddingHorizontal: 18,
+		borderRadius: 10,
+		backgroundColor: APP_COLORS.primary,
+		alignItems: 'center',
+		justifyContent: 'center',
+	},
+	noMatchButtonText: {
+		fontSize: 15,
+		fontWeight: '700',
+		color: APP_COLORS.surface,
 	},
 	noResults: {
 		paddingVertical: 16,
