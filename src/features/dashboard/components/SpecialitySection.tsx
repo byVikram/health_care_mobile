@@ -282,6 +282,6 @@ const styles = StyleSheet.create({
 	item: { width: 76, alignItems: 'center', gap: 6 },
 	viewAllTile: { flexDirection: 'column', gap: 2 },
 	moreText: { fontSize: 10, lineHeight: 12, fontWeight: '700', color: APP_COLORS.primary },
-	label: { fontSize: 12, lineHeight: 16, fontWeight: '700', color: APP_COLORS.ink, textAlign: 'center' },
+	label: { fontSize: 12, lineHeight: 16, fontWeight: '700', color: '#000000', textAlign: 'center' },
 })
 export default React.memo(SpecialitySection)
