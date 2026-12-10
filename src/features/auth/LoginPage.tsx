@@ -7,12 +7,15 @@ import { ROUTES } from '../../navigation/routes'
 import type { AuthScreenProps } from '../../navigation/types'
 import { loginSchema, getFieldErrors } from '../../validation/authSchemas'
 import { APP_COLORS } from '../../config/theme'
+import { usePhoneNumberHint } from '../../hooks/usePhoneNumberHint'
 
 export default function LoginPage({ navigation }: AuthScreenProps<typeof ROUTES.AUTH.LOGIN>) {
 	const [step, setStep] = useState<'login' | 'otp'>('login')
 	const [contactNumber, setContactNumber] = useState('')
 	const [loading, setLoading] = useState(false)
 	const [error, setError] = useState('')
+
+	usePhoneNumberHint(setContactNumber, step === 'login')
 
 	const complete = contactNumber.length === 10
 

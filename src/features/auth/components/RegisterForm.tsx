@@ -6,6 +6,7 @@ import { ROUTES } from '../../../navigation/routes'
 import { registrationSchema, getFieldErrors } from '../../../validation/authSchemas'
 import { APP_COLORS } from '../../../config/theme'
 import { roleDisplayName } from '../roleDisplay'
+import { usePhoneNumberHint } from '../../../hooks/usePhoneNumberHint'
 import { AuthField, AuthFooter, AuthHeaderMint, CtaButton, InfoNote, KeyboardLiftView, TermsLine } from './AuthKit'
 
 type RegisterFormData = {
@@ -40,6 +41,9 @@ export default function RegisterForm({
 	const [loading, setLoading] = useState(false)
 	const [formError, setFormError] = useState('')
 	const [touched, setTouched] = useState<Partial<Record<RegisterFieldName, boolean>>>({})
+	// Offer the device's numbers once, only on a fresh form (not when coming back from the OTP step to edit the number).
+	const [offerPhoneHint] = useState(() => formData.mobile.length === 0 && !autoFocusMobile)
+	usePhoneNumberHint((mobile) => onFormDataChange((prev) => ({ ...prev, mobile })), offerPhoneHint)
 
 	const values = { name: formData.name.trim(), email: formData.email.trim(), mobile: formData.mobile }
 	const errors = getFieldErrors(registrationSchema, values) as Partial<Record<RegisterFieldName, string>>
@@ -88,6 +92,7 @@ export default function RegisterForm({
 				setFormError(res?.message || 'Registration failed')
 			}
 		} catch (err) {
+			// eslint-disable-next-line import/no-named-as-default-member
 			if (axios.isAxiosError(err)) {
 				setFormError(err.response?.data?.message || 'Server error')
 			} else {
