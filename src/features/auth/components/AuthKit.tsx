@@ -26,7 +26,7 @@ import {
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Path } from 'react-native-svg'
-import { APP_COLORS } from '../../../config/theme'
+import { APP_COLORS, HEADER_TEAL } from '../../../config/theme'
 import { AppHeaderBackdrop } from '../../../components/common/layout/AppScreenHeader'
 
 /* ------------------------------------------------------------------ icons */
@@ -525,7 +525,7 @@ const styles = StyleSheet.create({
 
 	hero: {
 		overflow: 'hidden',
-		backgroundColor: APP_COLORS.ink,
+		backgroundColor: HEADER_TEAL.mid,
 		paddingHorizontal: 24,
 		paddingBottom: 28,
 		justifyContent: 'flex-end',
