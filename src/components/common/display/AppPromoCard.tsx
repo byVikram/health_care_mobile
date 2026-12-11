@@ -4,7 +4,7 @@
 // now?", "RECOVERY PLAN — Home after surgery?", "FIRST VISIT — Vitals check at home"): 120 high, radius 16,
 // padding 12x16, a decorative circle top-right, text column (eyebrow, 17/22 700 title, 12/16 subtitle with an
 // optional price + struck-through MRP, 32-high CTA pill) and a 64px round art tile with a stroke icon.
-//   tone 'ink'      — APP_COLORS.ink card, eyebrow as an offer AppTag, mint subtitle, white CTA.
+//   tone 'ink'      — Home's pale-teal offer card, eyebrow as an offer AppTag, teal subtitle and CTA.
 //   tone <ToneKey>  — soft TONES[tone].bg card, eyebrow in the tone ink, primary CTA, white art tile.
 // Designed to sit inside AppCarousel, but works standalone.
 
@@ -43,17 +43,18 @@ const CHEVRON = 'M9 6l6 6-6 6'
 
 const themeFor = (tone: AppPromoCardTone) => {
 	if (tone === 'ink') {
+		// The same pale-teal card as Home's first offer slide: deeper teal circle, orange offer tag, teal button.
 		return {
-			bg: APP_COLORS.ink,
-			circle: APP_COLORS.primary,
+			bg: '#E3F2F1',
+			circle: '#CDE7E5',
 			circleOpacity: 1,
-			eyebrow: APP_COLORS.mintAccent,
-			title: APP_COLORS.surface,
-			sub: APP_COLORS.mintAccent,
-			ctaBg: APP_COLORS.surface,
-			ctaFg: APP_COLORS.ink,
-			artBg: APP_COLORS.mintAccent,
-			artFg: APP_COLORS.ink,
+			eyebrow: APP_COLORS.primary,
+			title: APP_COLORS.ink,
+			sub: APP_COLORS.primary,
+			ctaBg: APP_COLORS.primary,
+			ctaFg: APP_COLORS.surface,
+			artBg: APP_COLORS.surface,
+			artFg: APP_COLORS.primary,
 		}
 	}
 	const pair = TONES[tone]

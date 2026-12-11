@@ -33,7 +33,7 @@ import type { SymptomItem } from '../../../types/speciality'
 import type { DoctorSearchItem } from '../../../types/doctor-search'
 import { initialsOf } from '../../../utils/formatters'
 import { ROUTES } from '../../../navigation/routes'
-import { APP_COLORS, SOFT_CARD_SHADOW, TILE_SHADOW } from '../../../config/theme'
+import { APP_COLORS, SOFT_CARD_SHADOW, TILE_SHADOW, HEADER_TEAL } from '../../../config/theme'
 import { specialityVisual } from './components/specialityMeta'
 import type { NavigationProp, RouteProp } from '@react-navigation/native'
 import type { AppStackParamList, MainTabParamList } from '../../../navigation/types'
@@ -261,7 +261,12 @@ export default function SearchPage() {
 		const timer = setTimeout(() => {
 			const searchDoctors = async () => {
 				try {
-					const res = await getDoctors({ search: doctorQuery, limit: DOCTOR_PREVIEW, page: 1 })
+					const res = await getDoctors({
+						search: doctorQuery,
+						name_only: true,
+						limit: DOCTOR_PREVIEW,
+						page: 1,
+					})
 					if (!active) return
 					const rows = res?.success && Array.isArray(res.data) ? res.data : []
 					setDoctorMatches(rows.slice(0, DOCTOR_PREVIEW))
@@ -452,9 +457,6 @@ export default function SearchPage() {
 					<View style={styles.specSection}>
 						<View style={styles.sectionHeaderRow}>
 							<AppTypography style={styles.sectionTitle}>Doctors</AppTypography>
-							<AppTypography style={styles.sectionCount}>
-								{`${doctorTotal} ${doctorTotal === 1 ? 'match' : 'matches'}`}
-							</AppTypography>
 						</View>
 						<View>
 							{doctorMatches.map((doctor) => (
@@ -540,9 +542,6 @@ export default function SearchPage() {
 					<View style={styles.specSection}>
 						<View style={styles.sectionHeaderRow}>
 							<AppTypography style={styles.sectionTitle}>Symptoms</AppTypography>
-							<AppTypography style={styles.sectionCount}>
-								{`${matchedSymptoms.length} ${matchedSymptoms.length === 1 ? 'match' : 'matches'}`}
-							</AppTypography>
 						</View>
 						{renderSymptomTiles(matchedSymptoms.slice(0, SYMPTOM_PREVIEW))}
 					</View>
@@ -600,13 +599,13 @@ const styles = StyleSheet.create({
 	// Header — outer view carries the (animated) shadow, inner view clips the circles.
 	headerShadow: {
 		zIndex: 2,
-		backgroundColor: APP_COLORS.ink,
+		backgroundColor: HEADER_TEAL.mid,
 		shadowColor: APP_COLORS.shadow,
 		shadowOffset: { width: 0, height: 2 },
 		shadowRadius: 8,
 	},
 	hero: {
-		backgroundColor: APP_COLORS.ink,
+		backgroundColor: HEADER_TEAL.mid,
 		paddingHorizontal: 16,
 		overflow: 'hidden',
 	},
@@ -675,11 +674,6 @@ const styles = StyleSheet.create({
 		paddingHorizontal: 16,
 		paddingTop: 12,
 		paddingBottom: 4,
-	},
-	sectionCount: {
-		fontSize: 12,
-		lineHeight: 16,
-		color: APP_COLORS.inkMuted,
 	},
 	sectionTitle: {
 		fontSize: 18,

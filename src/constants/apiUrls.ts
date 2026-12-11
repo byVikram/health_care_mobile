@@ -174,6 +174,10 @@ export const API_ENDPOINTS = {
 		PRESCRIPTION_ACTIONS: `${BASE_URL}/api/patients/me/prescription-actions`,
 		PRESCRIPTION_ACTION: (appointmentId: string) => `${BASE_URL}/api/patients/me/prescription-actions/${appointmentId}`,
 	},
+	// Medicines through LabStack: the consultation's medicine search (any signed-in user; at least 3 characters)
+	PHARMACY: {
+		DRUG_SEARCH: `${BASE_URL}/api/pharmacy/drugs/search`,
+	},
 	TREATMENTS: {
 		CREATE: `${BASE_URL}/api/treatments`,
 		BY_APPOINTMENT: (appointmentId: string) => `${BASE_URL}/api/treatments/appointment/${appointmentId}`,

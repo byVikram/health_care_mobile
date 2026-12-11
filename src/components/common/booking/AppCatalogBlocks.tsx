@@ -62,7 +62,6 @@ export function AppCatalogHeader({
 	return (
 		<AppScreenHeader
 			variant="bar"
-			backgroundColor={APP_COLORS.ink}
 			showBack={showBack}
 			onBack={onBack}
 			backAccessibilityLabel="Back"

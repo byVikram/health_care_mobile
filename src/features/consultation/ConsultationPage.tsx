@@ -1,27 +1,19 @@
 // src/features/consultation/ConsultationPage.tsx
 //
-// Doctor's active-consultation workspace (source: the "Doctor Dashboard" design's Consultation
-// screen — see Doctor Dashboard.html). Reached from VerifyAccessPage once the patient-consent OTP
-// is verified. Four tabs (Overview / History / Reports / Notes) exactly as in the mockup; the
-// mockup's own "Orders" (pharmacy/lab/radiology referral) destination isn't rendered in its export
-// and was dropped here per explicit product direction -- this screen no longer offers it.
-// Real data throughout: patient/appointment details, treatment history, lab/radiology/ancillary
-// reports, latest vitals, and a real treatment record (POST/PATCH /api/treatments) for notes,
-// diagnosis and follow-up -- nothing here is a client-side simulation, including the notes editor's
-// Scribble (react-native-signature-canvas) and Voice (expo-speech-recognition) modes.
+// Doctor's active-consultation workspace (the "Consultation" design: dark patient header that folds on scroll, two tabs).
+// Reached from VerifyAccessPage once the patient-consent OTP is verified.
+//   Today's consultation: reason for visit and the folded medical summary, the vitals card (VitalsNotesCard / RecordVitalsSheet, unchanged),
+//   the clinical notes (Type or Scribble on the prescription page), medicines, tests, an optional referral and the follow-up. "Review & send"
+//   shows the prescription as the patient will read it; "Sign & send" submits the notes (final) and completes the visit.
+//   Past records: prescriptions, laboratory (HbA1c trend and files) and the vitals history, folded.
+// Real data throughout (patient, appointment, treatment history, reports, vitals, and a real treatment record through POST/PATCH
+// /api/treatments). On Sign & send the medicines and tests go as data (the `prescription` part of the notes submission; the server draws
+// them on the prescription page) and the referral, which has no place of its own yet, is written into the notes text
+// (consultationRx.composeRxNotes). See docs/consultation-redesign-backend.md.
+// Voice dictation (expo-speech-recognition) stays commented out below.
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {
-	ActivityIndicator,
-	Animated,
-	Modal,
-	ScrollView,
-	StyleSheet,
-	Text,
-	TextInput,
-	TouchableOpacity,
-	View,
-} from 'react-native'
+import { ActivityIndicator, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { useNavigation, useRoute } from '@react-navigation/native'
 import { useAuth } from '../../context/AuthContext'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -36,8 +28,9 @@ import { Asset } from 'expo-asset'
 import * as FileSystem from 'expo-file-system/legacy'
 import Toast from 'react-native-toast-message'
 
-import { AppHeaderBackdrop, AppSegmentedControl, AppSkeleton, AppSoftCard, ConsultationNotesImage } from '../../components/common'
-import { APP_COLORS, TONES } from '../../config/theme'
+import { AppSkeleton, AppSoftCard, ConsultationNotesImage } from '../../components/common'
+import type { SheetResult } from '../../components/common/booking/useSheetOutcome'
+import { APP_COLORS } from '../../config/theme'
 import { ROUTES } from '../../navigation/routes'
 import ApiService, { showStatusModal } from '../../services/apiService'
 import { updateAppointmentsStatus } from '../../services/appointmentService'
@@ -46,6 +39,28 @@ import { API_ENDPOINTS } from '../../constants/apiUrls'
 import DicomViewer from './components/DicomViewer'
 import { RecordVitalsSheet } from './components/RecordVitalsSheet'
 import { VitalsNotesCard } from './components/VitalsNotesCard'
+import { ConsultationHeader } from './components/ConsultationHeader'
+import { ConsultationMenu } from './components/ConsultationMenu'
+import { MedicinesCard } from './components/MedicinesCard'
+import { PastRecordsTab } from './components/PastRecordsTab'
+import { FollowUpCard, ReferralBlock } from './components/ReferralFollowUp'
+import { TrackSwitch } from './components/RxControls'
+import { RxPreview } from './components/RxPreview'
+import { TestsCard } from './components/TestsCard'
+import { VisitOverview } from './components/VisitOverview'
+import { usePrescriptionLook } from './usePrescriptionLook'
+import {
+	buildPrescription,
+	composeRxNotes,
+	followUpIso,
+	followUpLine,
+	followUpOptionFor,
+	type FollowUpOption,
+	type RxMedicine,
+	type RxTest,
+	type RxReferral,
+} from './consultationRx'
+import { DoctorActionSheet } from '../doctor/components/DoctorActionSheet'
 import {
 	patientService,
 	treatmentService,
@@ -57,20 +72,12 @@ import {
 } from './ConsultationService'
 import { getLatestVitals, getRecentVitals, type VitalRecord } from './VitalsService'
 import { useRecordVitals, type RecentLoad } from './useRecordVitals'
-import {
-	TODAYS_VITALS_LOOKBACK_DAYS,
-	bodyMetrics,
-	latestPulse,
-	ratingOf,
-	todaysVitals,
-	worstRating,
-	type VitalRating,
-} from './vitalsEntry'
+import { TODAYS_VITALS_LOOKBACK_DAYS, bodyMetrics, todaysVitals } from './vitalsEntry'
 import { buildS3Url } from '../../utils/s3Utils'
 import { bookingRef } from '../../utils/formatters'
 import { formatFullDate, parseDateOnly } from '../../utils/date'
 import { PrescriptionPaper } from './components/PrescriptionPaper'
-import { dateLabelOf, toApiDate } from '../doctor/scheduleUtils'
+import { dateLabelOf, formatTime12h, isVideoMode } from '../doctor/scheduleUtils'
 import { openWebUrl } from '../../utils/safeLinking'
 
 const SAMPLE_DICOM_MODULE = require('../../assets/dicon/sample-dicon.dcm')
@@ -81,28 +88,20 @@ const DIVIDER = APP_COLORS.divider
 const PAGE_BG = APP_COLORS.pageBg
 const PRIMARY = APP_COLORS.primary
 
+/** The three pens of the scribble pad. */
+const PENS = [
+	{ color: '#12373E', label: 'Dark pen' },
+	{ color: '#2463A8', label: 'Blue pen' },
+	{ color: '#B42318', label: 'Red pen' },
+]
+
 /** How long to wait for the canvas to hand back its drawing before falling back to the last one it reported. */
 const CANVAS_CAPTURE_TIMEOUT_MS = 1500
 
-type TabId = 'overview' | 'history' | 'reports' | 'notes'
+type TabId = 'today' | 'past'
 type NoteMode = 'type' | 'scribble' | 'voice'
 // The doctor reaches this screen through the patient's consent OTP, so the visit is already under way: there is no "start" step.
 type Phase = 'live' | 'sent'
-type FollowUpOption = '2wk' | '1month' | '3months' | 'none'
-
-const TABS: { id: TabId; label: string }[] = [
-	{ id: 'overview', label: 'Overview' },
-	{ id: 'history', label: 'History' },
-	{ id: 'reports', label: 'Reports' },
-	{ id: 'notes', label: 'Notes' },
-]
-
-const FOLLOW_UP_OPTIONS: { id: FollowUpOption; label: string; days: number | null }[] = [
-	{ id: '2wk', label: '2 wks', days: 14 },
-	{ id: '1month', label: '1 month', days: 30 },
-	{ id: '3months', label: '3 months', days: 90 },
-	{ id: 'none', label: 'None', days: null },
-]
 
 // ── Formatting helpers ──────────────────────────────────────────────────────
 
@@ -111,15 +110,6 @@ function formatDate(dateString?: string | null): string {
 	const date = new Date(dateString)
 	if (isNaN(date.getTime())) return dateString
 	return date.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
-}
-
-function formatTime12h(t?: string | null): string {
-	if (!t) return ''
-	const [h, m] = t.split(':').map(Number)
-	if (Number.isNaN(h)) return ''
-	const suffix = h >= 12 ? 'PM' : 'AM'
-	const hour = h > 12 ? h - 12 : h === 0 ? 12 : h
-	return `${hour}:${String(m ?? 0).padStart(2, '0')} ${suffix}`
 }
 
 function resolveAvatar(patient: PatientDetails | null): string | undefined {
@@ -231,7 +221,12 @@ function extractHbA1cSeries(labs: LaboratoryReportRecord[]): { date: string; val
 	const points: { date: string; value: number }[] = []
 	labs.forEach((r) => {
 		if (!r.result_values) return
-		const key = Object.keys(r.result_values).find((k) => k.toLowerCase().replace(/[^a-z0-9]/g, '').includes('hba1c'))
+		const key = Object.keys(r.result_values).find((k) =>
+			k
+				.toLowerCase()
+				.replace(/[^a-z0-9]/g, '')
+				.includes('hba1c')
+		)
 		if (!key) return
 		const raw = r.result_values[key]
 		const value = parseNumeric(String(raw))
@@ -253,7 +248,8 @@ function DoctorOnlyNotice() {
 		<View style={styles.doctorOnly}>
 			<Text style={styles.doctorOnlyTitle}>This page is for doctors</Text>
 			<Text style={styles.doctorOnlyText}>
-				Consultation notes and prescriptions are written by your doctor. You can read them from your visit summary.
+				Consultation notes and prescriptions are written by your doctor. You can read them from your visit
+				summary.
 			</Text>
 			<TouchableOpacity
 				onPress={() => navigation.goBack()}
@@ -321,15 +317,29 @@ function DoctorConsultation() {
 	const [recentLoad, setRecentLoad] = useState<RecentLoad>('loading')
 
 	// ── UI state ──
-	const [activeTab, setActiveTab] = useState<TabId>('overview')
+	const [activeTab, setActiveTab] = useState<TabId>('today')
 	const [phase, setPhase] = useState<Phase>('live')
 	const [saving, setSaving] = useState(false)
 
 	// ── Notes state ──
-	const [diagnosis, setDiagnosis] = useState('')
 	const [notes, setNotes] = useState('')
 	const [noteMode, setNoteMode] = useState<NoteMode>('type')
 	const [followUp, setFollowUp] = useState<FollowUpOption>('1month')
+	// The date of a 'custom' follow-up ('YYYY-MM-DD'), picked with the shared calendar.
+	const [customFollowUp, setCustomFollowUp] = useState('')
+	// What the doctor adds besides the notes. Kept on this screen; they go out as lines of the notes (see consultationRx.ts).
+	const [meds, setMeds] = useState<RxMedicine[]>([])
+	const [tests, setTests] = useState<RxTest[]>([])
+	const [referral, setReferral] = useState<RxReferral | null>(null)
+	const [referOpen, setReferOpen] = useState(false)
+	const [menuOpen, setMenuOpen] = useState(false)
+	// The look of the prescription card (colours, footer, validity) as the backend's settings have it.
+	const look = usePrescriptionLook()
+	// "Review & send" is showing the prescription as the patient will read it.
+	const [reviewing, setReviewing] = useState(false)
+	// The header's numbers are folded away (the page was scrolled).
+	const [headerCompact, setHeaderCompact] = useState(false)
+	const scrollRef = useRef<ScrollView>(null)
 
 	// Scribble
 	const sigRef = useRef<SignatureViewRef>(null)
@@ -341,6 +351,8 @@ function DoctorConsultation() {
 	const [canvasSeed, setCanvasSeed] = useState('')
 	// While a stroke is in progress the page must not scroll, or the gesture is taken from the canvas.
 	const [scrollLocked, setScrollLocked] = useState(false)
+	// The pen of the scribble pad (an index into PENS).
+	const [pen, setPen] = useState(0)
 	// Held from the tap on End until the flow finishes (the canvas read and the confirm dialog come before `saving`).
 	const ending = useRef(false)
 	const pendingCapture = useRef<((image: string | null) => void) | null>(null)
@@ -498,10 +510,10 @@ function DoctorConsultation() {
 						setSubmittedNotes(existing)
 					}
 					if (existing.follow_up_date) {
-						const days = Math.round((new Date(existing.follow_up_date).getTime() - Date.now()) / 86400000)
-						if (days <= 20) setFollowUp('2wk')
-						else if (days <= 45) setFollowUp('1month')
-						else setFollowUp('3months')
+						// The preset that gives exactly this date, else the date itself as a custom one.
+						const option = followUpOptionFor(existing.follow_up_date)
+						setFollowUp(option)
+						if (option === 'custom') setCustomFollowUp(existing.follow_up_date)
 					}
 				}
 			} catch (err) {
@@ -605,14 +617,16 @@ function DoctorConsultation() {
 		setNoteMode(m)
 	}
 
-	// The canvas (a WebView) only exists while the Notes tab is open on Scribble, and leaving it -- for Type, or for
-	// Overview / History / Reports -- throws the drawing away. While it is off screen, keep the last read of the
+	// The canvas (a WebView) only exists while Today's consultation is open on Scribble, and leaving it -- for Type, for
+	// Past records, or for the preview -- throws the drawing away. While it is off screen, keep the last read of the
 	// drawing as the seed the next canvas starts from, so coming back shows (and keeps submitting) what was drawn.
-	const canvasVisible = activeTab === 'notes' && !locked && noteMode === 'scribble'
+	const canvasVisible = activeTab === 'today' && !reviewing && !locked && noteMode === 'scribble'
 	useEffect(() => {
 		if (canvasVisible) return
 		setCanvasSeed(sketchRef.current ?? '')
 		setScrollLocked(false)
+		// A new canvas starts with the first pen again.
+		setPen(0)
 	}, [canvasVisible, sketch])
 
 	// ── DICOM ──
@@ -644,7 +658,9 @@ function DoctorConsultation() {
 			const asset = Asset.fromModule(SAMPLE_DICOM_MODULE)
 			await asset.downloadAsync()
 			if (!asset.localUri) return
-			const base64 = await FileSystem.readAsStringAsync(asset.localUri, { encoding: FileSystem.EncodingType.Base64 })
+			const base64 = await FileSystem.readAsStringAsync(asset.localUri, {
+				encoding: FileSystem.EncodingType.Base64,
+			})
 			setDicomBase64(base64)
 		} catch (err) {
 			console.error('[ConsultationPage] failed to load sample DICOM:', err)
@@ -667,18 +683,7 @@ function DoctorConsultation() {
 		}
 	}
 
-	// ── Save treatment record (notes / diagnosis / follow-up) ──
-	const buildFollowUpDate = (option: FollowUpOption): string | null => {
-		const opt = FOLLOW_UP_OPTIONS.find((f) => f.id === option)
-		if (!opt || opt.days === null) return null
-		// Local date arithmetic, not toISOString() -- that converts to UTC first, which silently
-		// shifts the date backward a day for anyone in a timezone ahead of UTC during early-morning
-		// hours (this app's users are IST, UTC+5:30). Same fix already established in
-		// scheduleUtils.toApiDate for exactly this reason.
-		const d = new Date()
-		d.setDate(d.getDate() + opt.days)
-		return toApiDate(d)
-	}
+	// ── Save treatment record (notes, medicines, tests, referral and the follow-up date) ──
 
 	const handleSketch = (image: string | null) => {
 		sketchRef.current = image
@@ -710,15 +715,18 @@ function DoctorConsultation() {
 
 	const saveTreatmentRecord = async (sketchImage: string | null): Promise<TreatmentRecord | null> => {
 		if (!appointmentId) return null
-		const followUpDate = buildFollowUpDate(followUp) ?? undefined
-		if (sketchImage || notes.trim() || diagnosis.trim()) {
-			// Notes (the scribble as an image, typed text, or both) go to the server in one request, and that
+		const followUpDate = followUpIso(followUp, customFollowUp) ?? undefined
+		// The medicines and tests go as data: the server keeps them as rows and draws them on the prescription page. The referral has no
+		// place of its own: it is only a line of the notes.
+		const composed = composeRxNotes({ notes, referral })
+		if (sketchImage || composed || meds.length || tests.length) {
+			// Notes (the scribble as an image, typed text, or both) and the prescription go to the server in one request, and that
 			// submission is final. The server draws them onto the prescription page.
 			const record = await treatmentService.submitNotes(appointmentId, {
 				sketchDataUrl: sketchImage,
-				notes: notes.trim() || undefined,
-				diagnosis: diagnosis.trim() || undefined,
+				notes: composed || undefined,
 				follow_up_date: followUpDate,
+				prescription: buildPrescription(meds, tests),
 			})
 			setSubmittedNotes(record)
 			return record
@@ -775,11 +783,17 @@ function DoctorConsultation() {
 	// The doctor's landing page (Home), where today's list refreshes without the patient just seen.
 	const goToDoctorHome = () => navigation.navigate(ROUTES.MAIN.TABS, { screen: ROUTES.MAIN.HOME })
 
-	// Ends the consultation: submits the notes (final), marks the visit completed and goes back to Home.
+	// Ends the consultation: submits the notes (final) and marks the visit completed. The doctor STAYS on this screen, now read-only (the
+	// saved summary and the sent prescription), and leaves with the back button or "Back to home" when they choose.
 	const endConsultation = async () => {
 		// Notes already submitted (this is a retry after the visit could not be completed): nothing to read or ask.
 		let finalSketch: string | null = null
 		if (!locked) {
+			// A custom follow-up needs its date: sending without it would silently send no follow-up at all.
+			if (followUp === 'custom' && !customFollowUp) {
+				Toast.show({ type: 'error', text1: 'Pick the follow-up date, or choose another follow-up.' })
+				return
+			}
 			// Read the canvas as it is right now, then ask: submitting the notes is final.
 			const captured = await captureSketch()
 			if (captured.timedOut) {
@@ -787,7 +801,7 @@ function DoctorConsultation() {
 				return
 			}
 			finalSketch = captured.image
-			const hasNotes = !!(finalSketch || diagnosis.trim() || notes.trim())
+			const hasNotes = !!(finalSketch || composeRxNotes({ notes, referral }) || meds.length || tests.length)
 			if (hasNotes && !(await confirmSubmit())) return
 		}
 		setSaving(true)
@@ -813,13 +827,17 @@ function DoctorConsultation() {
 					? `Consultation ended · handwritten prescription saved for ${firstName}`
 					: `Consultation ended · notes shared with ${firstName}`,
 			})
-			goToDoctorHome()
+			// Out of the preview and back to the top, to the saved summary.
+			setReviewing(false)
+			setActiveTab('today')
+			scrollRef.current?.scrollTo({ y: 0, animated: false })
 		} catch (err: any) {
 			showStatusModal({
 				status: 'error',
 				title: 'Something went wrong',
 				description: notesDone
-					? err?.response?.data?.message || 'Notes saved, but the visit could not be marked completed. Tap again to retry.'
+					? err?.response?.data?.message ||
+						'Notes saved, but the visit could not be marked completed. Tap again to retry.'
 					: err?.response?.data?.message || 'Failed to save consultation notes',
 				submitText: 'OK',
 			})
@@ -844,26 +862,52 @@ function DoctorConsultation() {
 
 	// The prescription page the doctor writes on: the fixed format, filled from what is known about this visit.
 	const visitDay = parseDateOnly(appointment?.appointment_date, { ignoreTime: false }) ?? new Date()
-	const ageSex = [patient?.age ? `${patient.age} yrs` : '', patient?.gender ? patient.gender.trim().charAt(0).toUpperCase() : '']
+	const ageSex = [
+		patient?.age ? `${patient.age} yrs` : '',
+		patient?.gender ? patient.gender.trim().charAt(0).toUpperCase() : '',
+	]
 		.filter(Boolean)
 		.join(', ')
+	const patientLine = [patient?.name, ageSex].filter(Boolean).join(' · ')
+	const dateLabel = formatFullDate(visitDay)
 	const paperProps = {
 		clinicName: doctor?.clinicName || appointment?.hospital?.name || 'KarolaHealth',
 		doctorName: doctor?.name ?? '',
 		qualifications: doctor?.degree || null,
 		designation: doctor?.specialization || null,
-		patientLine: [patient?.name, ageSex].filter(Boolean).join(' · '),
-		dateLabel: formatFullDate(visitDay),
-		diagnosis,
-		bookingLine: [bookingRef(appointmentId), String(appointment?.appointment_mode ?? '').toLowerCase().includes('video') ? 'Video call' : 'In-clinic'].join(' · '),
+		patientLine,
+		dateLabel,
+		look,
 	}
 
-	const primaryLabel = phase === 'live' ? 'End & share notes' : 'Back to home'
-	const primaryBg = phase === 'live' ? INK : PRIMARY
+	// What the bottom button does: Review & send -> (the preview) Sign & send. Once the notes are locked only the visit's status is left.
+	const primaryLabel =
+		phase === 'sent'
+			? 'Back to home'
+			: locked
+				? 'Mark visit completed'
+				: reviewing
+					? 'Sign & send'
+					: 'Review & send'
+
+	const openReview = () => {
+		setActiveTab('today')
+		setReviewing(true)
+		scrollRef.current?.scrollTo({ y: 0, animated: false })
+	}
+
+	const handleBottomPress = () => {
+		if (saving || ending.current) return
+		if (phase === 'live' && !locked && !reviewing) {
+			openReview()
+			return
+		}
+		void handlePrimaryPress()
+	}
 
 	// ── Derived: header ──
 	const avatarUri = resolveAvatar(patient)
-	const modeLabel = appointment?.appointment_mode === 'video_call' ? 'Video' : 'In-clinic'
+	const modeLabel = isVideoMode(appointment?.appointment_mode) ? 'Video' : 'In-clinic'
 	const timeLabel = formatTime12h(appointment?.start_time)
 	const bloodGroup = patient?.blood_group || '--'
 	// Weight and height are taken at every visit: today's reading is shown, the profile's is the fallback.
@@ -871,9 +915,10 @@ function DoctorConsultation() {
 	const weightLabel = weightKg ? String(weightKg) : '--'
 	const bmi = computeBmi(heightCm ? String(heightCm) : null, weightKg ? String(weightKg) : null) ?? '--'
 	const visitsLabel = treatmentHistory.length > 0 ? ordinal(treatmentHistory.length + 1) : '1st'
-
-	// ── Derived: allergy banner ──
-	const allergies = patient?.allergies ?? []
+	const headerSubtitle =
+		locked && appointment?.appointment_date
+			? `Completed · ${dateLabelOf(appointment.appointment_date)} ${appointment.appointment_date.slice(0, 4)} · ${modeLabel}`
+			: `${modeLabel}${timeLabel ? ` · ${timeLabel}` : ''}`
 
 	// ── Derived: reason for visit ──
 	const preIntake = appointment?.pre_intake || {}
@@ -883,43 +928,14 @@ function DoctorConsultation() {
 		humanizeSeverity(preIntake?.severity || appointment?.severity),
 	].filter(Boolean)
 
-	// ── Derived: vitals today ──
-	const bpRecord = latestVitals.blood_pressure
-	const glucoseRecord = latestVitals.glucose_level
-	const spo2Record = latestVitals.spo2
-	const tempRecord = latestVitals.temperature
-	const othersRecord = latestVitals.others
-	// Pulse has its own vital_type; a reading saved before that sits in a blood-pressure record (`pulse`) or an "others" record
-	// (`pulse_rate`): the most recent of them is shown.
-	const pulseValue = latestPulse(bpRecord, othersRecord, latestVitals.pulse)
-
-	const bpValue = bpRecord ? `${(bpRecord.value as any)?.systolic ?? '--'}/${(bpRecord.value as any)?.diastolic ?? '--'}` : null
-
-	const glucoseValue = glucoseRecord
-		? String((glucoseRecord.value as any)?.random ?? (glucoseRecord.value as any)?.fasting ?? '--')
-		: null
-
-	// The key is `spo2`; older records used `value`.
-	const spo2Raw = (spo2Record?.value as any)?.spo2 ?? (spo2Record?.value as any)?.value
-	const spo2Value = spo2Raw !== undefined && spo2Raw !== null ? String(spo2Raw) : null
-	const tempValue = tempRecord ? String((tempRecord.value as any)?.temperature ?? '--') : null
-	// How each shows: the backend's `rating` of the record (normal / medium / high; there is no cut-off in the app).
-	const bpRating = ratingOf(bpRecord)
-	const glucoseRating = ratingOf(glucoseRecord)
-	const pulseRating = ratingOf(latestVitals.pulse)
-	const spo2TempRating = worstRating(ratingOf(spo2Record), ratingOf(tempRecord))
-
-	const hasAnyVitals = !!(bpRecord || glucoseRecord || spo2Record || tempRecord || pulseValue)
-
 	// ── Derived: medical summary ──
-	const conditions = patient?.chronic_diseases ?? []
-	const medicines = asList(patient?.current_medications)
-	const familyHistory = asText(patient?.family_history)
-	const lifestyleBits = [
+	const lifestyle = [
 		patient?.smoking_status ? `${patient.smoking_status} smoker` : '',
 		patient?.occupation,
 		patient?.activity_level ? `${patient.activity_level} activity` : '',
-	].filter(Boolean)
+	]
+		.filter(Boolean)
+		.join(' · ')
 
 	// ── Derived: reports ──
 	const reportItems: ReportItem[] = useMemo(() => {
@@ -959,319 +975,143 @@ function DoctorConsultation() {
 		)
 	}
 
+	const showToday = activeTab === 'today'
+	const showPreview = showToday && reviewing && !locked
+
 	return (
 		<View style={styles.screen}>
-			{/* ── Header ── */}
-			<View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-				<AppHeaderBackdrop />
-				<View style={styles.headerTopRow}>
-					<TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn} accessibilityLabel="Back to today">
-						<MaterialCommunityIcons name="chevron-left" size={26} color="#FFFFFF" />
-					</TouchableOpacity>
-					<View style={{ flex: 1, minWidth: 0 }}>
-						<Text style={styles.headerTitle}>Consultation</Text>
-						<Text style={styles.headerSubtitle}>
-							{locked && appointment?.appointment_date
-								? `Completed · ${dateLabelOf(appointment.appointment_date)} ${appointment.appointment_date.slice(0, 4)} · ${modeLabel}`
-								: `${modeLabel}${timeLabel ? ` · ${timeLabel}` : ''}`}
-						</Text>
-					</View>
-					{phase === 'live' && (
-						<View style={styles.livePill}>
-							<View style={styles.liveDot} />
-							<Text style={styles.livePillText}>In session</Text>
-						</View>
-					)}
-					<TouchableOpacity style={styles.moreBtn} accessibilityLabel="More options">
-						<MaterialCommunityIcons name="dots-vertical" size={20} color="#FFFFFF" />
-					</TouchableOpacity>
-				</View>
-
-				<View style={styles.headerPatientRow}>
-					{avatarUri ? (
-						<Animated.Image source={{ uri: avatarUri }} style={styles.headerAvatar} />
-					) : (
-						<View style={[styles.headerAvatar, styles.headerAvatarFallback]}>
-							<Text style={styles.headerAvatarFallbackText}>{patient.name?.slice(0, 2).toUpperCase() ?? '?'}</Text>
-						</View>
-					)}
-					<View style={{ flex: 1, minWidth: 0 }}>
-						<Text style={styles.headerPatientName} numberOfLines={1}>
-							{patient.name}
-						</Text>
-						<Text style={styles.headerPatientMeta} numberOfLines={1}>
-							{patient.age ? `${patient.age} yrs · ` : ''}
-							{patient.gender ?? ''}
-						</Text>
-					</View>
-				</View>
-
-				<View style={styles.headerStatGrid}>
-					{[
-						{ label: 'Blood', value: bloodGroup },
-						{ label: 'Weight', value: weightLabel !== '--' ? `${weightLabel} kg` : '--' },
-						{ label: 'BMI', value: bmi },
-						{ label: 'Visits', value: visitsLabel },
-					].map((s) => (
-						<View key={s.label} style={styles.headerStatCell}>
-							<Text style={styles.headerStatLabel}>{s.label}</Text>
-							<Text style={styles.headerStatValue}>{s.value}</Text>
-						</View>
-					))}
-				</View>
-			</View>
-
-			{/* ── Tabs ── */}
-			<View style={styles.tabsWrap}>
-				<AppSegmentedControl
-					options={TABS.map((t) => ({ value: t.id, label: t.id === 'notes' && locked ? 'Summary' : t.label }))}
-					value={activeTab}
-					onChange={(v) => setActiveTab(v as TabId)}
-					shape="rounded"
-					tabs
-					accessibilityLabel="Patient file"
-				/>
-			</View>
+			<ConsultationHeader
+				topInset={insets.top}
+				subtitle={headerSubtitle}
+				live={phase === 'live' && !locked}
+				onBack={() => navigation.goBack()}
+				onMore={() => setMenuOpen(true)}
+				name={patient.name ?? ''}
+				avatarUri={avatarUri}
+				meta={[
+					patient.age ? `${patient.age} yrs` : '',
+					patient.gender ?? '',
+					patient.patient_public_id ? `ID ${bookingRef(patient.patient_public_id)}` : '',
+				]
+					.filter(Boolean)
+					.join(' · ')}
+				allergies={patient.allergies ?? []}
+				stats={[
+					{ label: 'Blood', value: bloodGroup },
+					{ label: 'Weight', value: weightLabel !== '--' ? `${weightLabel} kg` : '--' },
+					{ label: 'BMI', value: bmi },
+					{ label: 'Visits', value: visitsLabel },
+				]}
+				compact={headerCompact}
+			/>
 
 			{/* ── Content ── */}
 			<ScrollView
+				ref={scrollRef}
 				style={{ flex: 1 }}
 				contentContainerStyle={styles.content}
 				keyboardShouldPersistTaps="handled"
 				scrollEnabled={!scrollLocked}
+				stickyHeaderIndices={[locked ? 1 : 0]}
+				scrollEventThrottle={32}
+				onScroll={(event) => {
+					// Folds the numbers away once scrolled. Two thresholds, so the header's own change in height cannot flip it back.
+					const y = event.nativeEvent.contentOffset.y
+					setHeaderCompact((compact) => (compact ? y > 8 : y > 72))
+				}}
 			>
-				{activeTab === 'overview' && (
-					<View style={{ gap: 14 }}>
-						{allergies.length > 0 && (
-							<View style={styles.allergyBanner}>
-								<MaterialCommunityIcons name="alert-decagram-outline" size={20} color={APP_COLORS.danger} />
-								<Text style={styles.allergyBannerText}>
-									<Text style={{ fontWeight: '800' }}>Allergic to {allergies.join(', ')}</Text>
-								</Text>
-							</View>
-						)}
-
-						{!!reasonText && (
-							<AppSoftCard radius={14} style={{ gap: 10 }}>
-								<View style={styles.rowBetween}>
-									<Text style={styles.sectionTitle}>Reason for visit</Text>
-									<Text style={styles.mutedCaption}>Shared at booking</Text>
-								</View>
-								<Text style={styles.reasonText}>&ldquo;{reasonText}&rdquo;</Text>
-								{reasonTags.length > 0 && (
-									<View style={styles.tagRow}>
-										{reasonTags.map((tag) => (
-											<View key={tag} style={styles.tagChip}>
-												<Text style={styles.tagChipText}>{tag}</Text>
-											</View>
-										))}
-									</View>
-								)}
-							</AppSoftCard>
-						)}
-
-						<View style={{ gap: 8 }}>
-							<Text style={styles.sectionTitle}>Vitals today</Text>
-							{hasAnyVitals ? (
-								<View style={styles.vitalsGrid}>
-									<VitalCard label="Blood pressure" value={bpValue ? `${bpValue} ` : '-- '} unit="mmHg" {...toneOfRating(bpRating)} show={!!bpValue} />
-									<VitalCard label="Random sugar (RBS)" value={glucoseValue ? `${glucoseValue} ` : '-- '} unit="mg/dL" {...toneOfRating(glucoseRating)} show={!!glucoseValue} />
-									<VitalCard label="Pulse" value={pulseValue ? `${pulseValue} ` : '-- '} unit="bpm" {...toneOfRating(pulseRating)} show={!!pulseValue} />
-									<VitalCard
-										label="SpO₂ · Temp"
-										value={`${spo2Value ?? '--'}% · ${tempValue ?? '--'}°F`}
-										unit=""
-										{...toneOfRating(spo2TempRating)}
-										show={!!(spo2Value || tempValue)}
-									/>
-								</View>
-							) : (
-								<Text style={styles.mutedCaption}>No vitals recorded yet</Text>
-							)}
-						</View>
-
-						<AppSoftCard radius={14} padding={16} style={{ gap: 14 }}>
-							{conditions.length > 0 && (
-								<View style={{ gap: 8 }}>
-									<Text style={styles.sectionTitle}>Conditions</Text>
-									{conditions.map((c, i) => (
-										<View key={`${c}-${i}`} style={styles.conditionRow}>
-											<View style={[styles.dot, { backgroundColor: TONES.sand.ink }]} />
-											<Text style={styles.conditionText}>{c}</Text>
-										</View>
-									))}
-								</View>
-							)}
-
-							{medicines.length > 0 && (
-								<>
-									<View style={styles.hr} />
-									<View style={{ gap: 10 }}>
-										<Text style={styles.sectionTitle}>Current medicines</Text>
-										{medicines.map((m, i) => (
-											<View key={`${m}-${i}`} style={styles.medicineRow}>
-												<View style={styles.medicineIconWrap}>
-													<MaterialCommunityIcons name="pill" size={18} color={TONES.lilac.ink} />
-												</View>
-												<Text style={styles.medicineText}>{m}</Text>
-											</View>
-										))}
-									</View>
-								</>
-							)}
-
-							{(familyHistory || lifestyleBits.length > 0) && (
-								<>
-									<View style={styles.hr} />
-									<View style={styles.summaryGrid}>
-										{!!familyHistory && (
-											<View style={{ flex: 1, gap: 2 }}>
-												<Text style={styles.summaryLabel}>FAMILY HISTORY</Text>
-												<Text style={styles.summaryValue}>{familyHistory}</Text>
-											</View>
-										)}
-										{lifestyleBits.length > 0 && (
-											<View style={{ flex: 1, gap: 2 }}>
-												<Text style={styles.summaryLabel}>LIFESTYLE</Text>
-												<Text style={styles.summaryValue}>{lifestyleBits.join(' · ')}</Text>
-											</View>
-										)}
-									</View>
-								</>
-							)}
-						</AppSoftCard>
-					</View>
-				)}
-
-				{activeTab === 'history' && (
-					<View style={{ gap: 4 }}>
-						<Text style={[styles.sectionTitle, { marginBottom: 8 }]}>Past visits</Text>
-						{reportsLoading ? (
-							<AppSkeleton width="100%" height={120} borderRadius={12} />
-						) : treatmentHistory.length === 0 ? (
-							<EmptyState label="No past visits yet" />
-						) : (
-							treatmentHistory.map((h, i) => (
-								<View key={h.id} style={styles.historyRow}>
-									<View style={styles.historyRail}>
-										<View style={styles.historyDot} />
-										{i < treatmentHistory.length - 1 && <View style={styles.historyLine} />}
-									</View>
-									<View style={{ flex: 1, minWidth: 0, paddingBottom: 18, gap: 4 }}>
-										<Text style={styles.mutedCaption}>{formatDate((h as any).appointment_date || h.created_at)}</Text>
-										<Text style={styles.historyTitle}>{h.hospital_name || 'Consultation'}</Text>
-										{!!h.notes && <Text style={styles.historyNote}>{h.notes}</Text>}
-										{!!h.notes_image_url && (
-											<ConsultationNotesImage uri={h.notes_image_url} onExpired={refreshTreatmentHistory} />
-										)}
-										{!!h.doctor_name && <Text style={styles.historyBy}>Dr. {h.doctor_name}</Text>}
-										{!!h.prescription_s3_key && (
-											<TouchableOpacity
-												onPress={() =>
-													openWebUrl(buildS3Url(h.prescription_s3_key)).catch(() =>
-														Toast.show({ type: 'error', text1: 'Could not open this file' })
-													)
-												}
-											>
-												<Text style={styles.historyLink}>View prescription</Text>
-											</TouchableOpacity>
-										)}
-									</View>
-								</View>
-							))
-						)}
-					</View>
-				)}
-
-				{activeTab === 'reports' && (
-					<View style={{ gap: 14 }}>
-						{hba1cSeries.length >= 2 && (
-							<AppSoftCard radius={14} style={{ gap: 12 }}>
-								<Text style={styles.sectionTitle}>HbA1c trend</Text>
-								<View style={styles.barsRow}>
-									{hba1cSeries.map((p) => {
-										const high = p.value >= 7
-										return (
-											<View key={p.date} style={styles.barCol}>
-												<Text style={[styles.barValue, { color: high ? APP_COLORS.danger : INK_MUTED }]}>{p.value.toFixed(1)}</Text>
-												<View
-													style={[
-														styles.bar,
-														{ height: Math.max(8, Math.round((p.value - 5) * 26)), backgroundColor: high ? APP_COLORS.danger : APP_COLORS.success },
-													]}
-												/>
-												<Text style={styles.barMonth}>{formatDate(p.date)}</Text>
-											</View>
-										)
-									})}
-								</View>
-							</AppSoftCard>
-						)}
-
-						<View style={{ gap: 4 }}>
-							<View style={[styles.rowBetween, { marginBottom: 4 }]}>
-								<Text style={styles.sectionTitle}>Reports</Text>
-								<Text style={styles.mutedCaption}>{reportItems.length} files</Text>
-							</View>
-							{reportsLoading ? (
-								<AppSkeleton width="100%" height={100} borderRadius={12} />
-							) : dicomLoading ? (
-								<View style={{ alignItems: 'center', paddingVertical: 24 }}>
-									<ActivityIndicator size="large" color={PRIMARY} />
-									<Text style={styles.mutedCaption}>Loading scan…</Text>
-								</View>
-							) : reportItems.length === 0 ? (
-								<EmptyState label="No reports yet" />
-							) : (
-								reportItems.map((item, i) => (
-									<TouchableOpacity
-										key={item.id}
-										style={[styles.reportRow, i < reportItems.length - 1 && styles.reportRowDivider]}
-										onPress={() => handleReportPress(item)}
-									>
-										<View
-											style={[
-												styles.reportIconWrap,
-												{ backgroundColor: item.kind === 'ancillary' ? '#F0F4F4' : APP_COLORS.mint },
-											]}
-										>
-											<MaterialCommunityIcons
-												name={item.kind === 'radiology' ? 'radioactive' : item.kind === 'lab' ? 'flask-outline' : 'file-document-outline'}
-												size={20}
-												color={item.kind === 'ancillary' ? INK_MUTED : PRIMARY}
-											/>
-										</View>
-										<View style={{ flex: 1, minWidth: 0 }}>
-											<Text style={styles.reportName} numberOfLines={1}>
-												{item.name}
-											</Text>
-											<Text style={styles.mutedCaption} numberOfLines={1}>
-												{item.meta}
-											</Text>
-										</View>
-										<View style={[styles.reportStatusChip, { backgroundColor: item.statusTone.bg }]}>
-											<Text style={[styles.reportStatusText, { color: item.statusTone.fg }]} numberOfLines={1}>
-												{item.statusLabel}
-											</Text>
-										</View>
-									</TouchableOpacity>
-								))
-							)}
+				{locked && (
+					<View style={styles.lockBanner} accessibilityRole="summary">
+						<View style={styles.lockBannerText}>
+							<Text style={styles.lockBannerTitle}>
+								{submittedNotes?.notes_submitted_at
+									? `Saved & locked · ${formatSavedAt(submittedNotes.notes_submitted_at)}`
+									: 'Notes submitted'}
+							</Text>
+							<Text style={styles.lockBannerSub}>
+								Saved notes can’t be edited. They’re time-stamped and shared with the patient.
+							</Text>
 						</View>
 					</View>
 				)}
 
-				{activeTab === 'notes' && (
-					<View style={{ gap: 14 }}>
+				{/* Sticky: the tabs stay under the header while the page scrolls. The wrapper paints the page colour edge to edge. */}
+				<View style={styles.tabsWrap}>
+					<TrackSwitch<TabId>
+						options={[
+							{ value: 'today', label: locked ? 'Summary' : 'Today’s consultation' },
+							{ value: 'past', label: 'Past records' },
+						]}
+						value={activeTab}
+						onChange={setActiveTab}
+						trackColor={APP_COLORS.mint}
+						height={40}
+						radius={9}
+						fontSize={14}
+						idleColor={PRIMARY}
+						tabs
+						accessibilityLabel="Patient file"
+					/>
+				</View>
+
+				{activeTab === 'past' && (
+					<PastRecordsTab
+						patientId={patientId}
+						loading={reportsLoading}
+						treatments={treatmentHistory}
+						reports={reportItems}
+						hba1c={hba1cSeries}
+						formatDate={formatDate}
+						onReportPress={(id) => {
+							const item = reportItems.find((r) => r.id === id)
+							if (item) handleReportPress(item)
+						}}
+						onNotesExpired={refreshTreatmentHistory}
+						opening={dicomLoading}
+					/>
+				)}
+
+				{showPreview && (
+					<RxPreview
+						clinicName={paperProps.clinicName}
+						doctorName={paperProps.doctorName}
+						qualifications={paperProps.qualifications}
+						designation={paperProps.designation}
+						patientLine={patientLine}
+						dateLabel={dateLabel}
+						meds={meds}
+						tests={tests}
+						referral={referral}
+						notes={notes}
+						sketch={sketch}
+						followUp={followUpLine(followUp, customFollowUp)}
+						look={look}
+					/>
+				)}
+
+				{showToday && !showPreview && (
+					<View style={styles.stack}>
+						{!locked && (
+							<VisitOverview
+								reasonText={reasonText}
+								reasonTags={reasonTags}
+								conditions={patient.chronic_diseases ?? []}
+								medicines={asList(patient.current_medications)}
+								familyHistory={asText(patient.family_history)}
+								lifestyle={lifestyle}
+							/>
+						)}
+
 						<VitalsNotesCard {...vitals.recorded} readOnly={locked} onRecord={vitals.openSheet} />
+
 						{locked && (
-							<AppSoftCard radius={14} padding={16} style={{ gap: 12 }}>
+							<AppSoftCard radius={14} padding={14} style={{ gap: 8 }}>
 								<View style={styles.lockedRow}>
-									<MaterialCommunityIcons name="lock-outline" size={18} color={INK_MUTED} />
-									<Text style={styles.lockedText}>
+									<Text style={styles.sectionTitle}>Doctor’s notes</Text>
+									<Text style={styles.lockedWhen}>
 										{submittedNotes?.notes_submitted_at
-											? `Past visit · saved ${formatSavedAt(submittedNotes.notes_submitted_at)} · saved notes can no longer be edited`
-											: 'Notes submitted · they can no longer be edited'}
+											? `Saved ${formatSavedAt(submittedNotes.notes_submitted_at)}`
+											: 'Submitted'}
 									</Text>
 								</View>
 								{/* The page already carries the typed notes; the text alone is shown only when there is no page. */}
@@ -1279,126 +1119,123 @@ function DoctorConsultation() {
 									<Text style={styles.notesPreviewText}>{submittedNotes.notes}</Text>
 								)}
 								{!!submittedNotes?.notes_image_url && (
-									<ConsultationNotesImage uri={submittedNotes.notes_image_url} onExpired={refreshSubmittedNotes} />
+									<ConsultationNotesImage
+										uri={submittedNotes.notes_image_url}
+										onExpired={refreshSubmittedNotes}
+									/>
 								)}
 							</AppSoftCard>
 						)}
+
 						{!locked && (
-						<>
-						<AppSoftCard radius={14} style={{ gap: 6 }}>
-							<Text style={styles.fieldLabel}>Diagnosis</Text>
-							<TextInput
-								value={diagnosis}
-								onChangeText={setDiagnosis}
-								placeholder="e.g. Type 2 diabetes, suboptimal control"
-								placeholderTextColor={INK_MUTED}
-								style={styles.diagnosisInput}
-							/>
-						</AppSoftCard>
+							<AppSoftCard radius={14} padding={14} style={{ gap: 12 }}>
+								<View style={styles.rowBetween}>
+									<Text style={styles.sectionTitle}>Clinical notes</Text>
+								</View>
 
-						<AppSoftCard radius={14} padding={16} style={{ gap: 12 }}>
-							<View style={styles.rowBetween}>
-								<Text style={styles.sectionTitle}>Clinical notes</Text>
-								<Text style={styles.mutedCaption}>Auto-saved</Text>
-							</View>
+								{/* Voice dictation is commented out for now: see the import note at the top of this file. */}
+								<TrackSwitch<NoteMode>
+									options={[
+										{ value: 'type', label: 'Type', icon: 'format-text' },
+										{ value: 'scribble', label: 'Scribble', icon: 'draw-pen' },
+									]}
+									value={noteMode}
+									onChange={switchNoteMode}
+									trackColor={APP_COLORS.neutralBg}
+									height={40}
+									radius={9}
+									fontSize={13}
+									accessibilityLabel="How to write the notes"
+								/>
 
-							<View style={styles.modeSwitch}>
-								{(
-									[
-										{ id: 'type', label: 'Type', icon: 'text' },
-										{ id: 'scribble', label: 'Scribble', icon: 'draw-pen' },
-										// Voice mode is commented out for now -- see the import note at the top of this file.
-										// { id: 'voice', label: 'Voice', icon: 'microphone-outline' },
-									] as { id: NoteMode; label: string; icon: any }[]
-								).map((m) => {
-									const on = noteMode === m.id
-									return (
-										<TouchableOpacity
-											key={m.id}
-											style={[styles.modeBtn, on && styles.modeBtnActive]}
-											onPress={() => switchNoteMode(m.id)}
-										>
-											<MaterialCommunityIcons name={m.icon} size={16} color={on ? INK : INK_MUTED} />
-											<Text style={[styles.modeBtnText, on && styles.modeBtnTextActive]}>{m.label}</Text>
-										</TouchableOpacity>
-									)
-								})}
-							</View>
+								{noteMode === 'type' && (
+									<TextInput
+										value={notes}
+										onChangeText={setNotes}
+										placeholder="Findings, advice, what you discussed"
+										placeholderTextColor={INK_MUTED}
+										multiline
+										accessibilityLabel="Clinical notes"
+										style={styles.notesInput}
+									/>
+								)}
 
-							{noteMode === 'type' && (
-								<PrescriptionPaper {...paperProps}>
-									{(body) => (
-										<TextInput
-											value={notes}
-											onChangeText={setNotes}
-											placeholder="Medicines, findings, advice"
-											placeholderTextColor={INK_MUTED}
-											multiline
-											style={[styles.paperTextInput, { height: body.height }]}
-										/>
-									)}
-								</PrescriptionPaper>
-							)}
-
-							{noteMode === 'scribble' && (
-								<View style={{ gap: 8 }}>
-									<PrescriptionPaper {...paperProps}>
-										{(body) => (
-										<SignatureCanvas
-											ref={sigRef}
-											onOK={(sig) => {
-												handleSketch(sig)
-												pendingCapture.current?.(sig)
-												pendingCapture.current = null
-											}}
-											onEmpty={() => {
-												// An empty pad is "no drawing": everything was undone or cleared, so whatever was read
-												// before must not be submitted.
-												handleSketch(null)
-												pendingCapture.current?.(null)
-												pendingCapture.current = null
-											}}
-											onBegin={() => setScrollLocked(true)}
-											onEnd={() => {
-												setScrollLocked(false)
-												sigRef.current?.readSignature()
-											}}
-											webviewProps={{ nestedScrollEnabled: true }}
-											descriptionText=""
-											clearText=""
-											confirmText=""
-											webStyle=".m-signature-pad{box-shadow:none;border:none}.m-signature-pad--body{border:none}.m-signature-pad--footer{display:none}body{background:#FFFFFF;margin:0;padding:0}"
-											penColor="#12373E"
-											minWidth={2}
-											maxWidth={3}
-											style={{ width: body.width, height: body.height }}
-											backgroundColor="#FFFFFF"
-											autoClear={false}
-											dataURL={canvasSeed}
-										/>
-									)}
-								</PrescriptionPaper>
-									<View style={{ flexDirection: 'row', gap: 8 }}>
-										<TouchableOpacity
-											onPress={() => {
-												sigRef.current?.undo()
-												sigRef.current?.readSignature()
-											}}
-											style={styles.canvasToolBtn}
-										>
-											<MaterialCommunityIcons name="undo" size={18} color={INK} />
-										</TouchableOpacity>
-										<TouchableOpacity
-											onPress={() => {
-												sigRef.current?.clearSignature()
-												// A cleared canvas must not still be submitted as the notes.
-												handleSketch(null)
-											}}
-											style={styles.canvasClearBtn}
-										>
-											<Text style={styles.canvasClearBtnText}>Clear</Text>
-										</TouchableOpacity>
-										<View style={{ flex: 1 }} />
+								{noteMode === 'scribble' && (
+									<View style={{ gap: 8 }}>
+										<PrescriptionPaper {...paperProps}>
+											{(body) => (
+												<SignatureCanvas
+													ref={sigRef}
+													onOK={(sig) => {
+														handleSketch(sig)
+														pendingCapture.current?.(sig)
+														pendingCapture.current = null
+													}}
+													onEmpty={() => {
+														// An empty pad is "no drawing": everything was undone or cleared, so whatever was read
+														// before must not be submitted.
+														handleSketch(null)
+														pendingCapture.current?.(null)
+														pendingCapture.current = null
+													}}
+													onBegin={() => setScrollLocked(true)}
+													onEnd={() => {
+														setScrollLocked(false)
+														sigRef.current?.readSignature()
+													}}
+													webviewProps={{ nestedScrollEnabled: true }}
+													descriptionText=""
+													clearText=""
+													confirmText=""
+													webStyle=".m-signature-pad{box-shadow:none;border:none}.m-signature-pad--body{border:none}.m-signature-pad--footer{display:none}body{background:#FFFFFF;margin:0;padding:0}"
+													penColor="#12373E"
+													minWidth={2}
+													maxWidth={3}
+													style={{ width: body.width, height: body.height }}
+													backgroundColor="#FFFFFF"
+													autoClear={false}
+													dataURL={canvasSeed}
+												/>
+											)}
+										</PrescriptionPaper>
+										<View style={styles.toolRow}>
+											{PENS.map((p, i) => (
+												<TouchableOpacity
+													key={p.color}
+													onPress={() => {
+														setPen(i)
+														sigRef.current?.changePenColor(p.color)
+													}}
+													style={[styles.penBtn, i === pen && styles.penBtnOn]}
+													accessibilityRole="radio"
+													accessibilityState={{ selected: i === pen }}
+													accessibilityLabel={p.label}
+												>
+													<View style={[styles.penDot, { backgroundColor: p.color }]} />
+												</TouchableOpacity>
+											))}
+											<View style={{ flex: 1 }} />
+											<TouchableOpacity
+												onPress={() => {
+													sigRef.current?.undo()
+													sigRef.current?.readSignature()
+												}}
+												style={styles.canvasToolBtn}
+												accessibilityLabel="Undo the last stroke"
+											>
+												<MaterialCommunityIcons name="undo" size={18} color={INK} />
+											</TouchableOpacity>
+											<TouchableOpacity
+												onPress={() => {
+													sigRef.current?.clearSignature()
+													// A cleared canvas must not still be submitted as the notes.
+													handleSketch(null)
+												}}
+												style={styles.canvasClearBtn}
+											>
+												<Text style={styles.canvasClearBtnText}>Clear</Text>
+											</TouchableOpacity>
+										</View>
 										<TouchableOpacity
 											disabled={!sketch}
 											onPress={() => {
@@ -1411,122 +1248,92 @@ function DoctorConsultation() {
 											<Text style={styles.saveSketchBtnText}>Save as sketch</Text>
 										</TouchableOpacity>
 									</View>
-								</View>
-							)}
+								)}
 
-							{/* Voice mode is commented out for now -- see the import note at the top of this file.
-							{noteMode === 'voice' && (
-								<View style={{ gap: 10 }}>
-									<View style={[styles.voiceCard, { backgroundColor: isListening ? '#FDE8DC' : APP_COLORS.mint }]}>
-										<TouchableOpacity onPress={toggleMic} style={styles.micWrap}>
-											<Animated.View
-												style={[
-													styles.micRing,
-													{ transform: [{ scale: pulseAnim }], backgroundColor: isListening ? '#FFCDD2' : 'transparent' },
-												]}
-											/>
-											<View style={[styles.micBtn, { backgroundColor: isListening ? '#C2410C' : PRIMARY }]}>
-												<MaterialCommunityIcons name={isListening ? 'microphone' : 'microphone-outline'} size={28} color="#FFFFFF" />
-											</View>
-										</TouchableOpacity>
-										<Text style={styles.voiceLabel}>
-											{isListening ? 'Listening…' : voiceDone ? 'Tap to dictate more' : 'Tap to dictate'}
-										</Text>
-									</View>
-
-									{(!!liveText || !!transcript) && (
-										<View style={styles.transcriptCard}>
-											<Text style={styles.transcriptKicker}>{isListening ? 'LIVE TRANSCRIPT' : 'TRANSCRIPT · CHECK BEFORE SAVING'}</Text>
-											<Text style={styles.transcriptText}>
-												{transcript}
-												{liveText ? ` ${liveText}` : ''}
-											</Text>
-											{voiceDone && !isListening && (
-												<View style={{ flexDirection: 'row', gap: 8 }}>
-													<TouchableOpacity onPress={discardVoice} style={styles.canvasClearBtn}>
-														<Text style={styles.canvasClearBtnText}>Discard</Text>
-													</TouchableOpacity>
-													<TouchableOpacity onPress={insertVoiceIntoNotes} style={styles.insertVoiceBtn}>
-														<Text style={styles.insertVoiceBtnText}>Insert into notes</Text>
-													</TouchableOpacity>
-												</View>
-											)}
+								{noteMode !== 'type' && !!notes.trim() && (
+									<View style={styles.notesPreview}>
+										<View style={styles.rowBetween}>
+											<Text style={styles.summaryLabel}>NOTES SO FAR</Text>
+											<TouchableOpacity onPress={() => setNoteMode('type')}>
+												<Text style={styles.editAsTextLink}>Edit as text</Text>
+											</TouchableOpacity>
 										</View>
-									)}
-									<Text style={styles.voiceHint}>Only your voice is transcribed. Audio isn&apos;t stored after the text is saved.</Text>
-								</View>
-							)}
-							*/}
+										<Text style={styles.notesPreviewText}>{notes}</Text>
+									</View>
+								)}
 
-							{noteMode !== 'type' && !!notes.trim() && (
-								<View style={styles.notesPreview}>
-									<View style={styles.rowBetween}>
-										<Text style={styles.summaryLabel}>NOTES SO FAR</Text>
-										<TouchableOpacity onPress={() => setNoteMode('type')}>
-											<Text style={styles.editAsTextLink}>Edit as text</Text>
+								{!!sketch && (
+									<View style={styles.sketchRow}>
+										<MaterialCommunityIcons
+											name="image-outline"
+											size={20}
+											color={APP_COLORS.mintAccent}
+										/>
+										<Text style={styles.sketchRowText}>Sketch attached to notes</Text>
+										<TouchableOpacity
+											onPress={() => handleSketch(null)}
+											accessibilityLabel="Remove sketch"
+										>
+											<MaterialCommunityIcons name="close" size={18} color={INK_MUTED} />
 										</TouchableOpacity>
 									</View>
-									<Text style={styles.notesPreviewText}>{notes}</Text>
-								</View>
-							)}
-
-							{!!sketch && (
-								<View style={styles.sketchRow}>
-									<MaterialCommunityIcons name="image-outline" size={20} color={APP_COLORS.mintAccent} />
-									<Text style={styles.sketchRowText}>Sketch attached to notes</Text>
-									<TouchableOpacity onPress={() => handleSketch(null)} accessibilityLabel="Remove sketch">
-										<MaterialCommunityIcons name="close" size={18} color={INK_MUTED} />
-									</TouchableOpacity>
-								</View>
-							)}
-						</AppSoftCard>
-						</>
+								)}
+							</AppSoftCard>
 						)}
 
-						<View style={{ gap: 8 }}>
-							<Text style={styles.sectionTitle}>Follow-up</Text>
-							<View style={styles.followUpGrid}>
-								{FOLLOW_UP_OPTIONS.map((f) => {
-									const on = followUp === f.id
-									return (
-										<TouchableOpacity
-											key={f.id}
-											style={[styles.followUpBtn, { borderColor: on ? PRIMARY : DIVIDER, backgroundColor: on ? APP_COLORS.mint : '#FFFFFF' }]}
-											onPress={() => setFollowUp(f.id)}
-											disabled={locked}
-										>
-											<Text style={[styles.followUpBtnText, { color: on ? INK : INK_MUTED }]}>{f.label}</Text>
-										</TouchableOpacity>
-									)
-								})}
-							</View>
-						</View>
+						{!locked && <MedicinesCard meds={meds} onChange={setMeds} />}
+						{!locked && <TestsCard tests={tests} onChange={setTests} />}
+						{!locked && (
+							<ReferralBlock
+								referral={referral}
+								onOpen={() => setReferOpen(true)}
+								onRemove={() => setReferral(null)}
+							/>
+						)}
+						<FollowUpCard
+							value={followUp}
+							onChange={setFollowUp}
+							customDate={customFollowUp}
+							onCustomDateChange={setCustomFollowUp}
+							disabled={locked}
+						/>
 					</View>
 				)}
 			</ScrollView>
 
 			{/* ── Bottom action bar ── */}
-			<View style={[styles.footer, { paddingBottom: 12 + insets.bottom }]}>
+			<View style={[styles.footer, { paddingBottom: Math.max(20, insets.bottom + 8) }]}>
 				{phase === 'sent' && (
 					<View style={styles.sentBanner}>
 						<MaterialCommunityIcons name="check-circle" size={18} color={APP_COLORS.success} />
-						<Text style={styles.sentBannerText}>Consultation notes shared with {patient.name?.split(' ')[0]}</Text>
+						<Text style={styles.sentBannerText}>
+							Consultation notes shared with {patient.name?.split(' ')[0]}
+						</Text>
 					</View>
 				)}
 				<View style={{ flexDirection: 'row', gap: 8 }}>
-					{phase !== 'sent' && activeTab !== 'notes' && (
-						<TouchableOpacity style={styles.secondaryBtn} onPress={() => setActiveTab('notes')}>
+					{phase !== 'sent' && !locked && reviewing && (
+						<TouchableOpacity style={styles.editBtn} onPress={() => setReviewing(false)} disabled={saving}>
+							<Text style={styles.editBtnText}>Edit</Text>
+						</TouchableOpacity>
+					)}
+					{phase !== 'sent' && !locked && !reviewing && activeTab !== 'today' && (
+						<TouchableOpacity style={styles.secondaryBtn} onPress={() => setActiveTab('today')}>
 							<MaterialCommunityIcons name="note-edit-outline" size={18} color={PRIMARY} />
 							<Text style={styles.secondaryBtnText}>Notes</Text>
 						</TouchableOpacity>
 					)}
-					<TouchableOpacity style={[styles.primaryBtn, { backgroundColor: primaryBg }]} onPress={handlePrimaryPress} disabled={saving}>
-						{saving ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.primaryBtnText}>{primaryLabel}</Text>}
+					<TouchableOpacity style={styles.primaryBtn} onPress={handleBottomPress} disabled={saving}>
+						{saving ? (
+							<ActivityIndicator color="#FFFFFF" />
+						) : (
+							<Text style={styles.primaryBtnText}>{primaryLabel}</Text>
+						)}
 					</TouchableOpacity>
 				</View>
 			</View>
 
-			{/* ── Record vitals (opened from the Notes tab's Vitals card) ── */}
+			{/* ── Record vitals (opened from the Today tab's Vitals card) ── */}
 			<RecordVitalsSheet
 				visible={vitals.sheet.visible}
 				patientName={patient?.name ?? ''}
@@ -1535,6 +1342,37 @@ function DoctorConsultation() {
 				saving={vitals.sheet.saving}
 				onClose={vitals.sheet.close}
 				onSave={vitals.sheet.save}
+			/>
+
+			{/* ── More menu and the refer sheet ── */}
+			<ConsultationMenu
+				visible={menuOpen}
+				onClose={() => setMenuOpen(false)}
+				topInset={insets.top}
+				canRefer={phase !== 'sent' && !locked}
+				hasReferral={!!referral}
+				onRefer={() => {
+					setActiveTab('today')
+					setReviewing(false)
+					setReferOpen(true)
+				}}
+			/>
+			{/* The referral is kept on this screen and goes out as a line of the prescription: no referral record is made (that would close the visit as Referred). */}
+			<DoctorActionSheet
+				visible={referOpen}
+				title="Refer to another doctor"
+				subtitle="Choose who should see the patient."
+				pickDoctor
+				notice="Added to today’s prescription as a line of text. Nothing is booked for the patient."
+				confirmLabel="Select a doctor"
+				pickedConfirmLabel={(d) => `Refer to ${d.name}`}
+				successTitle={(d) => (d ? `${d.name} added to the prescription` : 'Referral added')}
+				onConfirm={async ({ message, doctor }): Promise<SheetResult> => {
+					if (!doctor) return { ok: false, error: 'Pick a doctor first.' }
+					setReferral({ doctor, note: message })
+					return { ok: true }
+				}}
+				onClose={() => setReferOpen(false)}
 			/>
 
 			{/* ── DICOM expanded modal ── */}
@@ -1551,64 +1389,6 @@ function DoctorConsultation() {
 					</View>
 				</View>
 			</Modal>
-		</View>
-	)
-}
-
-// ── Small presentational pieces ─────────────────────────────────────────────
-
-/** The chip of a vital card for a rating: green Normal, amber Medium, red High; none when there is no rating. */
-function toneOfRating(rating: VitalRating): { tone?: 'green' | 'amber' | 'red'; toneLabel?: string } {
-	if (rating === 'normal') return { tone: 'green', toneLabel: 'Normal' }
-	if (rating === 'medium') return { tone: 'amber', toneLabel: 'Medium' }
-	if (rating === 'high') return { tone: 'red', toneLabel: 'High' }
-	return {}
-}
-
-function VitalCard({
-	label,
-	value,
-	unit,
-	tone,
-	toneLabel,
-	show,
-}: {
-	label: string
-	value: string
-	unit: string
-	/** Absent when the reading has no rating: the card then shows no chip. */
-	tone?: 'green' | 'amber' | 'red'
-	toneLabel?: string
-	show: boolean
-}) {
-	if (!show) return null
-	const pair =
-		tone === 'amber'
-			? REPORT_TONES.amber
-			: tone === 'red'
-				? { bg: APP_COLORS.dangerBg, fg: APP_COLORS.danger }
-				: REPORT_TONES.green
-	return (
-		<View style={styles.vitalCard}>
-			<Text style={styles.vitalLabel}>{label}</Text>
-			<Text style={styles.vitalValue}>
-				{value}
-				{!!unit && <Text style={styles.vitalUnit}> {unit}</Text>}
-			</Text>
-			{!!tone && (
-				<View style={[styles.vitalToneChip, { backgroundColor: pair.bg }]}>
-					<Text style={[styles.vitalToneText, { color: pair.fg }]}>{toneLabel}</Text>
-				</View>
-			)}
-		</View>
-	)
-}
-
-function EmptyState({ label }: { label: string }) {
-	return (
-		<View style={{ alignItems: 'center', paddingVertical: 32, gap: 8 }}>
-			<MaterialCommunityIcons name="emoticon-sad-outline" size={40} color={DIVIDER} />
-			<Text style={styles.mutedCaption}>{label}</Text>
 		</View>
 	)
 }
@@ -1638,150 +1418,175 @@ const styles = StyleSheet.create({
 	doctorOnlyButtonText: { fontSize: 15, fontWeight: '800', color: '#FFFFFF' },
 	screen: { flex: 1, backgroundColor: PAGE_BG },
 	centerContent: { alignItems: 'center', justifyContent: 'center', padding: 24 },
-	goBackBtn: { marginTop: 20, height: 44, paddingHorizontal: 20, borderRadius: 10, backgroundColor: PRIMARY, alignItems: 'center', justifyContent: 'center' },
+	goBackBtn: {
+		marginTop: 20,
+		height: 44,
+		paddingHorizontal: 20,
+		borderRadius: 10,
+		backgroundColor: PRIMARY,
+		alignItems: 'center',
+		justifyContent: 'center',
+	},
 	goBackBtnText: { color: '#FFFFFF', fontWeight: '700' },
 
-	header: {
-		position: 'relative',
-		overflow: 'hidden',
-		backgroundColor: INK,
-		paddingHorizontal: 16,
-		paddingBottom: 16,
-		gap: 12,
-		borderBottomLeftRadius: 24,
-		borderBottomRightRadius: 24,
+	content: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 24, gap: 14 },
+	stack: { gap: 14 },
+	// The sticky tab bar: wider than the content so cards scrolling under it do not show at the sides.
+	tabsWrap: { marginHorizontal: -16, paddingHorizontal: 16, paddingBottom: 2, backgroundColor: PAGE_BG },
+	lockBanner: {
+		padding: 12,
+		borderRadius: 12,
+		backgroundColor: APP_COLORS.mint,
+		flexDirection: 'row',
+		gap: 10,
 	},
-	headerTopRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
-	backBtn: { width: 44, height: 44, marginLeft: -8, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-	headerTitle: { fontSize: 16, lineHeight: 22, fontWeight: '800', color: '#FFFFFF' },
-	headerSubtitle: { fontSize: 12, lineHeight: 16, color: '#9FD3D1' },
-	livePill: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 28, paddingHorizontal: 10, borderRadius: 9999, backgroundColor: '#FFFFFF1F' },
-	liveDot: { width: 8, height: 8, borderRadius: 9999, backgroundColor: '#F97A4A' },
-	livePillText: { fontSize: 12, fontWeight: '800', color: '#FFFFFF' },
-	moreBtn: { width: 44, height: 44, borderRadius: 12, backgroundColor: '#FFFFFF1F', alignItems: 'center', justifyContent: 'center' },
-
-	headerPatientRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-	headerAvatar: { width: 56, height: 56, borderRadius: 14, backgroundColor: APP_COLORS.mint, borderWidth: 2, borderColor: APP_COLORS.mintAccent },
-	headerAvatarFallback: { alignItems: 'center', justifyContent: 'center' },
-	headerAvatarFallbackText: { color: INK, fontWeight: '800', fontSize: 16 },
-	headerPatientName: { fontSize: 20, lineHeight: 26, fontWeight: '800', color: '#FFFFFF' },
-	headerPatientMeta: { fontSize: 13, lineHeight: 18, color: '#E3EFEF' },
-
-	headerStatGrid: { flexDirection: 'row', gap: 6 },
-	headerStatCell: { flex: 1, padding: 8, borderRadius: 10, backgroundColor: '#FFFFFF14', gap: 2 },
-	headerStatLabel: { fontSize: 11, lineHeight: 14, color: '#9FD3D1', fontWeight: '700' },
-	headerStatValue: { fontSize: 14, lineHeight: 20, fontWeight: '800', color: '#FFFFFF' },
-
-	tabsWrap: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 6, backgroundColor: PAGE_BG },
-
-	content: { padding: 16, paddingTop: 4, gap: 14, paddingBottom: 32 },
+	lockBannerText: { flex: 1, minWidth: 0, gap: 2 },
+	lockBannerTitle: { fontSize: 14, lineHeight: 19, fontWeight: '700', color: INK },
+	lockBannerSub: { fontSize: 12, lineHeight: 17, color: INK_MUTED },
 
 	sectionTitle: { fontSize: 15, lineHeight: 20, fontWeight: '800', color: INK },
-	mutedCaption: { fontSize: 12, lineHeight: 16, color: INK_MUTED },
 	rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-	hr: { height: 1, backgroundColor: DIVIDER },
 
-	allergyBanner: { padding: 10, borderRadius: 12, backgroundColor: APP_COLORS.dangerBg, flexDirection: 'row', alignItems: 'center', gap: 10 },
-	allergyBannerText: { flex: 1, fontSize: 13, lineHeight: 18, color: APP_COLORS.danger },
-
-	reasonText: { fontSize: 14, lineHeight: 20, color: INK },
-	tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-	tagChip: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 9999, backgroundColor: '#F0F4F4' },
-	tagChipText: { fontSize: 12, lineHeight: 16, fontWeight: '700', color: INK },
-
-	vitalsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-	vitalCard: { width: '48%', padding: 12, borderRadius: 12, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: DIVIDER, gap: 2 },
-	vitalLabel: { fontSize: 12, lineHeight: 16, fontWeight: '700', color: INK_MUTED },
-	vitalValue: { fontSize: 18, lineHeight: 24, fontWeight: '800', color: INK },
-	vitalUnit: { fontSize: 12, fontWeight: '600', color: INK_MUTED },
-	vitalToneChip: { alignSelf: 'flex-start', paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6, marginTop: 4 },
-	vitalToneText: { fontSize: 11, lineHeight: 16, fontWeight: '700' },
-
-	conditionRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-	dot: { width: 8, height: 8, borderRadius: 9999 },
-	conditionText: { flex: 1, fontSize: 14, lineHeight: 20, fontWeight: '700', color: INK },
-
-	medicineRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-	medicineIconWrap: { width: 36, height: 36, borderRadius: 10, backgroundColor: TONES.lilac.bg, alignItems: 'center', justifyContent: 'center' },
-	medicineText: { flex: 1, fontSize: 14, lineHeight: 20, fontWeight: '700', color: INK },
-
-	summaryGrid: { flexDirection: 'row', gap: 12 },
-	summaryLabel: { fontSize: 11, lineHeight: 14, fontWeight: '800', letterSpacing: 0.6, color: INK_MUTED },
-	summaryValue: { fontSize: 13, lineHeight: 18, fontWeight: '600', color: INK },
-
-	historyRow: { flexDirection: 'row', gap: 12 },
-	historyRail: { alignItems: 'center', width: 12 },
-	historyDot: { width: 12, height: 12, marginTop: 4, borderRadius: 9999, backgroundColor: PRIMARY },
-	historyLine: { flexGrow: 1, width: 2, marginVertical: 4, backgroundColor: DIVIDER },
-	historyTitle: { fontSize: 14, lineHeight: 20, fontWeight: '800', color: INK },
-	historyNote: { fontSize: 13, lineHeight: 18, color: INK_MUTED },
-	historyBy: { fontSize: 12, lineHeight: 16, fontWeight: '600', color: INK },
-	historyLink: { fontSize: 13, lineHeight: 18, fontWeight: '700', color: PRIMARY },
-
-	barsRow: { flexDirection: 'row', gap: 12, alignItems: 'flex-end', height: 120, paddingTop: 8 },
-	barCol: { flex: 1, alignItems: 'center', gap: 4 },
-	barValue: { fontSize: 11, lineHeight: 14, fontWeight: '800' },
-	bar: { width: '100%', borderRadius: 6 },
-	barMonth: { fontSize: 11, lineHeight: 14, fontWeight: '600', color: INK_MUTED },
-
-	reportRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
-	reportRowDivider: { borderBottomWidth: 1, borderBottomColor: DIVIDER },
-	reportIconWrap: { width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-	reportName: { fontSize: 14, lineHeight: 20, fontWeight: '800', color: INK },
-	reportStatusChip: { paddingHorizontal: 8, paddingVertical: 1, borderRadius: 6, maxWidth: 110 },
-	reportStatusText: { fontSize: 11, lineHeight: 16, fontWeight: '700' },
-
-	fieldLabel: { fontSize: 13, lineHeight: 18, fontWeight: '800', color: INK },
-	diagnosisInput: { height: 44, paddingHorizontal: 12, borderWidth: 1, borderColor: '#7A8B8E', borderRadius: 10, backgroundColor: '#FFFFFF', color: INK, fontSize: 15 },
-
-	modeSwitch: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: 12, backgroundColor: '#F0F4F4' },
-	modeBtn: { flex: 1, height: 40, borderRadius: 9, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 },
-	modeBtnActive: { backgroundColor: '#FFFFFF' },
-	modeBtnText: { fontSize: 13, fontWeight: '700', color: INK_MUTED },
-	modeBtnTextActive: { color: INK },
-
-
-	paperTextInput: { paddingHorizontal: 14, paddingVertical: 8, color: INK, fontSize: 14, lineHeight: 20, textAlignVertical: 'top' },
-	canvasToolBtn: { width: 44, height: 44, borderRadius: 10, borderWidth: 1, borderColor: DIVIDER, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
-	canvasClearBtn: { height: 44, paddingHorizontal: 14, borderRadius: 10, borderWidth: 1, borderColor: DIVIDER, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+	notesInput: {
+		minHeight: 174,
+		paddingHorizontal: 12,
+		paddingVertical: 10,
+		borderWidth: 1,
+		borderColor: APP_COLORS.border,
+		borderRadius: 10,
+		backgroundColor: '#FFFFFF',
+		color: INK,
+		fontSize: 15,
+		lineHeight: 22,
+		textAlignVertical: 'top',
+	},
+	toolRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+	penBtn: {
+		width: 44,
+		height: 44,
+		borderRadius: 9999,
+		borderWidth: 2,
+		borderColor: DIVIDER,
+		backgroundColor: '#FFFFFF',
+		alignItems: 'center',
+		justifyContent: 'center',
+	},
+	penBtnOn: { borderColor: PRIMARY },
+	penDot: { width: 20, height: 20, borderRadius: 9999 },
+	canvasToolBtn: {
+		width: 44,
+		height: 44,
+		borderRadius: 10,
+		borderWidth: 1,
+		borderColor: DIVIDER,
+		backgroundColor: '#FFFFFF',
+		alignItems: 'center',
+		justifyContent: 'center',
+	},
+	canvasClearBtn: {
+		height: 44,
+		paddingHorizontal: 14,
+		borderRadius: 10,
+		borderWidth: 1,
+		borderColor: DIVIDER,
+		backgroundColor: '#FFFFFF',
+		alignItems: 'center',
+		justifyContent: 'center',
+	},
 	canvasClearBtnText: { fontSize: 13, fontWeight: '700', color: INK },
-	saveSketchBtn: { flex: 1, height: 44, borderRadius: 10, borderWidth: 1.5, borderColor: PRIMARY, alignItems: 'center', justifyContent: 'center' },
+	saveSketchBtn: {
+		height: 44,
+		borderRadius: 10,
+		borderWidth: 1.5,
+		borderColor: PRIMARY,
+		alignItems: 'center',
+		justifyContent: 'center',
+	},
 	saveSketchBtnText: { fontSize: 13, fontWeight: '700', color: PRIMARY },
 
-	voiceCard: { padding: 16, borderRadius: 14, alignItems: 'center', gap: 10 },
-	micWrap: { alignItems: 'center', justifyContent: 'center' },
-	micRing: { position: 'absolute', width: 72, height: 72, borderRadius: 9999 },
-	micBtn: { width: 72, height: 72, borderRadius: 9999, alignItems: 'center', justifyContent: 'center' },
-	voiceLabel: { fontSize: 14, lineHeight: 20, fontWeight: '800', color: INK },
-	transcriptCard: { padding: 12, borderRadius: 12, borderWidth: 1, borderColor: DIVIDER, gap: 8 },
-	transcriptKicker: { fontSize: 11, lineHeight: 14, fontWeight: '800', letterSpacing: 0.6, color: PRIMARY },
-	transcriptText: { fontSize: 15, lineHeight: 22, color: INK },
-	insertVoiceBtn: { flex: 1, height: 44, borderRadius: 10, backgroundColor: PRIMARY, alignItems: 'center', justifyContent: 'center' },
-	insertVoiceBtnText: { fontSize: 13, fontWeight: '800', color: '#FFFFFF' },
-	voiceHint: { fontSize: 12, lineHeight: 17, color: INK_MUTED },
-
-	notesPreview: { padding: 10, borderRadius: 10, backgroundColor: PAGE_BG, gap: 4 },
+	notesPreview: { paddingVertical: 10, paddingHorizontal: 12, borderRadius: 10, backgroundColor: PAGE_BG, gap: 4 },
+	summaryLabel: { fontSize: 11, lineHeight: 14, fontWeight: '800', letterSpacing: 0.6, color: INK_MUTED },
 	editAsTextLink: { fontSize: 12, fontWeight: '700', color: PRIMARY },
 	notesPreviewText: { fontSize: 14, lineHeight: 20, color: INK },
-	lockedRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-	lockedText: { flex: 1, fontSize: 13, lineHeight: 18, fontWeight: '700', color: INK_MUTED },
+	lockedRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+	lockedWhen: { fontSize: 12, fontWeight: '600', color: INK_MUTED },
 
-	sketchRow: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 8, borderRadius: 10, borderWidth: 1, borderStyle: 'dashed', borderColor: APP_COLORS.mintAccent },
+	sketchRow: {
+		flexDirection: 'row',
+		alignItems: 'center',
+		gap: 10,
+		padding: 8,
+		borderRadius: 10,
+		borderWidth: 1,
+		borderStyle: 'dashed',
+		borderColor: APP_COLORS.mintAccent,
+	},
 	sketchRowText: { flex: 1, fontSize: 13, lineHeight: 18, fontWeight: '700', color: INK },
 
-	followUpGrid: { flexDirection: 'row', gap: 6 },
-	followUpBtn: { flex: 1, height: 44, borderWidth: 1.5, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-	followUpBtnText: { fontSize: 13, fontWeight: '700' },
-
-	footer: { padding: 12, paddingTop: 12, backgroundColor: '#FFFFFF', borderTopWidth: 1, borderTopColor: DIVIDER, gap: 8 },
-	sentBanner: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 8, borderRadius: 10, backgroundColor: APP_COLORS.successBg },
+	footer: {
+		paddingHorizontal: 16,
+		paddingTop: 12,
+		backgroundColor: '#FFFFFF',
+		borderTopWidth: 1,
+		borderTopColor: DIVIDER,
+		gap: 8,
+		shadowColor: APP_COLORS.shadow,
+		shadowOffset: { width: 0, height: -6 },
+		shadowOpacity: 0.08,
+		shadowRadius: 10,
+		elevation: 8,
+	},
+	sentBanner: {
+		flexDirection: 'row',
+		alignItems: 'center',
+		gap: 8,
+		padding: 8,
+		borderRadius: 10,
+		backgroundColor: APP_COLORS.successBg,
+	},
 	sentBannerText: { fontSize: 13, lineHeight: 18, fontWeight: '700', color: APP_COLORS.success },
-	secondaryBtn: { height: 52, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1.5, borderColor: PRIMARY, backgroundColor: '#FFFFFF', flexDirection: 'row', alignItems: 'center', gap: 6 },
+	editBtn: {
+		height: 52,
+		paddingHorizontal: 18,
+		borderRadius: 12,
+		borderWidth: 1.5,
+		borderColor: DIVIDER,
+		backgroundColor: '#FFFFFF',
+		alignItems: 'center',
+		justifyContent: 'center',
+	},
+	editBtnText: { fontSize: 15, fontWeight: '800', color: INK },
+	secondaryBtn: {
+		height: 52,
+		paddingHorizontal: 14,
+		borderRadius: 12,
+		borderWidth: 1.5,
+		borderColor: PRIMARY,
+		backgroundColor: '#FFFFFF',
+		flexDirection: 'row',
+		alignItems: 'center',
+		justifyContent: 'center',
+		gap: 6,
+	},
 	secondaryBtnText: { fontSize: 14, fontWeight: '700', color: PRIMARY },
-	primaryBtn: { flex: 1, height: 52, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+	primaryBtn: {
+		flex: 1,
+		height: 52,
+		borderRadius: 12,
+		backgroundColor: PRIMARY,
+		alignItems: 'center',
+		justifyContent: 'center',
+	},
 	primaryBtnText: { fontSize: 15, fontWeight: '800', color: '#FFFFFF' },
 
 	dicomModal: { flex: 1, backgroundColor: '#000000' },
-	dicomModalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 12, backgroundColor: INK },
+	dicomModalHeader: {
+		flexDirection: 'row',
+		alignItems: 'center',
+		justifyContent: 'space-between',
+		paddingHorizontal: 16,
+		paddingBottom: 12,
+		backgroundColor: INK,
+	},
 	dicomModalTitle: { fontSize: 16, fontWeight: '800', color: '#FFFFFF' },
 })

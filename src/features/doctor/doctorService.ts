@@ -60,6 +60,8 @@ export interface DoctorSearchParams {
 	page?: number
 	limit?: number
 	search?: string
+	/** Match `search` against the doctor's name only (not location, speciality or symptom). */
+	name_only?: boolean
 	speciality_id?: string
 	consultation_type?: 'clinic' | 'video' | 'all'
 	min_rating?: number
