@@ -7,7 +7,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react'
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
-import { useNavigation } from '@react-navigation/native'
+import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import {
@@ -100,6 +100,7 @@ function useCartCheck(addressId: string | null, cart: string[]) {
 
 export default function LabCartPage() {
 	const navigation = useNavigation<Nav>()
+	const route = useRoute<RouteProp<AppStackParamList, typeof ROUTES.STACK.LABORATORY_SAMPLE_COLLECTION>>()
 	const booking = useLabBooking()
 	const [slotsOpen, setSlotsOpen] = useState(false)
 	const who = useVisitPatientAddress(booking.patientKey, booking.addressId)
@@ -179,8 +180,11 @@ export default function LabCartPage() {
 	]
 
 	const goNext = () => navigation.navigate(ROUTES.STACK.LABORATORY_BOOKING_SUMMARY)
+	// Opened from a prescription on Bookings, "Add more" goes to the tests / packages catalogue (going back would land on Bookings).
 	const browse = () =>
-		navigation.canGoBack() ? navigation.goBack() : navigation.navigate(ROUTES.STACK.LABORATORY_LIST)
+		route.params?.fromPrescription || !navigation.canGoBack()
+			? navigation.navigate(ROUTES.STACK.LABORATORY_LIST)
+			: navigation.goBack()
 
 	return (
 		<View style={styles.screen}>

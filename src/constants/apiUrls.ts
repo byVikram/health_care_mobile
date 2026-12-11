@@ -170,6 +170,9 @@ export const API_ENDPOINTS = {
 		// Everything the profile hub shows, in one call
 		PROFILE_HUB: `${BASE_URL}/api/patients/me/profile-hub`,
 		BOOKINGS: `${BASE_URL}/api/patients/me/bookings`,
+		// Bookings tab, "Needs your action": what the doctor prescribed and is not ordered yet (the list, and one booking's)
+		PRESCRIPTION_ACTIONS: `${BASE_URL}/api/patients/me/prescription-actions`,
+		PRESCRIPTION_ACTION: (appointmentId: string) => `${BASE_URL}/api/patients/me/prescription-actions/${appointmentId}`,
 	},
 	// Medicines through LabStack: the consultation's medicine search (any signed-in user; at least 3 characters)
 	PHARMACY: {
