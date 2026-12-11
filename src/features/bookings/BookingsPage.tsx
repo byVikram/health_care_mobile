@@ -57,11 +57,14 @@ import {
 	type BookingsCategoryFilter,
 	type BookingsPage as BookingsPageData,
 } from '../../services/bookingsService'
+import { getPrescriptionActions, type PrescriptionAction } from '../../services/prescriptionActionsService'
 import { buildS3Url } from '../../utils/s3Utils'
 import CancelAppointmentSheet from '../appointment/components/patient-details/CancelAppointmentSheet'
 import CancelCareBookingSheet from './CancelCareBookingSheet'
 import NoShowReplySheet from '../appointment/components/NoShowReplySheet'
+import { NeedsYourAction, type NeedsActionKind } from './components/NeedsYourAction'
 import { actionBusyKey, bookingKey, goHome, openBookingTarget, runBookingAction } from './bookingNavigation'
+import { orderPrescribedLabTests, orderPrescribedMedicines } from './prescriptionOrders'
 import {
 	CATEGORY_KIND,
 	statusChipTone,
@@ -165,8 +168,12 @@ export default function BookingsPage() {
 	const [cancelCareItem, setCancelCareItem] = useState<BookingItem | null>(null)
 	// A doctor appointment marked as a no-show whose "What happened?" sheet is open.
 	const [noShowItem, setNoShowItem] = useState<BookingItem | null>(null)
+	// "Needs your action": what the doctor prescribed and is not ordered yet, and the row (`appointmentId:kind`) being turned into a cart.
+	const [rxActions, setRxActions] = useState<PrescriptionAction[]>([])
+	const [rxBusyKey, setRxBusyKey] = useState<string | null>(null)
 
 	const reqRef = useRef(0)
+	const rxReqRef = useRef(0)
 	const listRef = useRef<ListState | null>(null)
 	listRef.current = list
 
@@ -178,6 +185,19 @@ export default function BookingsPage() {
 		navigation.setParams({ filter: undefined })
 	}, [filterParam, navigation])
 
+	// A failed fetch keeps what is shown (or nothing): the section is extra, the bookings below it do not wait for it.
+	const refreshRxActions = useCallback(async () => {
+		const req = ++rxReqRef.current
+		try {
+			const items = await getPrescriptionActions()
+			// Only the newest request writes (a slow older one must not bring back a row that was just ordered).
+			if (req === rxReqRef.current) setRxActions(items)
+		} catch (err: any) {
+			// No section and no error dialog; the reason is in the Metro log (warn: an expected failure must not raise the dev red box).
+			console.warn('[Bookings] prescription actions failed:', err?.response?.status, err?.response?.data?.message ?? err?.message)
+		}
+	}, [])
+
 	/** First page of the upcoming and of the past bookings of the category, together. 'refresh' = pull to refresh; otherwise silent when cached. */
 	const load = useCallback(
 		async (mode: 'focus' | 'refresh' | 'retry') => {
@@ -185,6 +205,7 @@ export default function BookingsPage() {
 			const cached = listRef.current?.key === key
 			if (mode === 'refresh') setRefreshing(true)
 			setFailedKey(null)
+			void refreshRxActions()
 			try {
 				const [upcoming, past] = await Promise.all([
 					getMyBookings({ when: 'upcoming', category, page: 1, limit: PAGE_SIZE }),
@@ -205,8 +226,24 @@ export default function BookingsPage() {
 				if (req === reqRef.current) setRefreshing(false)
 			}
 		},
-		[key, category]
+		[key, category, refreshRxActions]
 	)
+
+	// A tap on a "Needs your action" row: this booking's prescription goes into the existing cart and the cart opens.
+	const orderFromPrescription = async (action: PrescriptionAction, kind: NeedsActionKind) => {
+		if (rxBusyKey) return
+		setRxBusyKey(`${action.appointment_id}:${kind}`)
+		try {
+			const opened =
+				kind === 'lab'
+					? await orderPrescribedLabTests(navigation, action.appointment_id)
+					: orderPrescribedMedicines()
+			// Nothing left to order (it was booked since): drop the row.
+			if (!opened && kind === 'lab') void refreshRxActions()
+		} finally {
+			setRxBusyKey(null)
+		}
+	}
 
 	// Runs on focus and whenever when / category change while focused.
 	useFocusEffect(
@@ -340,6 +377,15 @@ export default function BookingsPage() {
 					/>
 				))}
 			</View>
+			<NeedsYourAction
+				actions={rxActions}
+				category={category}
+				busyKey={rxBusyKey}
+				onOrder={(action, kind) => void orderFromPrescription(action, kind)}
+				onViewRx={(action) =>
+					navigation.navigate(ROUTES.STACK.VISIT_SUMMARY, { appointmentId: action.appointment_id })
+				}
+			/>
 			{noUpcoming && <Text style={styles.noUpcoming}>{`No upcoming${categoryName} bookings`}</Text>}
 		</View>
 	)

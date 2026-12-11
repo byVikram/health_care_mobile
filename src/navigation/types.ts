@@ -231,7 +231,8 @@ export type AppStackParamList = {
 	}
 	// The Lab Tests Ordering flow keeps its booking in labBookingStore (features/laboratory), not in route params.
 	[ROUTES.STACK.LABORATORY_LIST]: undefined
-	[ROUTES.STACK.LABORATORY_SAMPLE_COLLECTION]: undefined
+	// fromPrescription: opened by a "Needs your action" row on Bookings, so "Add more" must open the catalogue, not go back to Bookings.
+	[ROUTES.STACK.LABORATORY_SAMPLE_COLLECTION]: { fromPrescription?: boolean } | undefined
 	[ROUTES.STACK.LABORATORY_BOOKING_SUMMARY]: undefined
 	[ROUTES.STACK.LABORATORY_PAYMENT_SUCCESS]: undefined
 	// orderId: opened from the Bookings tab (a placed order is otherwise read from labBookingStore)
