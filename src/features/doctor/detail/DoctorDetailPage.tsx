@@ -103,6 +103,7 @@ export default function DoctorDetailPage() {
 	const [aboutExpanded, setAboutExpanded] = useState(false)
 	// Treatments & services "Show all / Show fewer" toggle
 	const [treatmentsExpanded, setTreatmentsExpanded] = useState(false)
+	const [expertiseExpanded, setExpertiseExpanded] = useState(false)
 
 	// Favourite heart (patients only): undefined until we know, so it doesn't flash the wrong state
 	const [favourite, setFavourite] = useState<boolean | undefined>(undefined)
@@ -112,6 +113,7 @@ export default function DoctorDetailPage() {
 	const [todaySlots, setTodaySlots] = useState<TodaySlots | undefined>(undefined)
 
 	// Drives the collapsing header + flying avatar (see CollapsingProfileHeader)
+	// eslint-disable-next-line react-hooks/refs
 	const scrollY = useRef(new Animated.Value(0)).current
 
 	// ---- Presentation-only: sticky tab scroll-spy (About/Services/Clinics/Awards) ----
@@ -150,6 +152,7 @@ export default function DoctorDetailPage() {
 	const trackSection =
 		(key: ProfileTabKey, when = true) =>
 		(e: LayoutChangeEvent) => {
+			// eslint-disable-next-line react-hooks/refs
 			if (when) sectionOffsets.current[key] = e.nativeEvent.layout.y
 		}
 
@@ -194,6 +197,7 @@ export default function DoctorDetailPage() {
 	// "Next available" card and each clinic's NEXT SLOT pill.
 	React.useEffect(() => {
 		if (!doctor?.id || !doctor.hospitals?.length) {
+			// eslint-disable-next-line react-hooks/set-state-in-effect
 			setTodaySlots({})
 			return
 		}
@@ -337,7 +341,8 @@ export default function DoctorDetailPage() {
 
 	const areasOfExpertise = doctor.additionalDetail?.areas_of_expertise || []
 	const treatments = doctor.additionalDetail?.treatments || []
-	const visibleTreatments = treatmentsExpanded ? treatments : treatments.slice(0, TREATMENTS_COLLAPSED_COUNT)
+	const visibleExpertise = expertiseExpanded ? areasOfExpertise : areasOfExpertise.slice(0, TREATMENTS_COLLAPSED_COUNT)
+	const visibleTreatments =treatmentsExpanded ? treatments : treatments.slice(0, TREATMENTS_COLLAPSED_COUNT)
 
 	const achievements = doctor.achievements || []
 
@@ -384,6 +389,7 @@ export default function DoctorDetailPage() {
 				style={styles.scrollArea}
 				contentContainerStyle={{ paddingBottom: 8 }}
 				scrollEventThrottle={16}
+				// eslint-disable-next-line react-hooks/refs
 				onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
 					useNativeDriver: true,
 					listener: handleContentScroll,
@@ -509,21 +515,36 @@ export default function DoctorDetailPage() {
 
 				{/* Areas of expertise -- flat chip row (Services tab) */}
 				{areasOfExpertise.length > 0 && (
-					<AppSection title="Areas of expertise" gap={8} onLayout={trackSection('services')}>
-						<View style={styles.chipRow}>
-							{areasOfExpertise.map((item) => (
-								<AppTag
+					<AppSection
+						title="Areas of expertise"
+						gap={8}
+						onLayout={trackSection('services')}
+						right={
+							<AppTypography variant="caption" style={styles.mutedSmall}>
+								{areasOfExpertise.length} listed
+							</AppTypography>
+						}
+					>
+						<View style={{ marginTop: 4 }}>
+							{visibleExpertise.map((item, idx) => (
+								<View
 									key={item.id}
-									label={item.label}
-									size="md"
-									shape="pill"
-									bg={NEUTRAL_BG}
-									ink={INK}
-									style={styles.expertiseChip}
-									textStyle={styles.expertiseChipText}
-								/>
+									style={[
+										styles.treatmentRow,
+										idx !== visibleExpertise.length - 1 && styles.treatmentRowDivider,
+									]}
+								>
+									<AppTypography style={styles.treatmentName}>{item.label}</AppTypography>
+								</View>
 							))}
 						</View>
+						{areasOfExpertise.length > TREATMENTS_COLLAPSED_COUNT && (
+							<TouchableOpacity onPress={() => setExpertiseExpanded((v) => !v)} activeOpacity={0.7}>
+								<AppTypography variant="caption" style={styles.linkText}>
+									{expertiseExpanded ? 'Show fewer' : `Show all ${areasOfExpertise.length} areas`}
+								</AppTypography>
+							</TouchableOpacity>
+						)}
 					</AppSection>
 				)}
 
@@ -959,14 +980,6 @@ const styles = StyleSheet.create({
 	},
 
 	// Areas of expertise
-	chipRow: {
-		flexDirection: 'row',
-		flexWrap: 'wrap',
-		gap: 8,
-	},
-	// AppTag md pill (13/18) at the design's 6x12 padding and 500 weight
-	expertiseChip: { paddingHorizontal: 12, paddingVertical: 6 },
-	expertiseChipText: { fontWeight: '500' },
 
 	// Treatments & services
 	treatmentRow: {

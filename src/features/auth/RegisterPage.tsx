@@ -35,6 +35,7 @@ export default function RegisterPage({ navigation, route }: AuthScreenProps<type
 	useEffect(() => {
 		let active = true
 		if (route.params?.specialty) {
+			// eslint-disable-next-line react-hooks/set-state-in-effect
 			setActiveSpecialty(route.params.specialty)
 		} else if (roleLabel.toLowerCase() === 'ancillary' || roleId === 'ancillary') {
 			const loadStoredSpecialty = async () => {
@@ -56,7 +57,7 @@ export default function RegisterPage({ navigation, route }: AuthScreenProps<type
 
 	return (
 		<View style={styles.container}>
-			{step === 'register' && (
+			{step === 'register' && !!roleId && (
 				<RegisterForm
 					roleId={roleId}
 					roleLabel={roleLabel}

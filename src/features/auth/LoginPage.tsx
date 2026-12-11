@@ -15,7 +15,9 @@ export default function LoginPage({ navigation }: AuthScreenProps<typeof ROUTES.
 	const [loading, setLoading] = useState(false)
 	const [error, setError] = useState('')
 
-	usePhoneNumberHint(setContactNumber, step === 'login')
+	// Offered once, when the page opens: going back from the OTP step to edit the number must not reopen the sheet
+	const [offerPhoneHint] = useState(true)
+	usePhoneNumberHint(setContactNumber, offerPhoneHint)
 
 	const complete = contactNumber.length === 10
 

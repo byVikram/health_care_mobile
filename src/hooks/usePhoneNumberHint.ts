@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { NativeModules, Platform } from 'react-native'
+import { useAppReady } from '../context/AppReadyContext'
 
 type PhoneHintModule = { request: () => Promise<string | null> }
 
@@ -16,9 +17,12 @@ export function usePhoneNumberHint(onPick: (mobile: string) => void, enabled = t
 	// eslint-disable-next-line react-hooks/refs
 	onPickRef.current = onPick
 
+	// Screens mount behind the splash: asking then would show the sheet over the splash, not over the form
+	const appReady = useAppReady()
+
 	useEffect(() => {
 		const native = NativeModules.PhoneHint as PhoneHintModule | undefined
-		if (!enabled || Platform.OS !== 'android' || !native) return
+		if (!enabled || !appReady || Platform.OS !== 'android' || !native) return
 		let active = true
 		const ask = async () => {
 			try {
@@ -33,5 +37,5 @@ export function usePhoneNumberHint(onPick: (mobile: string) => void, enabled = t
 		return () => {
 			active = false
 		}
-	}, [enabled])
+	}, [enabled, appReady])
 }
