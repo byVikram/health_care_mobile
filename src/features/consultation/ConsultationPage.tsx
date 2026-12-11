@@ -13,7 +13,17 @@
 // Voice dictation (expo-speech-recognition) stays commented out below.
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ActivityIndicator, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
+import {
+	ActivityIndicator,
+	Modal,
+	ScrollView,
+	ScrollViewInstance,
+	StyleSheet,
+	Text,
+	TextInput,
+	TouchableOpacity,
+	View,
+} from 'react-native'
 import { useNavigation, useRoute } from '@react-navigation/native'
 import { useAuth } from '../../context/AuthContext'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -339,7 +349,7 @@ function DoctorConsultation() {
 	const [reviewing, setReviewing] = useState(false)
 	// The header's numbers are folded away (the page was scrolled).
 	const [headerCompact, setHeaderCompact] = useState(false)
-	const scrollRef = useRef<ScrollView>(null)
+	const scrollRef = useRef<ScrollViewInstance>(null)
 
 	// Scribble
 	const sigRef = useRef<SignatureViewRef>(null)
