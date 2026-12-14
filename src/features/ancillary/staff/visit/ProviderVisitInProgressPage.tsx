@@ -5,8 +5,9 @@
 //   'vitals'         BP / pulse / temperature / SpO2
 //   'pain_score'     pain after the session (0-10, with last visit's score) + the procedure's measurement
 //   'family_updates' quick updates sent to the family (in-app notification), with the ones already sent
-// -- notes, Add photo (coming soon) and Report an issue. Everything is saved to the visit as the provider
-// goes (PATCH /progress, debounced). "Complete visit" unlocks once every task is ticked.
+// -- notes, Add photo (coming soon) and Report an issue (a physiotherapy session has no home plan button, Add photo or
+// Report an issue). Everything is saved to the visit as the provider goes (PATCH /progress, debounced). "Complete visit"
+// unlocks once every task is ticked.
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
@@ -272,6 +273,8 @@ export default function ProviderVisitInProgressPage() {
 	const lastPain = visit.care.last_session?.record.pain_score
 	const lastMeasurement = visit.care.last_session?.record.measurement
 	const name = visit.patient.name ?? 'Patient'
+	// Physiotherapy: the shorter screen (see the header comment).
+	const lean = copy.id === 'physiotherapy'
 
 	return (
 		<View style={styles.page}>
@@ -439,24 +442,26 @@ export default function ProviderVisitInProgressPage() {
 						placeholder={copy.notesPlaceholder}
 						maxLength={4000}
 					/>
-					<View style={styles.noteActions}>
-						<AppButton
-							variant="outline"
-							size="sm"
-							icon="plus"
-							onPress={() => showComingSoon('Adding photos is coming soon.')}
-						>
-							Add photo
-						</AppButton>
-						<AppButton
-							variant="outline"
-							size="sm"
-							icon="alert-circle-outline"
-							onPress={() => setIssueOpen(true)}
-						>
-							Report an issue
-						</AppButton>
-					</View>
+					{lean ? null : (
+						<View style={styles.noteActions}>
+							<AppButton
+								variant="outline"
+								size="sm"
+								icon="plus"
+								onPress={() => showComingSoon('Adding photos is coming soon.')}
+							>
+								Add photo
+							</AppButton>
+							<AppButton
+								variant="outline"
+								size="sm"
+								icon="alert-circle-outline"
+								onPress={() => setIssueOpen(true)}
+							>
+								Report an issue
+							</AppButton>
+						</View>
+					)}
 				</AppSection>
 			</ScrollView>
 
