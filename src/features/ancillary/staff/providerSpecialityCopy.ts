@@ -162,7 +162,7 @@ const PHYSIO: ProviderSpecialityCopy = {
 		'Ice or heat if advised',
 	],
 	defaultSupplies: ['Resistance band', 'Goniometer', 'Ice pack', 'Exercise mat'],
-	recorded: { ...NO_RECORD, type: 'pain_score', title: 'Progress', homePlanButton: true },
+	recorded: { ...NO_RECORD, type: 'pain_score', title: 'Progress', homePlanButton: false },
 }
 
 const ATTENDANT: ProviderSpecialityCopy = {
