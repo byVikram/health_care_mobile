@@ -7,7 +7,16 @@
 // built yet: their components are in this folder but not shown.
 
 import React, { useEffect, useRef, useState } from 'react'
-import { Keyboard, ScrollViewInstance, ScrollView, StyleSheet, View } from 'react-native'
+import {
+	Animated,
+	Dimensions,
+	Keyboard,
+	Platform,
+	ScrollViewInstance,
+	ScrollView,
+	StyleSheet,
+	View,
+} from 'react-native'
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { APP_COLORS } from '../../config/theme'
@@ -60,7 +69,24 @@ export default function CareAiPage() {
 		return () => sub.remove()
 	}, [])
 
-	const goBack = () => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate(ROUTES.MAIN.TABS))
+	// The native stack slides this screen in from the right and back out to the right on a phone. The web build has no such animation, so
+	// there the screen does the same slide itself (in on mount, out before it goes back).
+	const slide = useRef(new Animated.Value(Platform.OS === 'web' ? Dimensions.get('window').width : 0)).current
+	useEffect(() => {
+		if (Platform.OS !== 'web') return
+		Animated.timing(slide, { toValue: 0, duration: 280, useNativeDriver: true }).start()
+	}, [slide])
+
+	const leave = () => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate(ROUTES.MAIN.TABS))
+	const goBack = () => {
+		if (Platform.OS !== 'web') {
+			leave()
+			return
+		}
+		Animated.timing(slide, { toValue: Dimensions.get('window').width, duration: 240, useNativeDriver: true }).start(
+			leave
+		)
+	}
 
 	const openLink = (link: CareAiLink) => {
 		if (link.to === 'appointments') {
@@ -97,72 +123,74 @@ export default function CareAiPage() {
 	}
 
 	return (
-		<View style={styles.screen}>
-			<CareAiHeader onBack={goBack} onOpenHistory={() => setHistoryOpen(true)} onNewChat={startNewChat} />
+		<Animated.View style={[styles.flex, { transform: [{ translateX: slide }] }]}>
+			<View style={styles.screen}>
+				<CareAiHeader onBack={goBack} onOpenHistory={() => setHistoryOpen(true)} onNewChat={startNewChat} />
 
-			{/* the composer rides up with the keyboard (a plain KeyboardAvoidingView does nothing on Android here) */}
-			<KeyboardLiftView style={styles.flex}>
-				<ScrollView
-					ref={scrollRef}
-					style={styles.flex}
-					contentContainerStyle={styles.conversation}
-					keyboardShouldPersistTaps="handled"
-					onContentSizeChange={() => {
-						if (!followEndRef.current || !chat.hasAsked) return
-						followEndRef.current = false
-						scrollRef.current?.scrollToEnd({ animated: true })
-					}}
-					accessibilityLabel="Conversation"
-				>
-					{chat.messages.map((message) => {
-						if (message.role === 'user') return <UserBubble key={message.id} message={message} />
-						if (message.kind === 'greet') {
-							return message.picked ? (
-								<GreetingStrip key={message.id} firstName={userFirstName} />
-							) : (
-								<WelcomePanel
+				{/* the composer rides up with the keyboard (a plain KeyboardAvoidingView does nothing on Android here) */}
+				<KeyboardLiftView style={styles.flex}>
+					<ScrollView
+						ref={scrollRef}
+						style={styles.flex}
+						contentContainerStyle={styles.conversation}
+						keyboardShouldPersistTaps="handled"
+						onContentSizeChange={() => {
+							if (!followEndRef.current || !chat.hasAsked) return
+							followEndRef.current = false
+							scrollRef.current?.scrollToEnd({ animated: true })
+						}}
+						accessibilityLabel="Conversation"
+					>
+						{chat.messages.map((message) => {
+							if (message.role === 'user') return <UserBubble key={message.id} message={message} />
+							if (message.kind === 'greet') {
+								return message.picked ? (
+									<GreetingStrip key={message.id} firstName={userFirstName} />
+								) : (
+									<WelcomePanel
+										key={message.id}
+										firstName={userFirstName}
+										onPickStarter={chat.pickStarter}
+									/>
+								)
+							}
+							return (
+								<AiTurn
 									key={message.id}
-									firstName={userFirstName}
-									onPickStarter={chat.pickStarter}
+									turn={message}
+									onLink={openLink}
+									onChip={chat.answerChip}
+									onFeedback={(turn, helpful) => void chat.sendFeedback(turn, helpful)}
 								/>
 							)
-						}
-						return (
-							<AiTurn
-								key={message.id}
-								turn={message}
-								onLink={openLink}
-								onChip={chat.answerChip}
-								onFeedback={(turn, helpful) => void chat.sendFeedback(turn, helpful)}
-							/>
-						)
-					})}
-					{!chat.typing && !voice.listening && chat.follow.length > 0 ? (
-						<FollowUps suggestions={chat.follow} onAsk={chat.askFollowUp} />
-					) : null}
-					{chat.typing ? <TypingIndicator /> : null}
-				</ScrollView>
+						})}
+						{!chat.typing && !voice.listening && chat.follow.length > 0 ? (
+							<FollowUps suggestions={chat.follow} onAsk={chat.askFollowUp} />
+						) : null}
+						{chat.typing ? <TypingIndicator /> : null}
+					</ScrollView>
 
-				<Composer
-					draft={draft}
-					onChangeDraft={setDraft}
-					onSend={send}
-					listening={voice.listening}
-					heard={voice.heard}
-					onStartListening={voice.start}
-					onStopListening={voice.stop}
-					busy={chat.typing}
+					<Composer
+						draft={draft}
+						onChangeDraft={setDraft}
+						onSend={send}
+						listening={voice.listening}
+						heard={voice.heard}
+						onStartListening={voice.start}
+						onStopListening={voice.stop}
+						busy={chat.typing}
+					/>
+				</KeyboardLiftView>
+
+				<RecentChatsSheet
+					visible={historyOpen}
+					chats={chats}
+					onClose={() => setHistoryOpen(false)}
+					onNewChat={startNewChat}
+					onOpenChat={openRecent}
 				/>
-			</KeyboardLiftView>
-
-			<RecentChatsSheet
-				visible={historyOpen}
-				chats={chats}
-				onClose={() => setHistoryOpen(false)}
-				onNewChat={startNewChat}
-				onOpenChat={openRecent}
-			/>
-		</View>
+			</View>
+		</Animated.View>
 	)
 }
 

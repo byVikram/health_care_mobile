@@ -66,8 +66,9 @@ const styles = StyleSheet.create({
 		flexDirection: 'row',
 		alignItems: 'center',
 		gap: 8,
-		marginLeft: 22,
-		marginRight: 12,
+		// the same space at both ends (the page's 16 side padding)
+		marginLeft: 16,
+		marginRight: 16,
 		marginTop: 12,
 		marginBottom: 12,
 	},

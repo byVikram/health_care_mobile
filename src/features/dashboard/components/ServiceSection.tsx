@@ -40,9 +40,9 @@ const SIDE_PADDING = 16
 /** The one gap between columns and between rows. */
 const GAP = 12
 const LABEL_HEIGHT = 16
-/** An icon tile is as wide as its column and this tall (design: 58). */
-const TILE_HEIGHT = 58
 const LABEL_GAP = 6
+/** The square icon box (the same wide and tall). */
+const BOX = 64
 
 // Stroke icons (24x24) from the design.
 const ICONS = {
@@ -117,10 +117,12 @@ function ServicesSection({ refreshToken }: Props) {
 	const { width } = useWindowDimensions()
 	const [doctors, setDoctors] = useState<AppAvatarStackItem[]>([])
 
-	// Four equal columns with one gap; an icon tile is a column wide and 58 tall. The card spans three columns and three rows.
-	const TILE = Math.floor((width - SIDE_PADDING * 2 - GAP * 3) / 4)
-	const cardWidth = TILE * 3 + GAP * 2
-	const cardHeight = (TILE_HEIGHT + LABEL_GAP + LABEL_HEIGHT) * 3 + GAP * 2
+	// Small square boxes (the same wide and tall). The card fills the rest of the width and spans three rows, so its gap to the side
+	// boxes and to the row below is the same GAP.
+	const box = BOX
+	const contentWidth = width - SIDE_PADDING * 2
+	const cardWidth = contentWidth - box - GAP
+	const cardHeight = (box + LABEL_GAP + LABEL_HEIGHT) * 3 + GAP * 2
 
 	useEffect(() => {
 		let active = true
@@ -168,7 +170,8 @@ function ServicesSection({ refreshToken }: Props) {
 	const renderTile = (t: Tile) => (
 		<TouchableOpacity
 			key={t.key}
-			style={[styles.tile, { width: TILE }]}
+			// the tile (box + label) is wider than the box so a long label fits; the negative margin keeps the box where it was
+			style={[styles.tile, { width: box + GAP * 2, marginHorizontal: -GAP }]}
 			activeOpacity={0.8}
 			onPress={t.onPress}
 			accessibilityRole="button"
@@ -176,11 +179,11 @@ function ServicesSection({ refreshToken }: Props) {
 			accessibilityHint={t.hint}
 		>
 			<AppIconTile
-				size={TILE}
+				size={box}
 				radius={16}
 				backgroundColor={t.danger ? APP_COLORS.dangerBg : APP_COLORS.surface}
 				borderColor={t.danger ? '#F3C5BF' : APP_COLORS.cardBorder}
-				style={[TILE_SHADOW, { height: TILE_HEIGHT }]}
+				style={[TILE_SHADOW, { height: box }]}
 			>
 				{t.key === 'emergency' ? (
 					<SosIcon color={APP_COLORS.danger} />
@@ -194,7 +197,7 @@ function ServicesSection({ refreshToken }: Props) {
 				)}
 			</AppIconTile>
 			<AppTypography
-				style={[styles.tileLabel, { width: TILE + GAP }]}
+				style={[styles.tileLabel, { width: '100%' }]}
 				numberOfLines={1}
 				adjustsFontSizeToFit
 				minimumFontScale={0.8}
@@ -250,7 +253,7 @@ function ServicesSection({ refreshToken }: Props) {
 						Book a visit
 					</AppButton>
 				</View>
-				<View style={[styles.sideCol, { width: TILE, height: cardHeight }]}>
+				<View style={[styles.sideCol, { width: box, height: cardHeight }]}>
 					{sideTiles.map((t) => renderTile(t))}
 				</View>
 			</View>

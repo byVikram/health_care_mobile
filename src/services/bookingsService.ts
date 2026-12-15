@@ -84,12 +84,18 @@ export const getMyBookings = async (params: {
 	category?: BookingsCategoryFilter
 	page?: number
 	limit?: number
+	/** Free-text search (doctor, test, service, booking id), done by the server. */
+	q?: string
+	/** Only this person's bookings: a family member's patient public id. */
+	patientId?: string
 }): Promise<BookingsPage> => {
 	const res = await ApiService.getWithParams<Envelope<BookingsPage>>(API_ENDPOINTS.PATIENT.BOOKINGS, {
 		when: params.when,
 		category: params.category ?? 'all',
 		page: params.page ?? 1,
 		limit: params.limit ?? 20,
+		...(params.q ? { q: params.q } : {}),
+		...(params.patientId ? { patient_id: params.patientId } : {}),
 	})
 	return res.data.data
 }

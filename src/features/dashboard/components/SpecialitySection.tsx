@@ -18,6 +18,8 @@ import { symptomMeta } from '../symptomCardMeta'
 
 // Home shows the first nine symptoms; the rest are behind "View all" (the Search tab).
 const SHOWN = 9
+/** Longest name (characters) that fits under a Home tile without being cut; longer ones are only in "View all". */
+const MAX_LABEL = 13
 
 // Fallback symptoms when the symptoms API is empty or offline (design order first).
 const DEFAULT_SYMPTOMS: SymptomItem[] = [
@@ -193,6 +195,9 @@ function SpecialitySection({ specialities = [], refreshToken }: Props) {
 	const openAll = () =>
 		navigation.navigate(ROUTES.MAIN.TABS, { screen: ROUTES.MAIN.SEARCH, params: { tab: 'symptoms' } })
 
+	// Home shows the first few names that fit whole; the rest (long names too) are in "View all".
+	const shown = symptoms.filter((s) => symptomMeta(s).label.length <= MAX_LABEL).slice(0, SHOWN)
+
 	return (
 		<AppSection title="Not feeling well?" {...homeSectionProps(12)}>
 			<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail}>
@@ -203,7 +208,7 @@ function SpecialitySection({ specialities = [], refreshToken }: Props) {
 								<AppSkeleton width={48} height={12} color={APP_COLORS.divider} />
 							</View>
 						))
-					: symptoms.slice(0, SHOWN).map((s) => {
+					: shown.map((s) => {
 							const meta = symptomMeta(s)
 							return (
 								<TouchableOpacity
@@ -263,8 +268,8 @@ function SpecialitySection({ specialities = [], refreshToken }: Props) {
 									color={APP_COLORS.surface}
 								/>
 							</AppIconTile>
-							{symptoms.length > SHOWN ? (
-								<Text style={styles.moreText}>{`${symptoms.length - SHOWN} more`}</Text>
+							{symptoms.length > shown.length ? (
+								<Text style={styles.moreText}>{`${symptoms.length - shown.length} more`}</Text>
 							) : null}
 						</AppIconTile>
 						<AppTypography style={styles.label} numberOfLines={1}>
