@@ -14,15 +14,7 @@
 // stack screens. (The old doctor-appointments list screen is gone: a notification, like a tap here, opens AppointmentDetails.)
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {
-	ActivityIndicator,
-	RefreshControl,
-	SectionList,
-	StatusBar,
-	StyleSheet,
-	Text,
-	View,
-} from 'react-native'
+import { ActivityIndicator, RefreshControl, SectionList, StatusBar, StyleSheet, Text, View } from 'react-native'
 import {
 	useFocusEffect,
 	useIsFocused,
@@ -38,6 +30,8 @@ import Toast from 'react-native-toast-message'
 import {
 	AppBookingCard,
 	AppButton,
+	AppFilterSheet,
+	type AppFilterGroup,
 	AppCategoryTile,
 	AppIcon,
 	AppIconTile,
@@ -47,6 +41,8 @@ import {
 	type AppBookingCardAction,
 } from '../../components/common'
 import { APP_COLORS, type ToneKey } from '../../config/theme'
+import useFamilyMembers from '../../hooks/useFamilyMembers'
+import BookingsSearchBar from './components/BookingsSearchBar'
 import { ROUTES } from '../../navigation/routes'
 import type { AppStackParamList, BookingsFilterKey, MainTabParamList } from '../../navigation/types'
 import { useTabBarClearance } from '../../navigation/tabBar'
@@ -150,7 +146,52 @@ export default function BookingsPage() {
 	const [category, setCategory] = useState<BookingsCategoryFilter>(() =>
 		route.params?.filter ? FILTER_TO_CATEGORY[route.params.filter] : 'all'
 	)
-	const key = category
+	// Search (the server's `q`, after a short pause in typing) and the filter sheet: which bookings (all / upcoming / past) and whose.
+	const [search, setSearch] = useState('')
+	const [query, setQuery] = useState('')
+	const [show, setShow] = useState<'all' | 'upcoming' | 'past'>('all')
+	const [forId, setForId] = useState<string | undefined>(undefined)
+	const [filterOpen, setFilterOpen] = useState(false)
+	const { members } = useFamilyMembers()
+	const filterGroups = useMemo<AppFilterGroup[]>(
+		() => [
+			{
+				key: 'show',
+				label: 'Show',
+				title: 'Show',
+				multi: false,
+				options: [
+					{ value: 'all', label: 'All bookings' },
+					{ value: 'upcoming', label: 'Upcoming' },
+					{ value: 'past', label: 'Past' },
+				],
+			},
+			...(members.length > 1
+				? [
+						{
+							key: 'for',
+							label: 'For',
+							title: 'For',
+							hint: 'Whose bookings',
+							multi: false,
+							options: [
+								{ value: 'everyone', label: 'Everyone' },
+								...members.map((m) => ({
+									value: String(m.publicId ?? m.id),
+									label: m.relation === 'Self' ? 'Me' : m.name,
+								})),
+							],
+						},
+					]
+				: []),
+		],
+		[members]
+	)
+	useEffect(() => {
+		const id = setTimeout(() => setQuery(search.trim()), 350)
+		return () => clearTimeout(id)
+	}, [search])
+	const key = `${category}|${query}|${forId ?? ''}`
 
 	const [list, setList] = useState<ListState | null>(null)
 	// The tiles' counts of the upcoming and of the past bookings: a tile shows their total.
@@ -194,7 +235,11 @@ export default function BookingsPage() {
 			if (req === rxReqRef.current) setRxActions(items)
 		} catch (err: any) {
 			// No section and no error dialog; the reason is in the Metro log (warn: an expected failure must not raise the dev red box).
-			console.warn('[Bookings] prescription actions failed:', err?.response?.status, err?.response?.data?.message ?? err?.message)
+			console.warn(
+				'[Bookings] prescription actions failed:',
+				err?.response?.status,
+				err?.response?.data?.message ?? err?.message
+			)
 		}
 	}, [])
 
@@ -208,8 +253,15 @@ export default function BookingsPage() {
 			void refreshRxActions()
 			try {
 				const [upcoming, past] = await Promise.all([
-					getMyBookings({ when: 'upcoming', category, page: 1, limit: PAGE_SIZE }),
-					getMyBookings({ when: 'past', category, page: 1, limit: PAGE_SIZE }),
+					getMyBookings({
+						when: 'upcoming',
+						category,
+						page: 1,
+						limit: PAGE_SIZE,
+						q: query,
+						patientId: forId,
+					}),
+					getMyBookings({ when: 'past', category, page: 1, limit: PAGE_SIZE, q: query, patientId: forId }),
 				])
 				if (req !== reqRef.current) return
 				setList({ key, up: toPart(upcoming), past: toPart(past) })
@@ -226,7 +278,7 @@ export default function BookingsPage() {
 				if (req === reqRef.current) setRefreshing(false)
 			}
 		},
-		[key, category, refreshRxActions]
+		[key, category, query, forId, refreshRxActions]
 	)
 
 	// A tap on a "Needs your action" row: this booking's prescription goes into the existing cart and the cart opens.
@@ -256,7 +308,7 @@ export default function BookingsPage() {
 	const loadMore = async () => {
 		const current = listRef.current
 		if (!current || current.key !== key || refreshing || loadingMore) return
-		const which = isDone(current.up) ? 'past' : 'up'
+		const which = show === 'past' ? 'past' : show === 'upcoming' ? 'up' : isDone(current.up) ? 'past' : 'up'
 		const part = current[which]
 		if (isDone(part)) return
 		const req = reqRef.current
@@ -267,6 +319,8 @@ export default function BookingsPage() {
 				category,
 				page: part.page + 1,
 				limit: PAGE_SIZE,
+				q: query,
+				patientId: forId,
 			})
 			if (req !== reqRef.current) return
 			setList((prev) =>
@@ -292,17 +346,18 @@ export default function BookingsPage() {
 	// Upcoming first; the past ones only once every upcoming page is in, so a past booking never lands above an upcoming one.
 	const sections = useMemo<BookingSection[]>(() => {
 		if (!loaded) return []
-		const upcoming = groupBookings(loaded.up.items, 'upcoming')
-		if (!isDone(loaded.up)) return upcoming
+		const upcoming = show === 'past' ? [] : groupBookings(loaded.up.items, 'upcoming')
+		if (show === 'upcoming') return upcoming
+		if (show !== 'past' && !isDone(loaded.up)) return upcoming
 		const upKeys = new Set(loaded.up.items.map(bookingKey))
 		const past = groupBookings(
 			loaded.past.items.filter((i) => !upKeys.has(bookingKey(i))),
 			'past'
 		)
 		return [...upcoming, ...past]
-	}, [loaded])
+	}, [loaded, show])
 	const pastKeys = useMemo(() => new Set(loaded?.past.items.map(bookingKey) ?? []), [loaded])
-	const noUpcoming = !!loaded && loaded.up.items.length === 0 && loaded.past.items.length > 0
+	const noUpcoming = show === 'all' && !!loaded && loaded.up.items.length === 0 && loaded.past.items.length > 0
 	const showError = failedKey === key && list?.key !== key
 	const showSkeleton = list?.key !== key && !showError
 
@@ -339,11 +394,7 @@ export default function BookingsPage() {
 			kind={CATEGORY_KIND[item.category] ?? 'doctor'}
 			kindLabel={item.kind_label || undefined}
 			imageUri={buildS3Url(item.avatar_url)}
-			status={
-				item.status
-					? { label: item.status.label, tone: statusChipTone(item.status) }
-					: undefined
-			}
+			status={item.status ? { label: item.status.label, tone: statusChipTone(item.status) } : undefined}
 			title={item.title}
 			sub={item.subtitle ?? undefined}
 			patientLabel={patientLabel(item)}
@@ -360,7 +411,8 @@ export default function BookingsPage() {
 	)
 
 	const categoryName = category === 'all' ? '' : ` ${CATEGORIES.find((c) => c.id === category)?.label.toLowerCase()}`
-	const emptyTitle = `No${categoryName} bookings yet`
+	const searching = !!query || show !== 'all' || !!forId
+	const emptyTitle = searching ? 'No bookings match' : `No${categoryName} bookings yet`
 
 	const listHeader = (
 		<View style={styles.headerWrap}>
@@ -424,10 +476,28 @@ export default function BookingsPage() {
 			<Text style={styles.emptyTitle} accessibilityRole="header">
 				{emptyTitle}
 			</Text>
-			<Text style={styles.emptyBody}>Book a doctor, lab test, ancillary service or medicines from Home.</Text>
-			<AppButton size="md" style={styles.emptyButton} onPress={() => goHome(navigation)}>
-				Go to Home
-			</AppButton>
+			<Text style={styles.emptyBody}>
+				{searching
+					? 'Try another search, or clear the filters.'
+					: 'Book a doctor, lab test, ancillary service or medicines from Home.'}
+			</Text>
+			{searching ? (
+				<AppButton
+					size="md"
+					style={styles.emptyButton}
+					onPress={() => {
+						setSearch('')
+						setShow('all')
+						setForId(undefined)
+					}}
+				>
+					Clear search and filters
+				</AppButton>
+			) : (
+				<AppButton size="md" style={styles.emptyButton} onPress={() => goHome(navigation)}>
+					Go to Home
+				</AppButton>
+			)}
 		</View>
 	)
 
@@ -443,6 +513,15 @@ export default function BookingsPage() {
 				subtitle={summary ? `${summary.upcoming} upcoming · ${summary.today} today` : undefined}
 			/>
 
+			<BookingsSearchBar
+				value={search}
+				onChangeText={setSearch}
+				context="patientBookings"
+				onFilterPress={() => setFilterOpen(true)}
+				filterActive={show !== 'all' || !!forId}
+				accessibilityLabel="Filter bookings"
+			/>
+
 			<SectionList<BookingItem, BookingSection>
 				sections={showSkeleton || showError ? [] : sections}
 				keyExtractor={bookingKey}
@@ -452,7 +531,9 @@ export default function BookingsPage() {
 				ListHeaderComponent={listHeader}
 				ListEmptyComponent={listEmpty}
 				ListFooterComponent={
-					loadingMore ? <ActivityIndicator style={styles.footerSpinner} color={APP_COLORS.primary} /> : undefined
+					loadingMore ? (
+						<ActivityIndicator style={styles.footerSpinner} color={APP_COLORS.primary} />
+					) : undefined
 				}
 				onEndReached={() => void loadMore()}
 				onEndReachedThreshold={0.4}
@@ -510,11 +591,38 @@ export default function BookingsPage() {
 					}}
 				/>
 			)}
+
+			{/* the same Filters sheet as Medical records and Find a doctor */}
+			<AppFilterSheet
+				visible={filterOpen}
+				groups={filterGroups}
+				selected={(k) => [k === 'show' ? show : (forId ?? 'everyone')]}
+				count={(k) => (k === 'show' ? (show !== 'all' ? 1 : 0) : forId ? 1 : 0)}
+				onSelect={(k, value) => {
+					if (k === 'show') setShow(value as 'all' | 'upcoming' | 'past')
+					else setForId(value === 'everyone' ? undefined : value)
+				}}
+				onClearAll={() => {
+					setShow('all')
+					setForId(undefined)
+				}}
+				onClose={() => setFilterOpen(false)}
+			/>
 		</View>
 	)
 }
 
 const styles = StyleSheet.create({
+	filterHeading: {
+		fontSize: 14,
+		lineHeight: 20,
+		fontWeight: '700',
+		color: APP_COLORS.ink,
+		marginTop: 8,
+		marginBottom: 8,
+	},
+	filterChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+	filterActions: { flexDirection: 'row', gap: 12, marginTop: 20, marginBottom: 8 },
 	container: {
 		flex: 1,
 		backgroundColor: APP_COLORS.pageBg,

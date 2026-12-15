@@ -498,7 +498,8 @@ function MainTabs() {
 							side={sideFor(floatingTabs.length)}
 							// The ancillary provider's bar has Profile as a tab: hiding it there would strand them.
 							keepOnProfile={floatingTabs.some((t) => t.route === ROUTES.MAIN.PROFILE)}
-							{...(isPatient && props.state.routes[props.state.index]?.name === ROUTES.MAIN.HOME
+							// The patient's Care AI button sits beside the pill on every tab (Home, Search, Bookings, More), not only on Home.
+							{...(isPatient
 								? {
 										reserveRight: CARE_AI_FAB_SIZE + CARE_AI_FAB_GAP,
 										accessory: <CareAiFab onPress={() => navigate(ROUTES.STACK.CARE_AI)} />,

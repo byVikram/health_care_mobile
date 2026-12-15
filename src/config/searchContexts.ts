@@ -114,6 +114,10 @@ export const SEARCH_CONTEXTS = {
 		placeholder: 'Search by patient name, scan or reference ID',
 		hints: ['patient name', 'CT scan', 'reference ID'],
 	},
+	patientBookings: {
+		placeholder: 'Search doctor, test, service or booking ID',
+		hints: ['doctor name', 'lab test', 'nursing visit', 'booking ID'],
+	},
 	ancillaryBookings: {
 		placeholder: 'Search bookings by provider, service or date',
 		hints: ['provider name', 'nursing visit', 'physiotherapy', 'this week'],

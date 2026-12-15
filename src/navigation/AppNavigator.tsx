@@ -1,5 +1,5 @@
 import React from 'react'
-import { ActivityIndicator, View } from 'react-native'
+import { ActivityIndicator, Platform, View } from 'react-native'
 import { NavigationContainer } from '@react-navigation/native'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import { useTheme } from 'react-native-paper'
@@ -410,7 +410,17 @@ function AuthenticatedNavigator() {
 				<AppStack.Screen name={ROUTES.STACK.DOCTOR_ACHIEVEMENTS} component={AchievementsPage} />
 				<AppStack.Screen name={ROUTES.STACK.DOCTOR_FAVOURITES} component={FavouriteDoctorsPage} />
 				<AppStack.Screen name={ROUTES.STACK.PROVIDER_WORK} component={WorkDocumentsPage} />
-				<AppStack.Screen name={ROUTES.STACK.CARE_AI} component={CareAiPage} options={{ headerShown: false }} />
+				<AppStack.Screen
+					name={ROUTES.STACK.CARE_AI}
+					component={CareAiPage}
+					// Phone: the stack slides it in from the right and back out to the right. Web: the stack has no animation, so the page slides
+					// itself (CareAiPage) and is shown as a transparent modal, which keeps the screen under it drawn instead of going blank.
+					options={
+						Platform.OS === 'web'
+							? { headerShown: false, presentation: 'transparentModal', animation: 'none' }
+							: { headerShown: false, animation: 'slide_from_right' }
+					}
+				/>
 				<AppStack.Screen
 					name={ROUTES.STACK.MEDICAL_RECORDS}
 					component={MedicalRecordsPage}

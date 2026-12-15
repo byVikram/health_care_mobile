@@ -18,6 +18,8 @@ import { HOME_ICONS, homeSectionProps } from '../homeTheme'
 type NavigationProp = NativeStackNavigationProp<AppStackParamList>
 
 const SHOWN = 8
+/** Longest name (characters) that fits under a Home tile without being cut; longer ones are only in "View all". */
+const MAX_LABEL = 13
 const SKELETON_COUNT = 5
 
 type Props = {
@@ -32,6 +34,9 @@ function ConsultSection({ specialities = [], loading = false }: Props) {
 
 	if (!loading && specialities.length === 0) return null
 
+	// Home shows the first few names that fit whole; the rest (long names too) are in "View all".
+	const shown = specialities.filter((s) => s.label.length <= MAX_LABEL).slice(0, SHOWN)
+
 	return (
 		<AppSection title="Book by speciality" {...homeSectionProps(12)}>
 			<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail}>
@@ -42,7 +47,7 @@ function ConsultSection({ specialities = [], loading = false }: Props) {
 								<AppSkeleton width={48} height={12} color={APP_COLORS.divider} />
 							</View>
 						))
-					: specialities.slice(0, SHOWN).map((s) => (
+					: shown.map((s) => (
 							<TouchableOpacity
 								key={s.id}
 								style={styles.item}
@@ -103,8 +108,8 @@ function ConsultSection({ specialities = [], loading = false }: Props) {
 									color={APP_COLORS.surface}
 								/>
 							</AppIconTile>
-							{specialities.length > SHOWN ? (
-								<Text style={styles.moreText}>{`${specialities.length - SHOWN} more`}</Text>
+							{specialities.length > shown.length ? (
+								<Text style={styles.moreText}>{`${specialities.length - shown.length} more`}</Text>
 							) : null}
 						</AppIconTile>
 						<AppTypography style={styles.label} numberOfLines={1}>
