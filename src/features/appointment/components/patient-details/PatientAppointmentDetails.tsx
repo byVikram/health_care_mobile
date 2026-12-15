@@ -2,8 +2,8 @@
 //
 // Patient view of the Appointment details screen -- port of design
 // 7_appt_details.html (in-clinic) and 7a_video_pending.html (video / payment
-// pending). The doctor view and the AppointmentHistoryTab bottom sheet keep
-// using the shared AppointmentDetailsContent.
+// pending). A doctor does not come here: AppointmentDetailsPage sends a doctor on
+// to the doctor's "Appointment" page.
 
 import React, { useCallback, useEffect, useState } from 'react'
 import { Linking, ScrollView, Share, StatusBar, StyleSheet, Text, View } from 'react-native'
