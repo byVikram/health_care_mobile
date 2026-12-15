@@ -524,8 +524,8 @@ export function DoctorScheduleScreen() {
 	// A completed appointment (the Past list), or one whose patient code was already entered, opens straight into the
 	// consultation page; no code is asked for.
 	// A visit that was not seen opens its own page: "Referred visit" for one the doctor referred, "Missed appointment" for a no-show,
-	// "Cancelled appointment" for a cancelled one, "Appointment" for one that was moved, is waiting for a new time, or is a past day
-	// nobody has marked yet.
+	// "Cancelled appointment" for a cancelled one, "Appointment" for one that was moved, is waiting for a new time, is a past day
+	// nobody has marked yet, or is still to be seen (the patient's code not entered yet).
 	const openAppointment = (apt: Appointment, token?: string) => {
 		const referral = referrals[apt.id]
 		if (!isCompletedAppt(apt) && referral) {
@@ -544,7 +544,8 @@ export function DoctorScheduleScreen() {
 		} else if ((isCompletedAppt(apt) || apt.access_verified) && apt.patient?.id) {
 			navigation.navigate(ROUTES.STACK.CONSULTATION, { appointmentId: apt.id, patientId: apt.patient.id })
 		} else {
-			navigation.navigate(ROUTES.STACK.APPOINTMENT_DETAILS, { appointmentId: apt.id })
+			// Still to be seen (not arrived, checked in) and the code not entered yet: the same "Appointment" page.
+			navigation.navigate(ROUTES.STACK.DOCTOR_PAST_VISIT, { appointmentId: apt.id, kind: 'other', token })
 		}
 	}
 

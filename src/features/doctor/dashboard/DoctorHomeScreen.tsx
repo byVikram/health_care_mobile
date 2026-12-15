@@ -151,7 +151,8 @@ export function DoctorHomeScreen() {
 			navigation.navigate(ROUTES.STACK.CONSULTATION, { appointmentId: apt.id, patientId: apt.patient.id })
 			return
 		}
-		navigation.navigate(ROUTES.STACK.APPOINTMENT_DETAILS, { appointmentId: apt.id })
+		// Not seen yet (and the code not entered): the "Appointment" page (booking and what happened), read-only.
+		navigation.navigate(ROUTES.STACK.DOCTOR_PAST_VISIT, { appointmentId: apt.id, kind: 'other' })
 	}
 
 	// "Up next" is everyone still to be seen today, earliest first (a patient who has not arrived yet is in it too, with a Check in
