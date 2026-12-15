@@ -334,7 +334,8 @@ function DoctorConsultation() {
 	// ── Notes state ──
 	const [notes, setNotes] = useState('')
 	const [noteMode, setNoteMode] = useState<NoteMode>('type')
-	const [followUp, setFollowUp] = useState<FollowUpOption>('1month')
+	// Nothing is chosen until the doctor picks one (a saved follow-up date comes back as it was chosen, see the load below).
+	const [followUp, setFollowUp] = useState<FollowUpOption>('none')
 	// The date of a 'custom' follow-up ('YYYY-MM-DD'), picked with the shared calendar.
 	const [customFollowUp, setCustomFollowUp] = useState('')
 	// What the doctor adds besides the notes. Kept on this screen; they go out as lines of the notes (see consultationRx.ts).
@@ -741,8 +742,8 @@ function DoctorConsultation() {
 			setSubmittedNotes(record)
 			return record
 		}
-		// No notes at all (just a follow-up date): nothing to lock.
-		await treatmentService.save(appointmentId, { follow_up_date: followUpDate })
+		// No notes at all (just a follow-up date): nothing to lock. No date either: nothing to save.
+		if (followUpDate) await treatmentService.save(appointmentId, { follow_up_date: followUpDate })
 		return null
 	}
 
