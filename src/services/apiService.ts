@@ -207,6 +207,10 @@ axiosInstance.interceptors.response.use(
 		const message = error.response?.data?.message || 'Something went wrong'
 
 		if (status === 401) {
+			// A wrong or expired login code also comes back as 401, but there is no session to lose yet: let the OTP
+			// screen tell the user, instead of purging the (empty) session and showing "Session Expired".
+			if (error.config?.url === API_ENDPOINTS.AUTH.VERIFY_OTP) return Promise.reject(error)
+
 			const originalRequest = error.config as (AxiosRequestConfig & { _retry?: boolean }) | undefined
 
 			// Try exactly one silent refresh-and-retry before giving up. Requests

@@ -113,8 +113,6 @@ export interface ProviderOffer {
 	etaMinutes: number | null
 	services: { name: string; minutes: number }[]
 	note: string | null
-	/** What the provider earns for the offered visit ("You earn"); null from an older backend. */
-	providerPayout: number | null
 }
 
 const toNum = (v: unknown): number | null => {
@@ -151,7 +149,6 @@ export const toProviderOffer = (o: Record<string, any> | null | undefined): Prov
 					.map((x: any) => ({ name: String(x.name), minutes: toNum(x.minutes) ?? 0 }))
 			: [],
 		note: o.note ? String(o.note) : null,
-		providerPayout: toNum(o.providerPayout),
 	}
 }
 

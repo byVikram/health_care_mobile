@@ -24,14 +24,42 @@ export type ActionRow = {
 
 const TILE = { amber: TONES.sand, teal: TONES.mint } as const
 
-export function NeedsActionList({ rows }: { rows: ActionRow[] }) {
+/** Shown instead of "all caught up" when the empty list is not good news (e.g. the account is not verified yet). */
+export type ActionNotice = { title: string; sub: string; onPress?: () => void }
+
+export function NeedsActionList({ rows, notice }: { rows: ActionRow[]; notice?: ActionNotice }) {
 	return (
 		<View style={styles.section}>
 			<Text style={styles.title} accessibilityRole="header">
 				Needs your action
 			</Text>
 			<View style={styles.card}>
-				{rows.length === 0 ? (
+				{notice ? (
+					<TouchableOpacity
+						onPress={notice.onPress}
+						disabled={!notice.onPress}
+						activeOpacity={0.7}
+						accessibilityRole={notice.onPress ? 'button' : undefined}
+						style={[styles.empty, rows.length > 0 && styles.rule]}
+					>
+						<View style={[styles.tile, { backgroundColor: TONES.sand.bg }]}>
+							<AppPathIcon d={PATHS.file} size={20} strokeWidth={2.2} color={TONES.sand.ink} />
+						</View>
+						<View style={styles.text}>
+							<Text style={styles.rowTitle}>{notice.title}</Text>
+							<Text style={styles.rowSub}>{notice.sub}</Text>
+						</View>
+						{notice.onPress ? (
+							<AppPathIcon
+								d={PATHS.chevronRight}
+								size={16}
+								strokeWidth={2.4}
+								color={APP_COLORS.inkMuted}
+							/>
+						) : null}
+					</TouchableOpacity>
+				) : null}
+				{!notice && rows.length === 0 ? (
 					<View style={styles.empty}>
 						<View style={[styles.tile, { backgroundColor: APP_COLORS.successBg }]}>
 							<AppPathIcon d={PATHS.check} size={20} strokeWidth={2.6} color={APP_COLORS.success} />

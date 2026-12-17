@@ -1,7 +1,8 @@
 // src/features/ancillary/staff/today/ProviderHomeHeader.tsx
 //
 // The header of the provider Home ("Nursing · Today" of the Ancillary Home design): the dark ink header with its glow, the
-// provider's photo (or initials) that opens the drawer, her name with a "Within 5 km" pill under it (taps through to Travel radius),
+// provider's photo (or initials) that opens the drawer, her name with a "Koramangala · within 5 km" pill under it (opens the shared
+// location sheet, the one the patient uses; the radius itself is Profile > Travel radius),
 // the notifications bell, and a second row "Fri 20 Nov · 2 visits done today". The design dropped the old availability card, so the
 // online switch lives here as a small Online / Offline pill on that second row: going offline must stay one tap away.
 import React from 'react'
@@ -17,7 +18,7 @@ const GLASS = '#FFFFFF1F'
 type Props = {
 	name: string
 	avatarUri?: string | null
-	/** "Within 5 km"; the pill is left out when null. */
+	/** "Koramangala · within 5 km"; the pill is left out when null. */
 	areaLabel: string | null
 	notificationCount: number
 	/** "Fri 20 Nov" */
@@ -78,7 +79,7 @@ export function ProviderHomeHeader({
 						<Pressable
 							onPress={onAreaPress}
 							accessibilityRole="button"
-							accessibilityLabel={`${areaLabel}. Change your travel radius`}
+							accessibilityLabel={`${areaLabel}. Change your location`}
 							style={styles.area}
 						>
 							<AppPathIcon d={PATHS.pin} size={14} strokeWidth={2.2} color={APP_COLORS.mintAccent} />

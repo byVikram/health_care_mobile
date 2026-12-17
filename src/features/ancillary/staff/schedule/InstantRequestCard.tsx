@@ -81,11 +81,7 @@ export function InstantRequestCard({ offer, secondsLeft, busy, nextVisitLine, on
 							offer.ageGender,
 							kmLabel(offer.distanceKm) ? `${kmLabel(offer.distanceKm)} away` : null,
 							offer.area,
-							offer.providerPayout != null
-								? `You earn ${formatInr(offer.providerPayout)}`
-								: collect > 0
-									? `You collect ${formatInr(collect)}`
-									: null,
+							collect > 0 ? `You collect ${formatInr(collect)}` : null,
 							tip,
 						]
 							.filter(Boolean)
