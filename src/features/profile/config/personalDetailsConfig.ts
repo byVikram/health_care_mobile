@@ -18,6 +18,9 @@ import {
 	type Option,
 } from './profileOptions'
 
+/** A leading "Dr." / "Dr " typed or stored in a name; the doctor's profile shows a fixed "Dr." instead. */
+export const DR_PREFIX = /^\s*dr\.?\s+/i
+
 /** One flat draft for every role; each role only uses its own fields. */
 export interface PersonalDraft {
 	name: string
@@ -181,7 +184,7 @@ export const PERSONAL_DETAILS_CONFIG: Record<HubRole, PersonalDetailsConfig> = {
 			const social = p.social_media_handles || {}
 			return {
 				...EMPTY,
-				name: p.name || '',
+				name: (p.name || '').replace(DR_PREFIX, ''),
 				gender: p.gender || '',
 				dob: formatApiDateForDisplay(p.date_of_birth || undefined),
 				location: p.location || '',
@@ -209,7 +212,7 @@ export const PERSONAL_DETAILS_CONFIG: Record<HubRole, PersonalDetailsConfig> = {
 				])
 			) {
 				await saveDoctorPersonal({
-					name: draft.name.trim(),
+					name: draft.name.replace(DR_PREFIX, '').trim(),
 					gender: draft.gender,
 					date_of_birth: isoOrNull(draft.dob),
 					location: draft.location.trim(),

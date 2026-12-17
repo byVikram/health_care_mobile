@@ -4,6 +4,7 @@ import {
 	Animated,
 	NativeScrollEvent,
 	NativeSyntheticEvent,
+	PanResponder,
 	StyleSheet,
 	TextInput,
 	TouchableOpacity,
@@ -17,7 +18,6 @@ import {
 	AppSegmentedControl,
 	AppAvatar,
 	AppIconTile,
-	AppNavRow,
 	AppTypography,
 	AppIcon,
 	AppPathIcon,
@@ -361,6 +361,24 @@ export default function SearchPage() {
 
 	const searching = !!q
 
+	// Swipe sideways on the list to switch Specialities / Symptoms (left = next, right = previous). Only a clearly horizontal
+	// drag is claimed, so vertical scrolling and taps are unaffected. Disabled while a search is showing results.
+	const swipeStateRef = useRef({ tab, searching })
+	swipeStateRef.current = { tab, searching }
+	const swipeResponder = useMemo(
+		() =>
+			PanResponder.create({
+				onMoveShouldSetPanResponder: (_e, g) =>
+					!swipeStateRef.current.searching && Math.abs(g.dx) > 20 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
+				onPanResponderRelease: (_e, g) => {
+					if (Math.abs(g.dx) < 50 && Math.abs(g.vx) < 0.4) return
+					if (g.dx < 0) setTab('symptoms')
+					else setTab('specialities')
+				},
+			}),
+		[]
+	)
+
 	return (
 		<View style={styles.container}>
 			{/* HEADER (collapses on scroll) */}
@@ -418,176 +436,165 @@ export default function SearchPage() {
 				</Animated.View>
 			</Animated.View>
 
-			<Animated.ScrollView
-				showsVerticalScrollIndicator={false}
-				contentContainerStyle={styles.scrollContent}
-				keyboardShouldPersistTaps="handled"
-				onScroll={handleScroll}
-				scrollEventThrottle={16}
-			>
-				<View style={styles.toggleWrap}>
-					{!searching && (
-						<AppSegmentedControl
-							shape="rounded"
-							tone="mint"
-							tabs
-							accessibilityLabel="Browse by"
-							options={[
-								{ value: 'specialities', label: 'Specialities' },
-								{ value: 'symptoms', label: 'Symptoms' },
-							]}
-							value={tab}
-							onChange={setTab}
-						/>
-					)}
-				</View>
-
-				{/* SYMPTOMS TAB */}
-				{!searching && tab === 'symptoms' && (
-					<View style={styles.specSection}>
-						<View style={styles.sectionHeaderRow}>
-							<AppTypography style={styles.sectionTitle}>All symptoms</AppTypography>
-						</View>
-						{renderSymptomTiles(symptoms, loadingSymptoms)}
+			<View style={styles.swipeArea} {...swipeResponder.panHandlers}>
+				<Animated.ScrollView
+					showsVerticalScrollIndicator={false}
+					contentContainerStyle={styles.scrollContent}
+					keyboardShouldPersistTaps="handled"
+					onScroll={handleScroll}
+					scrollEventThrottle={16}
+				>
+					<View style={styles.toggleWrap}>
+						{!searching && (
+							<AppSegmentedControl
+								shape="rounded"
+								tone="mint"
+								tabs
+								accessibilityLabel="Browse by"
+								options={[
+									{ value: 'specialities', label: 'Specialities' },
+									{ value: 'symptoms', label: 'Symptoms' },
+								]}
+								value={tab}
+								onChange={setTab}
+							/>
+						)}
 					</View>
-				)}
 
-				{/* DOCTORS FOUND BY THE SEARCH */}
-				{searching && doctorMatches.length > 0 && (
-					<View style={styles.specSection}>
-						<View style={styles.sectionHeaderRow}>
-							<AppTypography style={styles.sectionTitle}>Doctors</AppTypography>
+					{/* SYMPTOMS TAB */}
+					{!searching && tab === 'symptoms' && (
+						<View style={styles.specSection}>
+							<View style={styles.sectionHeaderRow}>
+								<AppTypography style={styles.sectionTitle}>All symptoms</AppTypography>
+							</View>
+							{renderSymptomTiles(symptoms, loadingSymptoms)}
 						</View>
-						<View>
-							{doctorMatches.map((doctor) => (
+					)}
+
+					{/* DOCTORS FOUND BY THE SEARCH */}
+					{searching && doctorMatches.length > 0 && (
+						<View style={styles.specSection}>
+							<View style={styles.sectionHeaderRow}>
+								<AppTypography style={styles.sectionTitle}>Doctors</AppTypography>
+							</View>
+							<View>
+								{doctorMatches.map((doctor) => (
+									<TouchableOpacity
+										key={doctor.id}
+										style={styles.doctorRow}
+										onPress={() => handleDoctorPress(doctor)}
+										activeOpacity={0.75}
+										accessibilityRole="button"
+										accessibilityLabel={`${doctor.name}, ${doctor.specialities?.[0] ?? 'doctor'}`}
+									>
+										<AppAvatar
+											uri={doctor.avatar_s3_key}
+											name={initialsOf(doctor.name)}
+											size={52}
+											radius={14}
+											backgroundColor={APP_COLORS.neutralBg}
+											initialsColor={APP_COLORS.primary}
+										/>
+										<View style={styles.doctorTextCol}>
+											<AppTypography style={styles.doctorName} numberOfLines={1}>
+												{doctor.name}
+											</AppTypography>
+											<AppTypography style={styles.doctorMeta} numberOfLines={1}>
+												{[doctor.specialities?.[0], doctor.hospital?.name]
+													.filter(Boolean)
+													.join(' · ')}
+											</AppTypography>
+											{!!doctor.available_today && (
+												<AppTypography style={styles.doctorToday}>
+													Available today
+												</AppTypography>
+											)}
+										</View>
+										<AppIcon name="chevronRight" size={18} color={APP_COLORS.inkMuted} />
+									</TouchableOpacity>
+								))}
+							</View>
+							{doctorTotal > doctorMatches.length && (
 								<TouchableOpacity
-									key={doctor.id}
-									style={styles.doctorRow}
-									onPress={() => handleDoctorPress(doctor)}
+									onPress={handleSeeAllMatches}
 									activeOpacity={0.75}
 									accessibilityRole="button"
-									accessibilityLabel={`${doctor.name}, ${doctor.specialities?.[0] ?? 'doctor'}`}
 								>
-									<AppAvatar
-										uri={doctor.avatar_s3_key}
-										name={initialsOf(doctor.name)}
-										size={52}
-										radius={14}
-										backgroundColor={APP_COLORS.neutralBg}
-										initialsColor={APP_COLORS.primary}
-									/>
-									<View style={styles.doctorTextCol}>
-										<AppTypography style={styles.doctorName} numberOfLines={1}>
-											{doctor.name}
-										</AppTypography>
-										<AppTypography style={styles.doctorMeta} numberOfLines={1}>
-											{[doctor.specialities?.[0], doctor.hospital?.name]
-												.filter(Boolean)
-												.join(' · ')}
-										</AppTypography>
-										{!!doctor.available_today && (
-											<AppTypography style={styles.doctorToday}>Available today</AppTypography>
-										)}
-									</View>
-									<AppIcon name="chevronRight" size={18} color={APP_COLORS.inkMuted} />
+									<AppTypography style={styles.seeAllMatches}>
+										{`See all ${doctorTotal} doctors for \u201C${query.trim()}\u201D`}
+									</AppTypography>
 								</TouchableOpacity>
-							))}
-						</View>
-						{doctorTotal > doctorMatches.length && (
-							<TouchableOpacity
-								onPress={handleSeeAllMatches}
-								activeOpacity={0.75}
-								accessibilityRole="button"
-							>
-								<AppTypography style={styles.seeAllMatches}>
-									{`See all ${doctorTotal} doctors for \u201C${query.trim()}\u201D`}
-								</AppTypography>
-							</TouchableOpacity>
-						)}
-					</View>
-				)}
-
-				{/* ALL / MATCHING SPECIALITIES */}
-				{(searching ? loadingSpecs || filtered.length > 0 : tab === 'specialities') && (
-					<View style={styles.specSection}>
-						<View style={styles.sectionHeaderRow}>
-							<AppTypography style={styles.sectionTitle}>
-								{searching ? 'Matching specialities' : 'All specialities'}
-							</AppTypography>
-						</View>
-
-						{loadingSpecs ? (
-							<View style={styles.specGrid} accessibilityLabel="Loading specialities">
-								{Array.from({ length: SKELETON_COUNT }, (_, index) => (
-									<SpecialityGridSkeleton key={`spec-skeleton-${index}`} width={itemWidth} />
-								))}
-							</View>
-						) : (
-							<View style={styles.specGrid}>
-								{filtered.map((spec) => (
-									<SpecialityGridItem
-										key={spec.id}
-										spec={spec}
-										width={itemWidth}
-										onPress={() => handleSpecialityPress(spec)}
-									/>
-								))}
-							</View>
-						)}
-					</View>
-				)}
-
-				{/* SYMPTOMS FOUND BY THE SEARCH */}
-				{searching && matchedSymptoms.length > 0 && (
-					<View style={styles.specSection}>
-						<View style={styles.sectionHeaderRow}>
-							<AppTypography style={styles.sectionTitle}>Symptoms</AppTypography>
-						</View>
-						{renderSymptomTiles(matchedSymptoms.slice(0, SYMPTOM_PREVIEW))}
-					</View>
-				)}
-
-				{/* NOTHING FOUND */}
-				{searching &&
-					!loadingSpecs &&
-					doctorsSettled &&
-					filtered.length === 0 &&
-					matchedSymptoms.length === 0 &&
-					doctorMatches.length === 0 && (
-						<View style={styles.noMatchSection}>
-							<AppTypography style={styles.noMatchTitle}>
-								{`No doctor or speciality matches \u201C${query.trim()}\u201D`}
-							</AppTypography>
-							<AppTypography style={styles.noMatchText}>
-								Check the spelling, or try a symptom like &ldquo;fever&rdquo; or &ldquo;back
-								pain&rdquo;.
-							</AppTypography>
-							<TouchableOpacity
-								style={styles.noMatchButton}
-								onPress={handleSeeAllDoctors}
-								activeOpacity={0.85}
-								accessibilityRole="button"
-							>
-								<AppTypography style={styles.noMatchButtonText}>Browse all doctors</AppTypography>
-							</TouchableOpacity>
+							)}
 						</View>
 					)}
 
-				{/* SEE ALL DOCTORS */}
-				<AppNavRow
-					title="See all doctors"
-					subtitle="Browse every doctor near you"
-					onPress={handleSeeAllDoctors}
-					leading={
-						<AppIconTile size={40} radius={12} backgroundColor={APP_COLORS.neutralBg}>
-							<AppIcon name="video" size={20} color={APP_COLORS.primary} />
-						</AppIconTile>
-					}
-					trailing={<AppIcon name="chevronRight" size={20} color={APP_COLORS.inkMuted} />}
-					style={styles.seeAllRow}
-					titleStyle={styles.seeAllTitle}
-				/>
-			</Animated.ScrollView>
+					{/* ALL / MATCHING SPECIALITIES */}
+					{(searching ? loadingSpecs || filtered.length > 0 : tab === 'specialities') && (
+						<View style={styles.specSection}>
+							<View style={styles.sectionHeaderRow}>
+								<AppTypography style={styles.sectionTitle}>
+									{searching ? 'Matching specialities' : 'All specialities'}
+								</AppTypography>
+							</View>
+
+							{loadingSpecs ? (
+								<View style={styles.specGrid} accessibilityLabel="Loading specialities">
+									{Array.from({ length: SKELETON_COUNT }, (_, index) => (
+										<SpecialityGridSkeleton key={`spec-skeleton-${index}`} width={itemWidth} />
+									))}
+								</View>
+							) : (
+								<View style={styles.specGrid}>
+									{filtered.map((spec) => (
+										<SpecialityGridItem
+											key={spec.id}
+											spec={spec}
+											width={itemWidth}
+											onPress={() => handleSpecialityPress(spec)}
+										/>
+									))}
+								</View>
+							)}
+						</View>
+					)}
+
+					{/* SYMPTOMS FOUND BY THE SEARCH */}
+					{searching && matchedSymptoms.length > 0 && (
+						<View style={styles.specSection}>
+							<View style={styles.sectionHeaderRow}>
+								<AppTypography style={styles.sectionTitle}>Symptoms</AppTypography>
+							</View>
+							{renderSymptomTiles(matchedSymptoms.slice(0, SYMPTOM_PREVIEW))}
+						</View>
+					)}
+
+					{/* NOTHING FOUND */}
+					{searching &&
+						!loadingSpecs &&
+						doctorsSettled &&
+						filtered.length === 0 &&
+						matchedSymptoms.length === 0 &&
+						doctorMatches.length === 0 && (
+							<View style={styles.noMatchSection}>
+								<AppTypography style={styles.noMatchTitle}>
+									{`No doctor or speciality matches \u201C${query.trim()}\u201D`}
+								</AppTypography>
+								<AppTypography style={styles.noMatchText}>
+									Check the spelling, or try a symptom like &ldquo;fever&rdquo; or &ldquo;back
+									pain&rdquo;.
+								</AppTypography>
+								<TouchableOpacity
+									style={styles.noMatchButton}
+									onPress={handleSeeAllDoctors}
+									activeOpacity={0.85}
+									accessibilityRole="button"
+								>
+									<AppTypography style={styles.noMatchButtonText}>Browse all doctors</AppTypography>
+								</TouchableOpacity>
+							</View>
+						)}
+				</Animated.ScrollView>
+			</View>
 		</View>
 	)
 }
@@ -595,6 +602,7 @@ export default function SearchPage() {
 // ─── Styles ───────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
 	container: { flex: 1, backgroundColor: APP_COLORS.pageBg },
+	swipeArea: { flex: 1 },
 
 	// Header — outer view carries the (animated) shadow, inner view clips the circles.
 	headerShadow: {
@@ -785,15 +793,5 @@ const styles = StyleSheet.create({
 		fontSize: 14,
 		lineHeight: 20,
 		color: APP_COLORS.inkMuted,
-	},
-
-	// See all doctors row
-	// AppNavRow (gap 12, 15/600 ink title) as a padded white page row; the design's title is 15/22
-	seeAllRow: {
-		padding: 16,
-		backgroundColor: APP_COLORS.surface,
-	},
-	seeAllTitle: {
-		lineHeight: 22,
 	},
 })
