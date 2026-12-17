@@ -85,6 +85,8 @@ export function IdentityDocumentsField({ stored, types, files, onChangeFiles, er
 							value={newType}
 							onSelect={setNewType}
 							placeholder={rows.length === 0 ? 'Select ID type' : 'Add another ID (optional)'}
+							presentation="sheet"
+							sheetTitle="Government ID type"
 						/>
 						{/* The upload option appears only once a type is chosen, below the dropdown. */}
 						{!!newType && (

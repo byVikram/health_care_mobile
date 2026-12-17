@@ -45,6 +45,7 @@ import {
 import { PATHS, SCH } from './schedule/scheduleTheme'
 import { useProviderSchedule } from './schedule/useProviderSchedule'
 import { TakeJobSheet } from './schedule/TakeJobSheet'
+import { useAncillarySpecialty } from '../../../context/AuthContext'
 import { useScheduleActions } from './schedule/useScheduleActions'
 import { useScheduleOffer } from './schedule/useScheduleOffer'
 
@@ -128,6 +129,7 @@ export default function ProviderSchedulePage() {
 	}, [openJobs, offerState.offer, today])
 	const markedDays = useMemo(() => new Set(visits.filter((v) => v.state === 'active').map((v) => v.date)), [visits])
 
+	const { specialtyId } = useAncillarySpecialty()
 	const nextVisitLine = useMemo(() => {
 		const nowHm = clinicNowHms().slice(0, 5)
 		const next = activeOn(visits, today)
@@ -404,7 +406,14 @@ export default function ProviderSchedulePage() {
 				/>
 			)}
 
-			<TakeJobSheet job={taking} onClose={() => setTaking(null)} onConfirm={confirmTake} />
+			<TakeJobSheet
+				job={taking}
+				busy={jobBusy}
+				specialty={specialtyId}
+				nextVisitLine={nextVisitLine}
+				onClose={() => setTaking(null)}
+				onConfirm={confirmTake}
+			/>
 
 			{late && late.visitId ? (
 				<RunningLateSheet

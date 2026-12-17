@@ -13,7 +13,7 @@ export const ROUTES = {
 		PORTAL: 'Portal',
 		PROFILE: 'Profile',
 		ANCILLARY: 'Ancillary',
-		WALLET: 'Wallet',
+		EARNINGS: 'Earnings',
 		// Doctor-only tabs (the "DoctorDashboard" Schedule / Engage views), set by the backend menu. Kept in MAIN
 		// (not STACK) since they're real bottom-tab routes, not pushed screens.
 		SCHEDULE: 'Schedule',
@@ -108,10 +108,6 @@ export const ROUTES = {
 		CAREGIVER_SERVICES: 'CaregiverServices',
 		CAREGIVER_TIME_CONFIG: 'CaregiverTimeConfig',
 		LOCATION_SELECT: 'LocationSelect',
-		WALLET: 'Wallet',
-		WALLET_TOPUP: 'WalletTopUp',
-		WALLET_TRANSACTIONS: 'WalletTransactions',
-		WALLET_TRANSACTION_DETAIL: 'WalletTransactionDetail',
 
 		// Profile (redesigned hub for patient / doctor / ancillary -- see features/profile/ProfileHubPage)
 		PROFILE_PERSONAL: 'ProfilePersonal',

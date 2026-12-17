@@ -55,9 +55,8 @@ export function useSidebarMenu(active: boolean): AppSidebarSection[] {
 			doctor_past_visits: openSchedule('past'),
 			doctor_availability: () => navigation.navigate(ROUTES.STACK.PROFILE_AVAILABILITY),
 			reminders: toHome,
-			wallet: () => navigation.navigate(ROUTES.STACK.WALLET),
-			payments: () =>
-				navigation.navigate(isPatient ? ROUTES.STACK.WALLET_TRANSACTIONS : ROUTES.STACK.PATIENT_PAYMENT),
+			// There is no wallet: a "wallet" row from the server has no action and is left out, and so is a patient's "payments" row.
+			...(isPatient ? {} : { payments: () => navigation.navigate(ROUTES.STACK.PATIENT_PAYMENT) }),
 			help: hasSupportHelp ? openHelp : () => openTab(ROUTES.MAIN.PROFILE),
 			settings: () =>
 				navigation.navigate(hubRoleFor(role) ? ROUTES.STACK.PROFILE_SETTINGS : ROUTES.STACK.SETTINGS),

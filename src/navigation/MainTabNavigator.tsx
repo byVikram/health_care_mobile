@@ -21,7 +21,7 @@ import SearchPage from '../features/doctor/search/SearchPage'
 import BookingsPage from '../features/bookings/BookingsPage'
 import ProfilePage from '../features/profile/ProfilePage'
 import { hubRoleFor } from '../features/profile/config/profileHubConfig'
-import { WalletPage } from '../features/wallet/WalletPage'
+import NurseEarningsPage from '../features/ancillary/staff/NurseEarningsPage'
 import SidebarLayout from '../components/layout/SidebarLayout'
 import { useAuth } from '../context/AuthContext'
 import { useAutoLocation } from '../hooks/useAutoLocation'
@@ -79,10 +79,10 @@ function getTabConfig(routeName: string, focused: boolean) {
 			label: 'Bookings',
 		}
 	}
-	if (routeName === ROUTES.MAIN.WALLET) {
+	if (routeName === ROUTES.MAIN.EARNINGS) {
 		return {
-			iconName: focused ? ('wallet' as const) : ('wallet-outline' as const),
-			label: 'Wallet',
+			iconName: focused ? ('cash-multiple' as const) : ('cash' as const),
+			label: 'Earnings',
 		}
 	}
 	if (routeName === ROUTES.MAIN.PROFILE) {
@@ -223,7 +223,7 @@ const TAB_TARGETS: Record<string, { route: string } | { sheet: HomeSheetKey }> =
 	doctor_questions: { route: ROUTES.MAIN.ENGAGE },
 	provider_today: { route: ROUTES.MAIN.HOME },
 	provider_schedule: { route: ROUTES.MAIN.PORTAL },
-	provider_earnings: { route: ROUTES.MAIN.WALLET },
+	provider_earnings: { route: ROUTES.MAIN.EARNINGS },
 	profile: { route: ROUTES.MAIN.PROFILE },
 }
 
@@ -537,16 +537,16 @@ function MainTabs() {
 						}}
 					/>
 				) : null}
-				{/* The doctor has no Wallet entry (neither a tab nor a drawer row), so the tab is not mounted for them. */}
-				{isDoctor ? null : (
+				{/* Only the ancillary provider has an Earnings tab (what she earned from the visits she completed). */}
+				{isNurse ? (
 					<Tab.Screen
-						name={ROUTES.MAIN.WALLET}
-						component={WalletPage}
+						name={ROUTES.MAIN.EARNINGS}
+						component={NurseEarningsPage}
 						options={{
 							headerShown: false,
 						}}
 					/>
-				)}
+				) : null}
 				<Tab.Screen
 					name={ROUTES.MAIN.PROFILE}
 					component={ProfilePage}

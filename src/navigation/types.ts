@@ -39,7 +39,7 @@ export type MainTabParamList = {
 		| undefined
 	[ROUTES.MAIN.PORTAL]: { filter?: BookingsFilterKey } | undefined
 	[ROUTES.MAIN.PROFILE]: undefined
-	[ROUTES.MAIN.WALLET]: undefined
+	[ROUTES.MAIN.EARNINGS]: undefined
 	[ROUTES.MAIN.ANCILLARY]: undefined
 	// `mode` only applies to segment 'all': Upcoming ('up', default) or Past ('past').
 	[ROUTES.MAIN.SCHEDULE]: { segment?: 'today' | 'req' | 'all'; mode?: 'up' | 'past' } | undefined
@@ -160,10 +160,6 @@ export type AncillaryServiceMatchingParams = {
 
 export type AppStackParamList = {
 	[ROUTES.STACK.LEGAL]: LegalParams
-	[ROUTES.STACK.WALLET]: undefined
-	[ROUTES.STACK.WALLET_TOPUP]: undefined
-	[ROUTES.STACK.WALLET_TRANSACTIONS]: undefined
-	[ROUTES.STACK.WALLET_TRANSACTION_DETAIL]: { id: string }
 	[ROUTES.STACK.PROFILE_PERSONAL]: undefined
 	[ROUTES.STACK.PROFILE_SETTINGS]: undefined
 	[ROUTES.STACK.PROFILE_SECURITY]: undefined

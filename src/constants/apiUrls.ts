@@ -327,11 +327,4 @@ export const API_ENDPOINTS = {
 		SEND_MESSAGE: (sessionId: string) => `${BASE_URL}/api/chatbot/sessions/${sessionId}/message`,
 		FEEDBACK: (messageId: string) => `${BASE_URL}/api/chatbot/messages/${messageId}/feedback`,
 	},
-	WALLET: {
-		GET: `${BASE_URL}/api/wallet`,
-		TRANSACTIONS: `${BASE_URL}/api/wallet/transactions`,
-		TRANSACTION_DETAIL: (id: string) => `${BASE_URL}/api/wallet/transactions/${id}`,
-		TOPUP: `${BASE_URL}/api/wallet/topup`,
-		PAY: `${BASE_URL}/api/wallet/pay`,
-	},
 }

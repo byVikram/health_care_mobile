@@ -5,7 +5,8 @@
 // (the dispatch socket only delivers offers to online providers that have a location); going offline POSTs
 // {isOnline:false} and calls `onWentOffline` so the screen can drop open offers. The switch is optimistic and
 // rolls back with a toast on failure. While online the location is refreshed (throttled) when the app comes back
-// to the foreground.
+// to the foreground. A place she picked herself (`chosenPlace`, from the shared location sheet) is sent instead of the phone's GPS
+// position, and sent again at once when she changes it while online.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AppState } from 'react-native'
 import * as Location from 'expo-location'
@@ -25,7 +26,16 @@ const currentPosition = async () => {
 	return { latitude: pos.coords.latitude, longitude: pos.coords.longitude, heading: pos.coords.heading ?? 0 }
 }
 
-export function useProviderOnline({ onWentOffline }: { onWentOffline: () => void }) {
+/** A place the provider picked in the location sheet (her base for requests); null = use the phone's position. */
+export type ChosenPlace = { latitude: number; longitude: number }
+
+export function useProviderOnline({
+	onWentOffline,
+	chosenPlace = null,
+}: {
+	onWentOffline: () => void
+	chosenPlace?: ChosenPlace | null
+}) {
 	/** null until the server answers. */
 	const [online, setOnlineState] = useState<boolean | null>(null)
 	const [busy, setBusy] = useState(false)
@@ -33,6 +43,13 @@ export function useProviderOnline({ onWentOffline }: { onWentOffline: () => void
 	const lastPing = useRef(0)
 	const offlineCb = useRef(onWentOffline)
 	offlineCb.current = onWentOffline
+	const chosenRef = useRef(chosenPlace)
+	chosenRef.current = chosenPlace
+	/** What is sent as her position: the place she picked, else the phone's. */
+	const positionToSend = () => {
+		const c = chosenRef.current
+		return c ? Promise.resolve({ latitude: c.latitude, longitude: c.longitude, heading: 0 }) : currentPosition()
+	}
 
 	const apply = (value: boolean | null) => {
 		onlineRef.current = value
@@ -43,7 +60,7 @@ export function useProviderOnline({ onWentOffline }: { onWentOffline: () => void
 		if (Date.now() - lastPing.current < LOCATION_REFRESH_MS) return
 		lastPing.current = Date.now()
 		try {
-			const p = await currentPosition()
+			const p = await positionToSend()
 			await pingProviderLocation(p.latitude, p.longitude, p.heading)
 		} catch {
 			// Best effort: the next foreground retries.
@@ -70,6 +87,19 @@ export function useProviderOnline({ onWentOffline }: { onWentOffline: () => void
 		}
 	}, [refreshLocation])
 
+	// She picked another place (or went back to the phone's position) while online: tell the server now.
+	const chosenKey = chosenPlace ? `${chosenPlace.latitude},${chosenPlace.longitude}` : ''
+	const firstKey = useRef(true)
+	useEffect(() => {
+		if (firstKey.current) {
+			firstKey.current = false
+			return
+		}
+		if (!onlineRef.current) return
+		lastPing.current = 0
+		void refreshLocation()
+	}, [chosenKey, refreshLocation])
+
 	useEffect(() => {
 		const sub = AppState.addEventListener('change', (state) => {
 			if (state === 'active' && onlineRef.current) void refreshLocation()
@@ -86,7 +116,7 @@ export function useProviderOnline({ onWentOffline }: { onWentOffline: () => void
 		apply(next)
 		try {
 			if (next) {
-				const p = await currentPosition()
+				const p = await positionToSend()
 				await setProviderOnline(true, p.latitude, p.longitude)
 				lastPing.current = Date.now()
 			} else {
@@ -99,7 +129,8 @@ export function useProviderOnline({ onWentOffline }: { onWentOffline: () => void
 			showStatusModal({
 				status: 'error',
 				title: next ? 'Could not go online' : 'Could not go offline',
-				description: e instanceof LocationDeniedError
+				description:
+					e instanceof LocationDeniedError
 						? e.message
 						: extractApiErrorMessage(e, 'Please check your connection and try again.'),
 				submitText: 'OK',

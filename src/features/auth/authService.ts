@@ -1,9 +1,30 @@
 // src/features/auth/authService.ts
 
+import { isAxiosError } from 'axios'
 import ApiService from '../../services/apiService'
 import { API_ENDPOINTS } from '../../constants/apiUrls'
 
+/** Shown when the number has no account (login) / already has one (registration). */
+export const NOT_REGISTERED_MESSAGE = 'You are not registered. Please register to continue.'
+export const ALREADY_REGISTERED_MESSAGE =
+	'This number or email is already registered. Please log in, or use different details.'
 
+/**
+ * The backend answers both with a 400 and only a message ("User does not exist" from send-otp, "User already exists" from
+ * create-user). A machine code is read first when the backend sends one, so a reworded message does not break this.
+ */
+const isServerAnswer = (err: unknown, codes: string[], messages: string[]): boolean => {
+	if (!isAxiosError(err) || err.response?.status !== 400) return false
+	const data = err.response.data as { code?: string; message?: string } | undefined
+	if (data?.code && codes.includes(data.code)) return true
+	return messages.includes((data?.message ?? '').trim().toLowerCase())
+}
+
+export const isNotRegisteredError = (err: unknown): boolean =>
+	isServerAnswer(err, ['USER_NOT_REGISTERED', 'USER_NOT_FOUND'], ['user does not exist'])
+
+export const isAlreadyRegisteredError = (err: unknown): boolean =>
+	isServerAnswer(err, ['USER_ALREADY_EXISTS'], ['user already exists'])
 
 export interface SendOtpResponse {
 	success: boolean
@@ -37,7 +58,7 @@ export interface VerifyRolesResponse {
 	data: {
 		id: string
 		label: string
-	}[]   // ✅ FIXED (array)
+	}[] // ✅ FIXED (array)
 }
 
 export interface CreateUserRequest {
@@ -55,8 +76,16 @@ export interface VerifyUserCreationResponse {
 	message: string
 }
 
-export const sendOtp = async (contactNumber: string): Promise<SendOtpResponse> => {
-	const res = await ApiService.post<SendOtpResponse>(API_ENDPOINTS.AUTH.SEND_OTP, { contact_number: contactNumber })
+/** `skipGlobalError`: the caller shows the failure itself (the login screen does, inline), so no "API Error" dialog on top. */
+export const sendOtp = async (
+	contactNumber: string,
+	options?: { skipGlobalError?: boolean }
+): Promise<SendOtpResponse> => {
+	const res = await ApiService.post<SendOtpResponse>(
+		API_ENDPOINTS.AUTH.SEND_OTP,
+		{ contact_number: contactNumber },
+		{ skipGlobalError: options?.skipGlobalError }
+	)
 	return res.data
 }
 
@@ -72,13 +101,11 @@ export interface VerifyOtpRequest {
 	device_metadata?: Record<string, unknown>
 }
 
-export const verifyOtp = async (
-	data: VerifyOtpRequest
-): Promise<VerifyOtpResponse> => {
-	const res = await ApiService.post<VerifyOtpResponse>(
-		API_ENDPOINTS.AUTH.VERIFY_OTP,
-		data
-	)
+export const verifyOtp = async (data: VerifyOtpRequest): Promise<VerifyOtpResponse> => {
+	// The OTP screen shows its own message for a wrong, expired or locked-out code.
+	const res = await ApiService.post<VerifyOtpResponse>(API_ENDPOINTS.AUTH.VERIFY_OTP, data, {
+		skipGlobalError: true,
+	})
 
 	return res.data
 }
@@ -111,9 +138,7 @@ export interface RefreshTokenResponse {
  * makes an unintercepted raw request instead, to avoid recursing back into
  * this same response interceptor if the refresh call itself gets a 401.
  */
-export const refreshAccessToken = async (
-	refreshToken: string
-): Promise<RefreshTokenResponse> => {
+export const refreshAccessToken = async (refreshToken: string): Promise<RefreshTokenResponse> => {
 	const res = await ApiService.post<RefreshTokenResponse>(API_ENDPOINTS.AUTH.REFRESH, {
 		refresh_token: refreshToken,
 	})
@@ -137,8 +162,11 @@ export const logout = async (refreshToken: string): Promise<LogoutResponse> => {
 	return res.data
 }
 
+// The registration form shows every failure itself (inline, and a Log in link for an existing account): no "API Error" dialog.
 export const createUser = async (data: CreateUserRequest): Promise<VerifyUserCreationResponse> => {
-	const res = await ApiService.post<VerifyUserCreationResponse>(API_ENDPOINTS.AUTH.CREATE_USER, data)
+	const res = await ApiService.post<VerifyUserCreationResponse>(API_ENDPOINTS.AUTH.CREATE_USER, data, {
+		skipGlobalError: true,
+	})
 	return res.data
 }
 

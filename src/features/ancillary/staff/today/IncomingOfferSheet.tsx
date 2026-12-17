@@ -5,13 +5,16 @@
 //   - an INSTANT request (patient is waiting): a peach "INSTANT REQUEST" eyebrow, a "Patient is waiting" badge, the
 //     service, a 60px ring timer counting down the 30 s (orange, red in the last 15), distance / area / patient / what
 //     you collect after the visit (+ "incl. ₹N tip"), the provider's next visit, Decline / "Accept · go now" and a
-//     footer line; "Taken by another nurse" and "Request missed" end states (the person word follows the speciality).
+//     footer line; a "Taken by another nurse" end state (the person word follows the speciality). When the 30 s run out with no
+//     answer the sheet just closes: there is no "Request missed" screen.
+//   - an instant request that nobody took after the 30 s (a "Needed now" row of the Schedule): the same sheet with a "Waiting 6 min" chip in
+//	 place of the ring (she has no 30 s on it: it stays open until someone takes it) and her own button labels (`acceptLabel`,
+//	 `declineLabel`, `footNote`).
 //   - one visit of a provider-less scheduled order (visitPublicId + scheduledDate / start / end): same sheet with
 //     the slot instead of the badge and ring.
-// Accept / decline use the unchanged offer endpoints (keyed by the request id). The offer says what the provider earns
-// (`providerPayout`, "You earn"), how long her own offer has left (`expiresInMs`), the area, the ride time, the services, the
-// patient's age and gender and any note; what she collects from the patient after the visit is shown beside it. An older backend
-// sends none of these and the sheet shows the collect amount alone, as it used to.
+// Accept / decline use the unchanged offer endpoints (keyed by the request id). The offer says how long her own offer has left
+// (`expiresInMs`), the area, the ride time, the services, the patient's age and gender and any note. The one amount shown is
+// what she collects from the patient after the visit: it all goes to her, so there is no separate "You earn" line.
 import React from 'react'
 import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native'
 import Svg, { Circle } from 'react-native-svg'
@@ -24,7 +27,7 @@ import type { ProviderSpecialityCopy } from '../providerSpecialityCopy'
 import { PATHS, SCH } from '../schedule/scheduleTheme'
 import { isInstantOffer, kmLabel, offerCollect, shortDay, tipLabel } from './todayView'
 
-export type OfferPhase = 'open' | 'taken' | 'missed'
+export type OfferPhase = 'open' | 'taken'
 
 export type IncomingOfferSheetProps = {
 	offer: ProviderOffer | null
@@ -35,13 +38,15 @@ export type IncomingOfferSheetProps = {
 	busy?: boolean
 	/** "Your next visit: 7:00 PM with Vikram K." (an instant request only; left out when she has none later today). */
 	nextVisitLine?: string | null
+	/** An instant request with no 30 s on it: how long the patient has waited ("6 min"), shown as a chip where the ring would be. */
+	waiting?: string | null
+	/** Button and footer wording for a request that is taken, not answered (defaults: Accept / Decline and the "Sent to nurses nearby" line). */
+	acceptLabel?: string
+	declineLabel?: string
+	footNote?: string | null
 	onAccept: (offer: ProviderOffer) => void
 	onDecline: (offer: ProviderOffer) => void
 	onClose: () => void
-	/** The missed request is still open for other nurses (and for her) under Needed now on her Schedule. */
-	stillOpen?: boolean
-	/** "See in Needed now" on a missed request that is still open. */
-	onSeeNeeded?: () => void
 }
 
 /** Seconds an instant request is held (matches INSTANT_WINDOW_S in ProviderTodayContent). */
@@ -104,11 +109,13 @@ export function IncomingOfferSheet({
 	secondsLeft,
 	busy = false,
 	nextVisitLine = null,
+	waiting = null,
+	acceptLabel,
+	declineLabel = 'Decline',
+	footNote,
 	onAccept,
 	onDecline,
 	onClose,
-	stillOpen = false,
-	onSeeNeeded,
 }: IncomingOfferSheetProps) {
 	const insets = useSafeAreaInsets()
 	const instant = offer ? isInstantOffer(offer) : false
@@ -120,26 +127,19 @@ export function IncomingOfferSheet({
 	const subtitle = slot ?? `1 ${copy.noun}`
 
 	let body: React.ReactNode = null
-	if (offer && phase !== 'open') {
-		const taken = phase === 'taken'
+	if (offer && phase === 'taken') {
 		body = (
 			<View style={styles.endBox}>
-				<Text style={styles.endTitle}>{taken ? `Taken by another ${person}` : 'Request missed'}</Text>
+				<Text style={styles.endTitle}>{`Taken by another ${person}`}</Text>
 				<Text style={styles.endText}>
-					{taken
-						? `Another ${person} accepted first. Stay online and the next request near you will come to you.`
-						: stillOpen
-							? `The ${WINDOW_S} seconds ran out. Nobody has taken it yet, so it is still open under Needed now on your Schedule.`
-							: `The ${WINDOW_S} seconds ran out, so it went to another ${person}. Missing many requests can lower your priority.`}
+					{`Another ${person} accepted first. Stay online and the next request near you will come to you.`}
 				</Text>
 				<Pressable
-					onPress={phase === 'missed' && stillOpen && onSeeNeeded ? onSeeNeeded : onClose}
+					onPress={onClose}
 					accessibilityRole="button"
 					style={({ pressed }) => [styles.okButton, pressed && styles.pressed]}
 				>
-					<Text style={styles.okText}>
-						{phase === 'missed' && stillOpen && onSeeNeeded ? 'See in Needed now' : 'OK'}
-					</Text>
+					<Text style={styles.okText}>OK</Text>
 				</Pressable>
 			</View>
 		)
@@ -159,6 +159,12 @@ export function IncomingOfferSheet({
 						<Text style={styles.subtitle}>{subtitle}</Text>
 					</View>
 					{instant && secondsLeft != null ? <CountdownRing secondsLeft={secondsLeft} /> : null}
+					{instant && secondsLeft == null && waiting ? (
+						<View style={styles.waitChip} accessibilityLabel={`Patient has waited ${waiting}`}>
+							<Text style={styles.waitLabel}>WAITING</Text>
+							<Text style={styles.waitValue}>{waiting}</Text>
+						</View>
+					) : null}
 				</View>
 
 				<View style={styles.box}>
@@ -191,31 +197,13 @@ export function IncomingOfferSheet({
 						/>
 					) : null}
 					{offer.note ? <Row label="Note" value={offer.note} /> : null}
-					{offer.providerPayout != null ? (
-						<>
-							<View style={styles.earnRow}>
-								<Text style={styles.earnLabel}>You earn</Text>
-								<View style={styles.earnValueBox}>
-									<Text style={styles.earnValue}>{formatInr(offer.providerPayout)}</Text>
-									{offer.tipAmount > 0 ? (
-										<Text style={styles.earnTip}>{`+ ${formatInr(offer.tipAmount)} tip`}</Text>
-									) : null}
-								</View>
-							</View>
-							<Row
-								label={`Collect after the ${copy.noun}`}
-								value={`${formatInr(offerCollect(offer))}${tip ? ` · ${tip}` : ''}`}
-							/>
-						</>
-					) : (
-						<View style={styles.earnRow}>
-							<Text style={styles.earnLabel}>{`Collect after the ${copy.noun}`}</Text>
-							<View style={styles.earnValueBox}>
-								<Text style={styles.earnValue}>{formatInr(offerCollect(offer))}</Text>
-								{tip ? <Text style={styles.earnTip}>{tip}</Text> : null}
-							</View>
+					<View style={styles.earnRow}>
+						<Text style={styles.earnLabel}>{`Collect after the ${copy.noun}`}</Text>
+						<View style={styles.earnValueBox}>
+							<Text style={styles.earnValue}>{formatInr(offerCollect(offer))}</Text>
+							{tip ? <Text style={styles.earnTip}>{tip}</Text> : null}
 						</View>
-					)}
+					</View>
 				</View>
 
 				{instant && nextVisitLine ? <Text style={styles.nextLine}>{nextVisitLine}</Text> : null}
@@ -227,7 +215,7 @@ export function IncomingOfferSheet({
 						accessibilityRole="button"
 						style={({ pressed }) => [styles.decline, busy && styles.disabled, pressed && styles.pressed]}
 					>
-						<Text style={styles.declineText}>Decline</Text>
+						<Text style={styles.declineText}>{declineLabel}</Text>
 					</Pressable>
 					<Pressable
 						onPress={() => onAccept(offer)}
@@ -238,12 +226,16 @@ export function IncomingOfferSheet({
 						{busy ? (
 							<ActivityIndicator color={APP_COLORS.surface} />
 						) : (
-							<Text style={styles.acceptText}>{instant ? 'Accept · go now' : 'Accept'}</Text>
+							<Text style={styles.acceptText}>
+								{acceptLabel ?? (instant ? 'Accept · go now' : 'Accept')}
+							</Text>
 						)}
 					</Pressable>
 				</View>
-				{instant ? (
-					<Text style={styles.foot}>Sent to nurses nearby · the first to accept gets the visit</Text>
+				{instant && footNote !== null ? (
+					<Text style={styles.foot}>
+						{footNote ?? 'Sent to nurses nearby · the first to accept gets the visit'}
+					</Text>
 				) : null}
 			</View>
 		)
@@ -361,6 +353,27 @@ const styles = StyleSheet.create({
 		height: RING_SIZE,
 		alignItems: 'center',
 		justifyContent: 'center',
+	},
+	waitChip: {
+		minWidth: RING_SIZE,
+		alignItems: 'center',
+		paddingVertical: 8,
+		paddingHorizontal: 10,
+		borderRadius: 12,
+		backgroundColor: SCH.instantBg,
+	},
+	waitLabel: {
+		fontSize: 10,
+		lineHeight: 14,
+		fontWeight: '800',
+		letterSpacing: 0.6,
+		color: SCH.instantInk,
+	},
+	waitValue: {
+		fontSize: 16,
+		lineHeight: 20,
+		fontWeight: '800',
+		color: SCH.instantInk,
 	},
 	ringValue: {
 		fontSize: 18,

@@ -378,6 +378,9 @@ export default function ProfessionalDetailsPage() {
 							value={draft.experience}
 							onChangeText={(v) => set('experience', v.replace(/\D/g, ''))}
 							keyboardType="number-pad"
+							inputProps={{ inputMode: 'numeric' }}
+							placeholder="e.g. 5"
+							unit="Years"
 							maxLength={2}
 						/>
 					</AppFormCard>

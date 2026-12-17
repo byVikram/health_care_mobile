@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { getRoles } from '../auth/authService'
@@ -57,6 +57,16 @@ export default function RoleSelectionScreen({ navigation }: RoleSelectionProps) 
 	const [loading, setLoading] = useState(true)
 	const [selectedId, setSelectedId] = useState<string | null>(null)
 	const [kind, setKind] = useState<string | null>(null)
+	// "What do you do?" sits below the role cards, off screen on most phones: scroll to it when Healthcare provider is picked, and
+	// show a hint while there is more below.
+	const scrollRef = useRef<ScrollView>(null)
+	const scrollMetrics = useRef({ y: 0, view: 0, content: 0 })
+	const scrollToKinds = useRef(false)
+	const [moreBelow, setMoreBelow] = useState(false)
+	const updateMoreBelow = () => {
+		const m = scrollMetrics.current
+		setMoreBelow(m.content - (m.y + m.view) > 24)
+	}
 
 	useEffect(() => {
 		const fetchRoles = async () => {
@@ -105,94 +115,131 @@ export default function RoleSelectionScreen({ navigation }: RoleSelectionProps) 
 				backLabel="Go to login"
 			/>
 
-			<ScrollView style={styles.flex} contentContainerStyle={styles.main} showsVerticalScrollIndicator={false}>
-				<Text style={styles.eyebrow}>I AM A</Text>
+			<View style={styles.flex}>
+				<ScrollView
+					ref={scrollRef}
+					style={styles.flex}
+					contentContainerStyle={styles.main}
+					showsVerticalScrollIndicator={false}
+					scrollEventThrottle={16}
+					onLayout={(e) => {
+						scrollMetrics.current.view = e.nativeEvent.layout.height
+						updateMoreBelow()
+					}}
+					onContentSizeChange={(_, height) => {
+						scrollMetrics.current.content = height
+						updateMoreBelow()
+						if (scrollToKinds.current) {
+							scrollToKinds.current = false
+							scrollRef.current?.scrollToEnd({ animated: true })
+						}
+					}}
+					onScroll={(e) => {
+						scrollMetrics.current.y = e.nativeEvent.contentOffset.y
+						updateMoreBelow()
+					}}
+				>
+					<Text style={styles.eyebrow}>I AM A</Text>
 
-				{loading ? (
-					<ActivityIndicator size="large" color={APP_COLORS.primary} style={styles.loader} />
-				) : (
-					<View accessibilityRole="radiogroup" style={styles.cards}>
-						{roles.map((role) => {
-							const variant = roleVariant(role.id, role.label)
-							const card = ROLE_CARD[variant]
-							const on = role.id === selectedId
-							return (
-								<Pressable
-									key={role.id}
-									onPress={() => {
-										setSelectedId(role.id)
-										if (variant !== 'provider') setKind(null)
-									}}
-									accessibilityRole="radio"
-									accessibilityState={{ checked: on }}
-									style={[
-										styles.card,
-										{
-											backgroundColor: card.tone.bg,
-											borderColor: on ? APP_COLORS.primary : 'transparent',
-										},
-										on && styles.cardOn,
-									]}
-								>
-									<View pointerEvents="none" style={styles.cardCircle} />
-									<View style={styles.cardText}>
-										<Text style={styles.cardTitle}>{card.title || role.label}</Text>
-										<Text style={styles.cardDesc}>{card.description}</Text>
-									</View>
-									<View style={styles.iconCircle}>
-										<PathIcon d={ICON_PATHS[card.icon]} size={30} color={card.tone.ink} />
-									</View>
-									{on ? (
-										<View style={styles.selTick}>
-											<PathIcon
-												d={ICON_PATHS.check}
-												size={14}
-												color={APP_COLORS.surface}
-												strokeWidth={3}
-											/>
-										</View>
-									) : null}
-								</Pressable>
-							)
-						})}
-					</View>
-				)}
-
-				{isProvider ? (
-					<View style={styles.kinds}>
-						<Text style={styles.kindsTitle}>What do you do?</Text>
-						<View accessibilityRole="radiogroup" style={styles.kindsRow}>
-							{PROVIDER_KINDS.map((k) => {
-								const on = kind === k.key
+					{loading ? (
+						<ActivityIndicator size="large" color={APP_COLORS.primary} style={styles.loader} />
+					) : (
+						<View accessibilityRole="radiogroup" style={styles.cards}>
+							{roles.map((role) => {
+								const variant = roleVariant(role.id, role.label)
+								const card = ROLE_CARD[variant]
+								const on = role.id === selectedId
 								return (
 									<Pressable
-										key={k.key}
-										onPress={() => setKind(k.key)}
+										key={role.id}
+										onPress={() => {
+											setSelectedId(role.id)
+											if (variant !== 'provider') setKind(null)
+											// The kinds appear below: the next size change of the content scrolls down to them.
+											else if (!isProvider) scrollToKinds.current = true
+										}}
 										accessibilityRole="radio"
 										accessibilityState={{ checked: on }}
 										style={[
-											styles.chip,
+											styles.card,
 											{
-												backgroundColor: on ? APP_COLORS.primary : APP_COLORS.surface,
-												borderColor: on ? APP_COLORS.primary : APP_COLORS.border,
+												backgroundColor: card.tone.bg,
+												borderColor: on ? APP_COLORS.primary : 'transparent',
 											},
+											on && styles.cardOn,
 										]}
 									>
-										<Text
-											style={[
-												styles.chipText,
-												{ color: on ? APP_COLORS.surface : APP_COLORS.ink },
-											]}
-										>
-											{k.label}
-										</Text>
+										<View pointerEvents="none" style={styles.cardCircle} />
+										<View style={styles.cardText}>
+											<Text style={styles.cardTitle}>{card.title || role.label}</Text>
+											<Text style={styles.cardDesc}>{card.description}</Text>
+										</View>
+										<View style={styles.iconCircle}>
+											<PathIcon d={ICON_PATHS[card.icon]} size={30} color={card.tone.ink} />
+										</View>
+										{on ? (
+											<View style={styles.selTick}>
+												<PathIcon
+													d={ICON_PATHS.check}
+													size={14}
+													color={APP_COLORS.surface}
+													strokeWidth={3}
+												/>
+											</View>
+										) : null}
 									</Pressable>
 								)
 							})}
 						</View>
-					</View>
+					)}
+
+					{isProvider ? (
+						<View style={styles.kinds}>
+							<Text style={styles.kindsTitle}>What do you do?</Text>
+							<View accessibilityRole="radiogroup" style={styles.kindsRow}>
+								{PROVIDER_KINDS.map((k) => {
+									const on = kind === k.key
+									return (
+										<Pressable
+											key={k.key}
+											onPress={() => setKind(k.key)}
+											accessibilityRole="radio"
+											accessibilityState={{ checked: on }}
+											style={[
+												styles.chip,
+												{
+													backgroundColor: on ? APP_COLORS.primary : APP_COLORS.surface,
+													borderColor: on ? APP_COLORS.primary : APP_COLORS.border,
+												},
+											]}
+										>
+											<Text
+												style={[
+													styles.chipText,
+													{ color: on ? APP_COLORS.surface : APP_COLORS.ink },
+												]}
+											>
+												{k.label}
+											</Text>
+										</Pressable>
+									)
+								})}
+							</View>
+						</View>
+					) : null}
+				</ScrollView>
+				{isProvider && !kind && moreBelow ? (
+					<Pressable
+						onPress={() => scrollRef.current?.scrollToEnd({ animated: true })}
+						accessibilityRole="button"
+						accessibilityLabel="More options below: choose what you do"
+						style={({ pressed }) => [styles.moreHint, pressed && styles.moreHintPressed]}
+					>
+						<Text style={styles.moreHintText}>Choose what you do</Text>
+						<PathIcon d={ICON_PATHS.chevronDown} size={16} color={APP_COLORS.surface} strokeWidth={2.6} />
+					</Pressable>
 				) : null}
-			</ScrollView>
+			</View>
 
 			<AuthFooter style={styles.footer}>
 				<CtaButton label="Continue" onPress={handleContinue} disabled={!ready} />
@@ -289,6 +336,25 @@ const styles = StyleSheet.create({
 		justifyContent: 'center',
 	},
 	chipText: { fontSize: 14, fontWeight: '700' },
+	moreHint: {
+		position: 'absolute',
+		bottom: 12,
+		alignSelf: 'center',
+		flexDirection: 'row',
+		alignItems: 'center',
+		gap: 6,
+		height: 36,
+		paddingHorizontal: 16,
+		borderRadius: 18,
+		backgroundColor: APP_COLORS.primary,
+		shadowColor: APP_COLORS.shadow,
+		shadowOffset: { width: 0, height: 4 },
+		shadowOpacity: 0.25,
+		shadowRadius: 10,
+		elevation: 6,
+	},
+	moreHintPressed: { opacity: 0.85 },
+	moreHintText: { fontSize: 13, lineHeight: 18, fontWeight: '800', color: APP_COLORS.surface },
 	footer: { paddingHorizontal: 16, borderTopColor: APP_COLORS.divider },
 	login: { fontSize: 14, lineHeight: 20, color: APP_COLORS.inkMuted, textAlign: 'center' },
 	loginLink: { fontWeight: '800', color: APP_COLORS.primary },

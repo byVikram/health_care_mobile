@@ -136,7 +136,6 @@ export const DEFAULT_MENU: Record<MenuRole, NavigationConfig> = {
 			row('home_care_orders', 'Home Care Orders', 'home-care'),
 			row('treatment_history', 'Treatment History', 'treatment'),
 			row('reminders', 'Reminders', 'reminders'),
-			row('wallet', 'My Wallet', 'wallet'),
 			row('payments', 'Payments', 'payments'),
 			HELP,
 			SETTINGS,
