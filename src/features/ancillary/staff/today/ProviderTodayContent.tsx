@@ -8,7 +8,7 @@
 // shift). Data: GET /provider/me/today, re-read on focus, on pull-to-refresh, every minute while focused and after every action.
 // Offers are never polled here: the socket pushes them (also the pending ones on connect). The old stats row, availability card, next-visit
 // card and timeline are gone with the redesign (earnings and the full day live on Earnings and Schedule).
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
 	ActivityIndicator,
 	RefreshControl,
@@ -22,6 +22,7 @@ import {
 import { useFocusEffect, useNavigation } from '@react-navigation/native'
 import Toast from 'react-native-toast-message'
 import { AppInfoBanner } from '../../../../components/common'
+import { LocationSheet } from '../../../../components/common/location/LocationSheet'
 import { APP_COLORS, formatInr } from '../../../../config/theme'
 import { useSidebarDrawer } from '../../../../components/layout/SidebarLayout'
 import { useAuth } from '../../../../context/AuthContext'
@@ -31,7 +32,7 @@ import { getUnreadNotificationCount } from '../../../../services/homeService'
 import { dismissOfferNotification } from '../../../../services/offerNotification'
 import { showStatusModal } from '../../../../services/apiService'
 import { formatTimeSlot } from '../../../../utils/formatters'
-import { getDevicePosition, getPlaceFromCoords } from '../../../../services/locationService'
+import { getCoordsFromAddress, getDevicePosition, getPlaceFromCoords } from '../../../../services/locationService'
 import { callPhone } from '../../../../utils/maps'
 import { acceptCareRequestBackend, extractApiErrorMessage, fetchProviderProfile } from '../../ancillaryService'
 import { getOpenJobs, type OpenJobs } from '../../providerOpenJobsService'
@@ -65,15 +66,39 @@ const OFFER_VIBRATION = [0, 700, 400, 700, 400, 700]
 const INSTANT_WINDOW_S = 30
 const NO_OPEN_JOBS: OpenJobs = { needed: [], nearby: [] }
 
+/** The day (and the other provider calls) answer 403 until the admin has approved the account. */
+const isVerificationBlock = (e: unknown): boolean => {
+	const err = e as any
+	if (err?.response?.status !== 403) return false
+	const data = err.response?.data
+	const code = data?.detail?.code ?? data?.code
+	return code === 'ANCILLARY_VERIFICATION_REQUIRED' || code === 'NURSE_VERIFICATION_REQUIRED'
+}
+
 export function ProviderTodayContent() {
 	const navigation = useNavigation<any>()
 	const clearance = useTabBarClearance()
-	const { user } = useAuth()
+	const { user, currentLocation } = useAuth()
 	const drawer = useSidebarDrawer()
+	// The place she picked in the location sheet (the same one the patient uses). A place found by the phone's GPS is not "chosen": the
+	// switch sends the phone's own position then. A place typed by name may be saved without coordinates: they are looked up here.
+	const [locationOpen, setLocationOpen] = useState(false)
+	const [lookedUp, setLookedUp] = useState<{ address: string; latitude: number; longitude: number } | null>(null)
+	const chosenPlace = useMemo(() => {
+		if (!currentLocation || currentLocation.source === 'auto') return null
+		const { latitude, longitude, address } = currentLocation
+		if (Number.isFinite(latitude) && Number.isFinite(longitude)) return { latitude, longitude }
+		return lookedUp?.address === address ? { latitude: lookedUp.latitude, longitude: lookedUp.longitude } : null
+	}, [currentLocation, lookedUp])
+	const placeName = chosenPlace ? currentLocation?.address || null : null
 	const [data, setData] = useState<ProviderToday | null>(null)
 	const [loading, setLoading] = useState(true)
 	const [refreshing, setRefreshing] = useState(false)
 	const [error, setError] = useState<string | null>(null)
+	/** The account is not approved yet: the day cannot load, and that is a status to show, not an error. */
+	const [verificationBlocked, setVerificationBlocked] = useState(false)
+	/** 'approved' | 'pending' | 'rejected' (from her profile), null until known. */
+	const [verification, setVerification] = useState<string | null>(null)
 	const [nowMs, setNowMs] = useState(() => Date.now())
 	const [focused, setFocused] = useState(false)
 	const [notificationCount, setNotificationCount] = useState(0)
@@ -101,10 +126,18 @@ export function ProviderTodayContent() {
 			if (seq !== requestSeq.current) return null
 			setData(today)
 			setError(null)
+			setVerificationBlocked(false)
+			// The day opened, so the account is approved: an older "pending" from the profile must not keep the banner up.
+			setVerification(null)
 			return today
 		} catch (e) {
 			if (seq !== requestSeq.current) return null
-			setError(extractApiErrorMessage(e, 'Could not load your day.'))
+			if (isVerificationBlock(e)) {
+				setVerificationBlocked(true)
+				setError(null)
+			} else {
+				setError(extractApiErrorMessage(e, 'Could not load your day.'))
+			}
 			return null
 		} finally {
 			if (seq === requestSeq.current) {
@@ -123,8 +156,12 @@ export function ProviderTodayContent() {
 		}
 		try {
 			const profile = await fetchProviderProfile()
-			const r = Number(profile?.geofence_radius_km ?? profile?.geofence_radius)
-			setRadiusKm(Number.isFinite(r) && r > 0 ? Math.round(r) : null)
+			// fetchProviderProfile returns null when the call fails: keep what is known (a rejected account stays rejected).
+			if (profile) {
+				const r = Number(profile.geofence_radius_km ?? profile.geofence_radius)
+				setRadiusKm(Number.isFinite(r) && r > 0 ? Math.round(r) : null)
+				if (profile.verification_status) setVerification(String(profile.verification_status).toLowerCase())
+			}
 		} catch {
 			setRadiusKm(null)
 		}
@@ -150,7 +187,31 @@ export function ProviderTodayContent() {
 		setRefreshing(false)
 	}
 
+	// A place picked by name that the sheet saved without coordinates: find them, or say the phone's position is used instead.
+	useEffect(() => {
+		const loc = currentLocation
+		if (!loc || loc.source === 'auto' || (Number.isFinite(loc.latitude) && Number.isFinite(loc.longitude))) return
+		let live = true
+		const run = async () => {
+			const found = await getCoordsFromAddress(loc.address)
+			if (!live) return
+			if (found) setLookedUp({ address: loc.address, ...found })
+			else
+				Toast.show({
+					type: 'info',
+					text1: "Couldn't find that place on the map",
+					text2: "Your phone's location is used until you pick another place.",
+				})
+		}
+		void run()
+		return () => {
+			live = false
+		}
+	}, [currentLocation])
+
 	// Where she is, by name, for the header pill: the device's last position, and only when location is already allowed (no prompt).
+	// It is read again when "Use current location" in the sheet has just found the phone's position.
+	const detectedAt = currentLocation?.source === 'auto' ? (currentLocation.detectedAt ?? null) : null
 	useEffect(() => {
 		let active = true
 		const run = async () => {
@@ -167,7 +228,7 @@ export function ProviderTodayContent() {
 		return () => {
 			active = false
 		}
-	}, [])
+	}, [detectedAt])
 
 	// Keep the visits fresh: re-read every minute while the screen is visible.
 	useEffect(() => {
@@ -179,6 +240,7 @@ export function ProviderTodayContent() {
 	// Online switch: going online sends the location (the backend only pushes offers to online providers with
 	// a location); going offline drops every open offer.
 	const availability = useProviderOnline({
+		chosenPlace,
 		onWentOffline: () => {
 			setOffers([])
 			setSheetOffer(null)
@@ -221,9 +283,18 @@ export function ProviderTodayContent() {
 				o.requestId === requestId && (!visitPublicId || !o.visitPublicId || o.visitPublicId === visitPublicId)
 			offerGone.current.add(visitPublicId ?? requestId)
 			setOffers((prev) => prev.filter((o) => !matches(o)))
-			// An open sheet for it ends as "Taken by another provider" / "Request missed", then is dismissed normally.
+			// An open sheet for it ends as "Taken by another provider" when someone else accepted; for any other reason (the offer ran
+			// out, the patient cancelled) it just closes, with no screen of its own.
 			const open = sheetOfferRef.current
-			if (open && matches(open)) setOfferPhase(reason === 'ACCEPTED_BY_OTHER' ? 'taken' : 'missed')
+			if (open && matches(open)) {
+				if (reason === 'ACCEPTED_BY_OTHER') {
+					setOfferPhase('taken')
+				} else {
+					Vibration.cancel()
+					setSheetOffer(null)
+					setOfferPhase('open')
+				}
+			}
 		},
 		onOrdersChanged: () => void load(),
 	})
@@ -261,27 +332,14 @@ export function ProviderTodayContent() {
 		Vibration.vibrate(OFFER_VIBRATION)
 	})
 
-	// The open instant sheet turns into "Request missed" when the window runs out.
+	// The open instant sheet closes by itself when the window runs out with no answer (no "Request missed" screen; the request stays
+	// open for other providers, and for her under Needed now).
 	const sheetSecs = sheetOffer ? offerSecondsLeft(sheetOffer) : null
-	const phase: OfferPhase = offerPhase === 'open' && sheetSecs === 0 ? 'missed' : offerPhase
-
-	// A request that ran out on her stays open for other nurses (and for her): read "Needed now" so the sheet can say so.
 	useEffect(() => {
-		if (phase !== 'missed') return
-		let active = true
-		const run = async () => {
-			try {
-				const jobs = await getOpenJobs()
-				if (active) setOpenJobs(jobs)
-			} catch {
-				// Best effort: the sheet just does not say the request is still open.
-			}
-		}
-		void run()
-		return () => {
-			active = false
-		}
-	}, [phase])
+		if (offerPhase !== 'open' || sheetSecs !== 0 || offerBusy) return
+		Vibration.cancel()
+		setSheetOffer(null)
+	}, [offerPhase, sheetSecs, offerBusy])
 
 	/** A visit in progress opens straight into the in-progress screen; anything else shows its details. */
 	const openVisit = (visit: ProviderVisitSummary) => {
@@ -390,6 +448,9 @@ export function ProviderTodayContent() {
 		? `Your next ${copy.noun}: ${formatTimeSlot(nextToday.start_time)}${nextToday.patient.name ? ` with ${nextToday.patient.name}` : ''}`
 		: null
 
+	const rejected = verification === 'rejected'
+	const unverified = verificationBlocked || (verification != null && verification !== 'approved')
+	const openDocuments = () => navigation.navigate(ROUTES.STACK.PROVIDER_WORK)
 	const actionRows: ActionRow[] = []
 	if (openJobs.nearby.length > 0) {
 		actionRows.push({
@@ -427,10 +488,10 @@ export function ProviderTodayContent() {
 				avatarUri={user?.avatar}
 				areaLabel={
 					radiusKm != null
-						? areaName
-							? `${areaName} · within ${radiusKm} km`
+						? (placeName ?? areaName)
+							? `${placeName ?? areaName} · within ${radiusKm} km`
 							: `Within ${radiusKm} km`
-						: areaName
+						: (placeName ?? areaName ?? 'Select location')
 				}
 				notificationCount={notificationCount}
 				dateLabel={shortDay(todayIsoOf())}
@@ -438,7 +499,7 @@ export function ProviderTodayContent() {
 				online={availability.online}
 				busy={availability.busy}
 				onAvatarPress={drawer.open}
-				onAreaPress={() => navigation.navigate(ROUTES.STACK.PROFILE_AVAILABILITY)}
+				onAreaPress={() => setLocationOpen(true)}
 				onNotificationsPress={() => navigation.navigate(ROUTES.STACK.NOTIFICATION)}
 				onToggleOnline={() => void goOnline(availability.online !== true)}
 			/>
@@ -448,7 +509,26 @@ export function ProviderTodayContent() {
 				showsVerticalScrollIndicator={false}
 				refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />}
 			>
-				{error ? (
+				{unverified ? (
+					<View style={styles.padded}>
+						<AppInfoBanner
+							tone={rejected ? 'danger' : 'warning'}
+							title={
+								rejected
+									? 'Your verification was not approved'
+									: 'Your account is awaiting verification'
+							}
+							subtitle={
+								rejected
+									? 'Please update your documents and submit them again to start receiving requests.'
+									: "We're reviewing your details. You'll be able to receive requests once you're approved."
+							}
+							action={rejected ? { label: 'Update documents', onPress: openDocuments } : undefined}
+						/>
+					</View>
+				) : null}
+
+				{error && !unverified ? (
 					<View style={styles.padded}>
 						<AppInfoBanner
 							tone="danger"
@@ -553,7 +633,23 @@ export function ProviderTodayContent() {
 					</View>
 				) : null}
 
-				<NeedsActionList rows={actionRows} />
+				<NeedsActionList
+					rows={actionRows}
+					notice={
+						unverified
+							? rejected
+								? {
+										title: 'Update your documents',
+										sub: 'Your verification was not approved.',
+										onPress: openDocuments,
+									}
+								: {
+										title: 'Verification in progress',
+										sub: "Nothing to do yet. We'll let you know once you're approved.",
+									}
+							: undefined
+					}
+				/>
 
 				{lateCard ? (
 					<RunningLateSheet
@@ -568,20 +664,16 @@ export function ProviderTodayContent() {
 				<IncomingOfferSheet
 					offer={sheetOffer}
 					copy={copy}
-					phase={phase}
+					phase={offerPhase}
 					secondsLeft={sheetSecs}
 					busy={offerBusy}
 					nextVisitLine={nextVisitLine}
 					onAccept={(o) => void handleAcceptOffer(o)}
 					onDecline={(o) => void handleDeclineOffer(o)}
 					onClose={closeOfferSheet}
-					stillOpen={!!sheetOffer && openJobs.needed.some((j) => j.id === sheetOffer.requestId)}
-					onSeeNeeded={() => {
-						closeOfferSheet()
-						openSchedule()
-					}}
 				/>
 			</ScrollView>
+			<LocationSheet visible={locationOpen} onClose={() => setLocationOpen(false)} />
 			<VisitNotesSheet
 				visible={notesOpen}
 				items={notesPending}

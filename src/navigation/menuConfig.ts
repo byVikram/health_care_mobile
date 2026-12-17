@@ -68,7 +68,10 @@ export const CLIENT_SIDEBAR_ADDITIONS: Partial<Record<MenuRole, { after: string;
 
 /** The sidebar with the app's own rows added where the list lacks them. */
 export function withClientSidebarRows(sidebar: NavSidebarItem[], role: MenuRole): NavSidebarItem[] {
-	const result = [...sidebar]
+	// The patient's "appointments" row opens My bookings (every kind of booking), so it says so; the doctor's keeps its server label.
+	const result = sidebar.map((item) =>
+		role === 'patient' && item.key === 'appointments' ? { ...item, label: 'My Bookings' } : item
+	)
 	for (const { after, item } of CLIENT_SIDEBAR_ADDITIONS[role] ?? []) {
 		if (result.some((existing) => existing.key === item.key)) continue
 		const index = result.findIndex((existing) => existing.key === after)
@@ -86,7 +89,7 @@ export const DEFAULT_MENU: Record<MenuRole, NavigationConfig> = {
 			tab('more', 'More', 'more'),
 		],
 		sidebar: [
-			row('appointments', 'Appointments', 'appointments', 'BOOKINGS & ORDERS'),
+			row('appointments', 'My Bookings', 'appointments', 'BOOKINGS & ORDERS'),
 			row('medicine_orders', 'Medicine Orders', 'medicine', 'BOOKINGS & ORDERS'),
 			row('lab_bookings', 'Lab Bookings', 'lab', 'BOOKINGS & ORDERS'),
 			row('home_care_orders', 'Home Care Orders', 'home-care', 'BOOKINGS & ORDERS'),
@@ -136,7 +139,6 @@ export const DEFAULT_MENU: Record<MenuRole, NavigationConfig> = {
 			row('home_care_orders', 'Home Care Orders', 'home-care'),
 			row('treatment_history', 'Treatment History', 'treatment'),
 			row('reminders', 'Reminders', 'reminders'),
-			row('wallet', 'My Wallet', 'wallet'),
 			row('payments', 'Payments', 'payments'),
 			HELP,
 			SETTINGS,

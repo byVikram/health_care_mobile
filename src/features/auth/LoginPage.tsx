@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import OtpForm from './components/OtpForm'
 import { AuthField, AuthFooter, AuthHero, CtaButton, InfoNote, KeyboardLiftView, TermsLine } from './components/AuthKit'
-import { sendOtp } from './authService'
+import { NOT_REGISTERED_MESSAGE, isNotRegisteredError, sendOtp } from './authService'
 import { ROUTES } from '../../navigation/routes'
 import type { AuthScreenProps } from '../../navigation/types'
 import { loginSchema, getFieldErrors } from '../../validation/authSchemas'
@@ -31,14 +31,16 @@ export default function LoginPage({ navigation }: AuthScreenProps<typeof ROUTES.
 		setLoading(true)
 		setError('')
 		try {
-			const res = await sendOtp(contactNumber)
+			const res = await sendOtp(contactNumber, { skipGlobalError: true })
 			if (res.success !== false) {
 				setStep('otp')
 			} else {
 				setError(res.message || 'Failed to send OTP')
 			}
 		} catch (err: any) {
-			setError(err.response?.data?.message || 'Failed to send OTP')
+			setError(
+				isNotRegisteredError(err) ? NOT_REGISTERED_MESSAGE : err.response?.data?.message || 'Failed to send OTP'
+			)
 		} finally {
 			setLoading(false)
 		}

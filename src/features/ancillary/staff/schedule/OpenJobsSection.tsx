@@ -5,9 +5,10 @@
 //     while she is offline),
 //   - OPEN NEAR YOU: bookings nearby for the picked day (Pick up, opens the booking to choose days).
 // The jobs come from providerOpenJobsService (GET /provider/me/open-jobs), so the card does not
-// show until there is something to take.
+// show until there is something to take. Tapping a NEEDED NOW row (or Take) opens TakeJobSheet: the overview of the request and the
+// confirmation in one sheet.
 import React from 'react'
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { AppPathIcon } from '../../../../components/common'
 import { APP_COLORS } from '../../../../config/theme'
 import type { OpenJob } from '../../providerOpenJobsService'
@@ -63,16 +64,25 @@ export function OpenJobsSection({ kind, jobs, day, online, onPick }: Props) {
 				return (
 					<View key={job.id} style={styles.row}>
 						<View style={styles.main}>
-							<TimeColumn
-								startTime={needed && instant ? '' : start}
-								color={needed ? SCH.instantInk : APP_COLORS.ink}
-							/>
-							<View style={styles.mid}>
-								<Text style={styles.name} numberOfLines={1}>
-									{job.patientName}
-								</Text>
-								<SubLine instant={instant} text={[job.area, care].filter(Boolean).join(' · ')} />
-							</View>
+							<Pressable
+								onPress={() => onPick(job)}
+								disabled={!needed || blocked}
+								accessibilityRole="button"
+								accessibilityLabel={`Request details · ${job.patientName}`}
+								style={styles.rowPress}
+							>
+								<TimeColumn
+									startTime={needed && instant ? '' : start}
+									color={needed ? SCH.instantInk : APP_COLORS.ink}
+								/>
+								<View style={styles.mid}>
+									<Text style={styles.name} numberOfLines={1}>
+										{job.patientName}
+									</Text>
+									<SubLine instant={instant} text={[job.area, care].filter(Boolean).join(' · ')} />
+									{needed && !blocked ? <Text style={styles.details}>View details ›</Text> : null}
+								</View>
+							</Pressable>
 							<TouchableOpacity
 								onPress={() => onPick(job)}
 								disabled={blocked}
@@ -111,7 +121,9 @@ export function OpenJobsSection({ kind, jobs, day, online, onPick }: Props) {
 const styles = StyleSheet.create({
 	row: { gap: 6, paddingVertical: 12, borderTopWidth: 1, borderTopColor: SCH.rule },
 	main: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+	rowPress: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 },
 	mid: { flex: 1, minWidth: 0, gap: 2 },
+	details: { fontSize: 12, lineHeight: 16, fontWeight: '700', color: APP_COLORS.primary },
 	name: { fontSize: 15, lineHeight: 20, fontWeight: '700', color: APP_COLORS.ink },
 	action: { width: 56, alignItems: 'center', gap: 3 },
 	actionOff: { opacity: 0.4 },

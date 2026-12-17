@@ -42,7 +42,7 @@ export interface AppSidebarItem {
 	label: string
 	icon: React.ReactNode
 	onPress: () => void
-	/** Right-hand value before the chevron, e.g. an <AppTag /> with the wallet balance. */
+	/** Right-hand value before the chevron, e.g. an <AppTag /> with a count. */
 	value?: React.ReactNode
 	accessibilityLabel?: string
 }

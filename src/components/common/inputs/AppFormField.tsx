@@ -40,6 +40,8 @@ export type AppFormFieldProps = {
 	errorText?: string
 	/** Small primary text link on the label row. */
 	action?: { label: string; onPress: () => void }
+	/** A fixed unit shown at the right end of the input ("Years"). The text typed stays just the number. */
+	unit?: string
 	/** Replaces the built-in TextInput (label / helper / error are still rendered). */
 	children?: React.ReactNode
 	style?: StyleProp<ViewStyle>
@@ -62,6 +64,7 @@ export function AppFormField({
 	helper,
 	errorText,
 	action,
+	unit,
 	children,
 	style,
 	inputProps,
@@ -87,27 +90,35 @@ export function AppFormField({
 							<Text style={styles.prefixText}>{prefix}</Text>
 						</View>
 					) : null}
-					<TextInput
-						style={[
-							styles.input,
-							!!prefix && styles.inputWithPrefix,
-							multiline && styles.inputMultiline,
-							!editable && styles.inputReadOnly,
-							!!errorText && styles.inputError,
-						]}
-						value={value}
-						onChangeText={onChangeText}
-						placeholder={placeholder}
-						placeholderTextColor={APP_COLORS.inkMuted}
-						keyboardType={keyboardType}
-						maxLength={maxLength}
-						multiline={multiline}
-						textAlignVertical={multiline ? 'top' : 'center'}
-						editable={editable}
-						autoCapitalize={autoCapitalize}
-						accessibilityLabel={label}
-						{...inputProps}
-					/>
+					<View style={styles.inputWrap}>
+						<TextInput
+							style={[
+								styles.input,
+								!!prefix && styles.inputWithPrefix,
+								multiline && styles.inputMultiline,
+								!editable && styles.inputReadOnly,
+								!!errorText && styles.inputError,
+								!!unit && styles.inputWithUnit,
+							]}
+							value={value}
+							onChangeText={onChangeText}
+							placeholder={placeholder}
+							placeholderTextColor={APP_COLORS.inkMuted}
+							keyboardType={keyboardType}
+							maxLength={maxLength}
+							multiline={multiline}
+							textAlignVertical={multiline ? 'top' : 'center'}
+							editable={editable}
+							autoCapitalize={autoCapitalize}
+							accessibilityLabel={label}
+							{...inputProps}
+						/>
+						{unit ? (
+							<Text pointerEvents="none" style={styles.unit}>
+								{unit}
+							</Text>
+						) : null}
+					</View>
 				</View>
 			)}
 			{!!helper && !errorText && <Text style={styles.helper}>{helper}</Text>}
@@ -184,9 +195,23 @@ const styles = StyleSheet.create({
 		color: APP_COLORS.ink,
 	},
 	inputWithPrefix: {
-		flex: 1,
 		borderTopLeftRadius: 0,
 		borderBottomLeftRadius: 0,
+	},
+	inputWrap: {
+		flex: 1,
+		justifyContent: 'center',
+	},
+	inputWithUnit: {
+		paddingRight: 64,
+	},
+	unit: {
+		position: 'absolute',
+		right: 14,
+		fontSize: 14,
+		lineHeight: 20,
+		fontWeight: '600',
+		color: APP_COLORS.inkMuted,
 	},
 	inputMultiline: {
 		height: undefined,

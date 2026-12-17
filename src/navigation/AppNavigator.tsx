@@ -14,9 +14,6 @@ import MainTabNavigator from './MainTabNavigator'
 import { AppScreenHeader, NotificationPermissionPopup } from '../components/common'
 import { useFirstLaunchPermissions } from '../features/onboarding/useFirstLaunchPermissions'
 import LocationScreen from '../components/common/location/LocationScreen'
-import { WalletPage } from '../features/wallet/WalletPage'
-import { WalletTransactionsPage } from '../features/wallet/WalletTransactionsPage'
-import { WalletTransactionDetailPage } from '../features/wallet/WalletTransactionDetailPage'
 
 import DoctorSearchPage from '../features/doctor/search/DoctorSearchPage'
 import CommunitiesPage from '../features/portal/CommunitiesPage'
@@ -424,18 +421,6 @@ function AuthenticatedNavigator() {
 				<AppStack.Screen
 					name={ROUTES.STACK.MEDICAL_RECORDS}
 					component={MedicalRecordsPage}
-					options={{ headerShown: false }}
-				/>
-
-				<AppStack.Screen name={ROUTES.STACK.WALLET} component={WalletPage} options={{ headerShown: false }} />
-				<AppStack.Screen
-					name={ROUTES.STACK.WALLET_TRANSACTIONS}
-					component={WalletTransactionsPage}
-					options={{ headerShown: false }}
-				/>
-				<AppStack.Screen
-					name={ROUTES.STACK.WALLET_TRANSACTION_DETAIL}
-					component={WalletTransactionDetailPage}
 					options={{ headerShown: false }}
 				/>
 			</AppStack.Navigator>

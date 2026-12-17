@@ -117,7 +117,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 	const [statusModal, setStatusModal] = useState<StatusModalData | null>(null)
 
 	const clearAuthState = useCallback(() => {
-		// In-memory per-user caches (patient summary, wallet balance, ...) -- see utils/sessionCache.ts
+		// In-memory per-user caches (patient summary, ...) -- see utils/sessionCache.ts
 		clearSessionCaches()
 		setRole(null)
 		setUser(null)
