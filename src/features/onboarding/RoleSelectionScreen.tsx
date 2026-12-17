@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useRef, useState, type ComponentRef } from 'react'
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { getRoles } from '../auth/authService'
@@ -59,7 +59,7 @@ export default function RoleSelectionScreen({ navigation }: RoleSelectionProps) 
 	const [kind, setKind] = useState<string | null>(null)
 	// "What do you do?" sits below the role cards, off screen on most phones: scroll to it when Healthcare provider is picked, and
 	// show a hint while there is more below.
-	const scrollRef = useRef<ScrollView>(null)
+	const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null)
 	const scrollMetrics = useRef({ y: 0, view: 0, content: 0 })
 	const scrollToKinds = useRef(false)
 	const [moreBelow, setMoreBelow] = useState(false)
