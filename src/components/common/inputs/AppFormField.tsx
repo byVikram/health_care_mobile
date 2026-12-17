@@ -32,6 +32,8 @@ export type AppFormFieldProps = {
 	multiline?: boolean
 	/** Read-only input (greyed background); still selectable. */
 	editable?: boolean
+	/** Fixed, non-editable text shown in a box before the input (e.g. "Dr."). */
+	prefix?: string
 	autoCapitalize?: TextInputProps['autoCapitalize']
 	/** Muted line under the input. */
 	helper?: string
@@ -55,6 +57,7 @@ export function AppFormField({
 	maxLength,
 	multiline = false,
 	editable = true,
+	prefix,
 	autoCapitalize,
 	helper,
 	errorText,
@@ -78,26 +81,34 @@ export function AppFormField({
 				) : null}
 			</View>
 			{children ?? (
-				<TextInput
-					style={[
-						styles.input,
-						multiline && styles.inputMultiline,
-						!editable && styles.inputReadOnly,
-						!!errorText && styles.inputError,
-					]}
-					value={value}
-					onChangeText={onChangeText}
-					placeholder={placeholder}
-					placeholderTextColor={APP_COLORS.inkMuted}
-					keyboardType={keyboardType}
-					maxLength={maxLength}
-					multiline={multiline}
-					textAlignVertical={multiline ? 'top' : 'center'}
-					editable={editable}
-					autoCapitalize={autoCapitalize}
-					accessibilityLabel={label}
-					{...inputProps}
-				/>
+				<View style={styles.inputRow}>
+					{prefix ? (
+						<View style={styles.prefixBox}>
+							<Text style={styles.prefixText}>{prefix}</Text>
+						</View>
+					) : null}
+					<TextInput
+						style={[
+							styles.input,
+							!!prefix && styles.inputWithPrefix,
+							multiline && styles.inputMultiline,
+							!editable && styles.inputReadOnly,
+							!!errorText && styles.inputError,
+						]}
+						value={value}
+						onChangeText={onChangeText}
+						placeholder={placeholder}
+						placeholderTextColor={APP_COLORS.inkMuted}
+						keyboardType={keyboardType}
+						maxLength={maxLength}
+						multiline={multiline}
+						textAlignVertical={multiline ? 'top' : 'center'}
+						editable={editable}
+						autoCapitalize={autoCapitalize}
+						accessibilityLabel={label}
+						{...inputProps}
+					/>
+				</View>
 			)}
 			{!!helper && !errorText && <Text style={styles.helper}>{helper}</Text>}
 			{!!errorText && <Text style={styles.error}>{errorText}</Text>}
@@ -152,6 +163,30 @@ const styles = StyleSheet.create({
 		fontSize: 16,
 		color: APP_COLORS.ink,
 		backgroundColor: APP_COLORS.surface,
+	},
+	inputRow: {
+		flexDirection: 'row',
+	},
+	prefixBox: {
+		height: 48,
+		paddingHorizontal: 12,
+		justifyContent: 'center',
+		borderWidth: 1,
+		borderRightWidth: 0,
+		borderColor: APP_COLORS.border,
+		borderTopLeftRadius: 10,
+		borderBottomLeftRadius: 10,
+		backgroundColor: APP_COLORS.pageBg,
+	},
+	prefixText: {
+		fontSize: 16,
+		fontWeight: '600',
+		color: APP_COLORS.ink,
+	},
+	inputWithPrefix: {
+		flex: 1,
+		borderTopLeftRadius: 0,
+		borderBottomLeftRadius: 0,
 	},
 	inputMultiline: {
 		height: undefined,
