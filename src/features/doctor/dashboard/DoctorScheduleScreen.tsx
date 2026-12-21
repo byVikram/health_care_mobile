@@ -863,6 +863,7 @@ export function DoctorScheduleScreen() {
 				video={video}
 				detail={detail}
 				referredBy={apt.referral?.referring_doctor?.name ? drName(apt.referral.referring_doctor.name) : null}
+				freeFollowup={!!apt.is_free_followup}
 				action={action}
 				chip={chip}
 				muted={done || noShow || !!outcome}
@@ -889,7 +890,9 @@ export function DoctorScheduleScreen() {
 				token={video ? 'Video' : token}
 				name={apt.patient?.name ?? 'Patient'}
 				mode={video ? 'Video' : 'In-clinic'}
-				meta={[apt.patient?.age ? `${apt.patient.age} yrs` : null, apt.patient?.gender].filter(Boolean).join(' · ')}
+				meta={[apt.patient?.age ? `${apt.patient.age} yrs` : null, apt.patient?.gender, apt.is_free_followup ? 'Free follow-up' : null]
+					.filter(Boolean)
+					.join(' · ')}
 				status={st.tone === 'completed' ? 'Seen' : st.label}
 				statusTone={st.tone}
 				action={

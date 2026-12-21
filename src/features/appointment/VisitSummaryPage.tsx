@@ -428,6 +428,13 @@ export default function VisitSummaryPage() {
 							/>
 						</View>
 					</AppSection>
+				) : appt.is_free_followup ? (
+					<AppSection title="Payment" titleSize="sm" marginTop={0}>
+						<View style={styles.payRow}>
+							<Text style={styles.payText}>Free follow-up</Text>
+							<Text style={[styles.payText, styles.payFree]}>Free</Text>
+						</View>
+					</AppSection>
 				) : null}
 
 				{/* Rating — real getReviewForAppointment / createReview calls */}

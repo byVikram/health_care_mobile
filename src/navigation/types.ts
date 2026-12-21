@@ -81,6 +81,8 @@ export type PatientPaymentParams = {
 	appointmentMode: 'offline' | 'online'
 	consultationTypeLabel: string
 	fee: number
+	/** The booking page found this visit to be a free follow-up (fee is 0): the server decides again when it is booked. */
+	freeFollowup?: boolean
 	referralId?: string
 	consentVersionId: string
 	/** Family member (patient public id) the appointment is booked for; omitted = self */
@@ -121,6 +123,8 @@ export type AppointmentConfirmedParams = {
 	hospitalLongitude?: number | null
 	patientName: string
 	fee: number
+	/** A free follow-up: nothing to pay (fee is 0). */
+	freeFollowup?: boolean
 	paymentMethodLabel: string
 }
 

@@ -106,6 +106,8 @@ type BookedAppointment = {
 	start_time: string
 	end_time: string
 	fees: number
+	/** The server decided this visit is a free follow-up (fees is 0). */
+	is_free_followup: boolean
 	created_at: string
 	status: BookedAppointmentStatus
 	doctor: BookedAppointmentDoctor
@@ -140,6 +142,7 @@ const mapBookAppointmentResponse = (response: unknown): BookAppointmentResponse 
 			start_time: String(data.start_time || ''),
 			end_time: String(data.end_time || ''),
 			fees: Number(data.fees || 0),
+			is_free_followup: !!data.is_free_followup,
 			created_at: String(data.created_at || ''),
 			status: String(data.status || 'pending'),
 			doctor: {
@@ -217,8 +220,10 @@ export default function BookingDetailsScreen() {
 	const bookingHospitalAddress = bookedAppointment?.hospital.address || selectedHospital?.hospital.address || ''
 	const bookingDate = appointmentDateDisplay || bookedAppointment?.appointment_date || appointmentDate
 	const bookingTime = startTimeDisplay || bookedAppointment?.start_time || startTime
-	const bookingFee = bookedAppointment?.fees || fee
-	const feeText = formatInr(bookingFee) === '--' ? `₹${bookingFee}` : formatInr(bookingFee)
+	// Once booked, the server's answer wins (a free follow-up has fees 0); before that, the fee the slot page showed.
+	const bookingFee = bookedAppointment ? bookedAppointment.fees : fee
+	const isFreeFollowup = bookedAppointment ? bookedAppointment.is_free_followup : !!params?.freeFollowup
+	const feeText = isFreeFollowup ? 'Free' : formatInr(bookingFee) === '--' ? `₹${bookingFee}` : formatInr(bookingFee)
 	const distanceText = formatDistance(selectedHospital?.hospital.distance)
 
 	const patientDisplayName = params?.patientName || bookedAppointment?.patient.name || user?.name || 'You'
@@ -226,7 +231,7 @@ export default function BookingDetailsScreen() {
 
 	const speciality = doctor?.specialities?.[0] || ''
 	const experienceText = doctor?.details?.experience_years != null ? `${doctor.details.experience_years} yrs` : ''
-	const ctaLabel = method === 'later' ? 'Confirm appointment' : `Pay ${feeText}`
+	const ctaLabel = method === 'later' || isFreeFollowup ? 'Confirm appointment' : `Pay ${feeText}`
 	const paymentMethods = buildPaymentMethods(isPayLaterDisabled)
 
 	const handleConfirm = async () => {
@@ -358,6 +363,7 @@ export default function BookingDetailsScreen() {
 			hospitalLongitude: selectedHospital?.hospital.longitude ?? null,
 			patientName: patientDisplayName,
 			fee: bookingFee,
+			freeFollowup: isFreeFollowup,
 			paymentMethodLabel: PAYMENT_METHOD_LABELS[method],
 		}
 		navigation.dispatch(
@@ -493,7 +499,11 @@ export default function BookingDetailsScreen() {
 							dashedDividers
 							rowGap={8}
 							rows={[
-								{ label: 'Consultation fee', value: feeText },
+								{
+									label: isFreeFollowup ? 'Free follow-up' : 'Consultation fee',
+									value: feeText,
+									...(isFreeFollowup ? { tone: 'free' as const } : {}),
+								},
 								{ label: 'Booking fee', value: 'Free', tone: 'free' },
 								{ label: 'To pay', value: feeText, tone: 'total', dividerBefore: true },
 							]}

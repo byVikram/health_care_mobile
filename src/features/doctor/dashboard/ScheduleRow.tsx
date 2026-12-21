@@ -36,6 +36,8 @@ type Props = {
 	detail: string
 	/** The doctor who referred this patient ("Dr. Meena Rao"): shown under the detail so the visit reads as a referral at a glance. */
 	referredBy?: string | null
+	/** A free follow-up: there is no fee to collect. */
+	freeFollowup?: boolean
 	action?: RowAction
 	chip?: RowChip
 	/** A visit that is over (seen / cancelled / no-show): the name is muted. */
@@ -54,6 +56,7 @@ export function ScheduleRow({
 	video,
 	detail,
 	referredBy,
+	freeFollowup,
 	action,
 	chip,
 	muted,
@@ -89,6 +92,14 @@ export function ScheduleRow({
 							<MaterialCommunityIcons name="swap-horizontal" size={15} color={APP_COLORS.primary} />
 							<Text numberOfLines={1} style={styles.referred}>
 								{`Referred by ${referredBy}`}
+							</Text>
+						</View>
+					)}
+					{!!freeFollowup && (
+						<View style={styles.detailRow}>
+							<MaterialCommunityIcons name="ticket-percent-outline" size={15} color={APP_COLORS.success} />
+							<Text numberOfLines={1} style={styles.free}>
+								Free follow-up · no fee to collect
 							</Text>
 						</View>
 					)}
@@ -182,6 +193,7 @@ const styles = StyleSheet.create({
 	detailRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
 	detail: { flexShrink: 1, fontSize: 13, lineHeight: 18, color: APP_COLORS.inkMuted },
 	referred: { flexShrink: 1, fontSize: 13, lineHeight: 18, fontWeight: '700', color: APP_COLORS.primary },
+	free: { flexShrink: 1, fontSize: 13, lineHeight: 18, fontWeight: '700', color: APP_COLORS.success },
 	chip: { flexShrink: 0, maxWidth: 130 },
 	action: { width: 72, flexShrink: 0, alignItems: 'center', gap: 3, paddingVertical: 6 },
 	caption: { fontSize: 12, lineHeight: 16, fontWeight: '800' },

@@ -112,6 +112,8 @@ export const API_ENDPOINTS = {
 		NO_SHOW: (id: string) => `${BASE_URL}/api/appointments/${id}/no-show`,
 		NO_SHOW_REPLY: (id: string) => `${BASE_URL}/api/appointments/${id}/no-show/reply`,
 		BOOKING_RESTRICTION: `${BASE_URL}/api/appointments/me/booking-restriction`,
+		// Would this booking be a free follow-up (the server decides again when it is booked).
+		FREE_FOLLOWUP: `${BASE_URL}/api/appointments/me/free-followup`,
 	},
 	REVIEWS: {
 		CREATE: `${BASE_URL}/api/reviews`,
