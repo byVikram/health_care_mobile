@@ -31,9 +31,11 @@ export type DoctorFilters = {
 	fees: string[]
 	/** Minimum years of experience; 0 = any. */
 	exp: number
+	/** Spoken languages (names from LANGUAGE_OPTIONS); a doctor matches any chosen one. */
+	languages: string[]
 }
 
-export const NO_FILTERS: DoctorFilters = { avail: 'any', mode: 'any', gender: 'any', fees: [], exp: 0 }
+export const NO_FILTERS: DoctorFilters = { avail: 'any', mode: 'any', gender: 'any', fees: [], exp: 0, languages: [] }
 
 export type FilterGroupKey = keyof DoctorFilters
 
@@ -50,6 +52,21 @@ export const EXP_OPTIONS: { value: number; label: string }[] = [
 	{ value: 5, label: '5+ years' },
 	{ value: 10, label: '10+ years' },
 	{ value: 15, label: '15+ years' },
+]
+
+export const LANGUAGE_OPTIONS: string[] = [
+	'English',
+	'Hindi',
+	'Kannada',
+	'Telugu',
+	'Tamil',
+	'Malayalam',
+	'Marathi',
+	'Bengali',
+	'Gujarati',
+	'Punjabi',
+	'Urdu',
+	'Odia',
 ]
 
 export type FilterOption = { value: string; label: string }
@@ -118,11 +135,20 @@ export const FILTER_GROUPS: FilterGroup[] = [
 		multi: false,
 		options: EXP_OPTIONS.map((e) => ({ value: String(e.value), label: e.label })),
 	},
+	{
+		key: 'languages',
+		label: 'Language',
+		title: 'Language spoken',
+		hint: 'Pick one or more',
+		multi: true,
+		options: LANGUAGE_OPTIONS.map((l) => ({ value: l, label: l })),
+	},
 ]
 
 /** How many options of a category are on (a category counts 1 however many of its options are chosen, except fees). */
 export function groupCount(f: DoctorFilters, key: FilterGroupKey): number {
 	if (key === 'fees') return f.fees.length
+	if (key === 'languages') return f.languages.length
 	if (key === 'exp') return f.exp ? 1 : 0
 	return f[key] !== 'any' ? 1 : 0
 }
@@ -132,6 +158,7 @@ export const activeFilterCount = (f: DoctorFilters) => FILTER_GROUPS.reduce((n, 
 /** The value(s) of a category as option values, for ticking the right rows. */
 export function selectedValues(f: DoctorFilters, key: FilterGroupKey): string[] {
 	if (key === 'fees') return f.fees
+	if (key === 'languages') return f.languages
 	return [String(f[key])]
 }
 
@@ -139,6 +166,12 @@ export function selectedValues(f: DoctorFilters, key: FilterGroupKey): string[] 
 export function withOption(f: DoctorFilters, key: FilterGroupKey, value: string): DoctorFilters {
 	if (key === 'fees') {
 		return { ...f, fees: f.fees.includes(value) ? f.fees.filter((x) => x !== value) : [...f.fees, value] }
+	}
+	if (key === 'languages') {
+		return {
+			...f,
+			languages: f.languages.includes(value) ? f.languages.filter((x) => x !== value) : [...f.languages, value],
+		}
 	}
 	if (key === 'exp') return { ...f, exp: Number(value) }
 	return { ...f, [key]: value } as DoctorFilters
@@ -158,6 +191,7 @@ export function toSearchParams(f: DoctorFilters): Record<string, string | number
 	if (f.gender === 'f') params.gender = 'female'
 	if (f.gender === 'm') params.gender = 'male'
 	if (f.exp) params.min_experience = f.exp
+	if (f.languages.length) params.language = f.languages.join(',')
 	if (f.fees.length) {
 		params.fee_range = FEE_BANDS.filter((b) => f.fees.includes(b.key))
 			.map((b) => b.range)

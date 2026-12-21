@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react'
-import { View, StyleSheet, TouchableOpacity, ActivityIndicator, Image } from 'react-native'
+import { View, StyleSheet, TouchableOpacity, Image } from 'react-native'
 import { Text, Button } from 'react-native-paper'
 import { useNavigation } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 
 import { listCommunityGroups, CommunityGroup } from '../../../services/communityService'
+import { AppSkeleton } from '../../../components/common'
 import { ROUTES } from '../../../navigation/routes'
 import type { AppStackParamList } from '../../../navigation/types'
 
@@ -42,7 +43,24 @@ function CommunitySection() {
 			</Text>
 
 			{loading ? (
-				<ActivityIndicator size="small" color="#0c7c7c" style={{ marginVertical: 16 }} />
+				<View accessibilityLabel="Loading communities">
+					{[0, 1, 2].map((i) => (
+						<View key={i} style={styles.card}>
+							<AppSkeleton shimmer width={44} height={44} borderRadius={22} style={{ marginRight: 12 }} />
+							<View style={styles.info}>
+								<AppSkeleton
+									shimmer
+									width="55%"
+									height={14}
+									borderRadius={6}
+									style={{ marginBottom: 6 }}
+								/>
+								<AppSkeleton shimmer width="40%" height={10} borderRadius={4} />
+							</View>
+							<AppSkeleton shimmer width={56} height={32} borderRadius={16} />
+						</View>
+					))}
+				</View>
 			) : groups.length === 0 ? (
 				<View style={styles.emptyBox}>
 					<Text style={styles.emptyText}>No featured communities available.</Text>

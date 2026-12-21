@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react'
-import { View, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Image } from 'react-native'
+import { View, StyleSheet, ScrollView, TouchableOpacity, Image } from 'react-native'
 import { Text, Card } from 'react-native-paper'
 import { useNavigation } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 
 import { listBlogs, BlogPost } from '../../../services/blogService'
+import { AppSkeleton } from '../../../components/common'
 import { ROUTES } from '../../../navigation/routes'
 import type { AppStackParamList } from '../../../navigation/types'
 
@@ -40,17 +41,54 @@ function BlogsSection() {
 
 	return (
 		<View style={styles.container}>
-			<TouchableOpacity
-				activeOpacity={0.8}
-				onPress={() => navigation.navigate(ROUTES.STACK.BLOG_LIST as any)}
-			>
+			<TouchableOpacity activeOpacity={0.8} onPress={() => navigation.navigate(ROUTES.STACK.BLOG_LIST as any)}>
 				<Text variant="titleMedium" style={styles.title}>
 					Blogs
 				</Text>
 			</TouchableOpacity>
 
 			{loading ? (
-				<ActivityIndicator size="small" color="#0c7c7c" style={{ marginVertical: 20 }} />
+				<View style={styles.skeletonRow} accessibilityLabel="Loading blogs">
+					{[0, 1].map((i) => (
+						<View key={i} style={[styles.card, styles.skeletonCard]}>
+							<AppSkeleton shimmer width={CARD_WIDTH} height={IMAGE_HEIGHT} borderRadius={0} />
+							<View style={styles.content}>
+								<AppSkeleton
+									shimmer
+									width="90%"
+									height={14}
+									borderRadius={6}
+									style={{ marginBottom: 8 }}
+								/>
+								<AppSkeleton
+									shimmer
+									width="70%"
+									height={14}
+									borderRadius={6}
+									style={{ marginBottom: 12 }}
+								/>
+								<AppSkeleton
+									shimmer
+									width="100%"
+									height={10}
+									borderRadius={4}
+									style={{ marginBottom: 6 }}
+								/>
+								<AppSkeleton
+									shimmer
+									width="80%"
+									height={10}
+									borderRadius={4}
+									style={{ marginBottom: 14 }}
+								/>
+								<View style={styles.footer}>
+									<AppSkeleton shimmer width={70} height={10} borderRadius={4} />
+									<AppSkeleton shimmer width={56} height={10} borderRadius={4} />
+								</View>
+							</View>
+						</View>
+					))}
+				</View>
 			) : blogs.length === 0 ? (
 				<View style={styles.emptyBox}>
 					<Text style={styles.emptyText}>No blog articles available.</Text>
@@ -126,6 +164,9 @@ const styles = StyleSheet.create({
 		fontSize: 12,
 		color: '#666',
 	},
+
+	skeletonRow: { flexDirection: 'row', paddingHorizontal: 8, paddingBottom: 20 },
+	skeletonCard: { elevation: 1 },
 
 	scroll: {
 		paddingHorizontal: 8,

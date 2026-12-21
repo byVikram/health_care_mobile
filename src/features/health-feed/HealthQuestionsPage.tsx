@@ -10,20 +10,12 @@
 // sorted on the phone.
 
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import {
-	ActivityIndicator,
-	FlatList,
-	Pressable,
-	RefreshControl,
-	ScrollView,
-	StyleSheet,
-	Text,
-	View,
-} from 'react-native'
+import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { AppPathIcon } from '../../components/common'
+import { QuestionCardSkeleton, QuestionListSkeleton } from './QuestionSkeleton'
 import { APP_COLORS } from '../../config/theme'
 import { ROUTES } from '../../navigation/routes'
 import type { AppStackParamList } from '../../navigation/types'
@@ -217,10 +209,8 @@ export default function HealthQuestionsPage() {
 				onEndReachedThreshold={0.4}
 				ListHeaderComponent={
 					<View>
-						<View style={styles.myQuestions}>
-							<MyQuestionsLink onPress={() => navigation.navigate(ROUTES.STACK.PATIENT_MY_QUESTIONS)} />
-						</View>
-						{chipTopics.length > 0 && (
+						<MyQuestionsLink onPress={() => navigation.navigate(ROUTES.STACK.PATIENT_MY_QUESTIONS)} />
+							{chipTopics.length > 0 && (
 							<ScrollView
 								horizontal
 								showsHorizontalScrollIndicator={false}
@@ -268,12 +258,14 @@ export default function HealthQuestionsPage() {
 				renderItem={({ item }) => <QuestionCard q={item} onPress={() => openThread(item)} />}
 				ListFooterComponent={
 					loadingMore ? (
-						<ActivityIndicator style={{ marginVertical: 16 }} color={APP_COLORS.primary} />
+						<View style={{ marginTop: 10 }}>
+							<QuestionCardSkeleton />
+						</View>
 					) : undefined
 				}
 				ListEmptyComponent={
 					loading ? (
-						<ActivityIndicator style={{ marginTop: 40 }} color={APP_COLORS.primary} />
+						<QuestionListSkeleton />
 					) : error ? (
 						<View style={styles.empty}>
 							<Text style={styles.emptyTitle}>Couldn’t load questions</Text>
@@ -310,7 +302,6 @@ export default function HealthQuestionsPage() {
 
 const styles = StyleSheet.create({
 	page: { flex: 1, backgroundColor: APP_COLORS.pageBg },
-	myQuestions: { paddingHorizontal: 16, paddingTop: 14 },
 	chips: { gap: 8, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4 },
 	chip: {
 		height: 36,

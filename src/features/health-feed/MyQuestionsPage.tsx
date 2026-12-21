@@ -6,7 +6,7 @@
 // The card is the shared QuestionCard (variant 'mine').
 
 import React, { useCallback, useMemo, useState } from 'react'
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native'
+import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native'
 import { useFocusEffect, useNavigation } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -19,6 +19,7 @@ import { AskQuestionSheet } from './AskQuestionSheet'
 import { QuestionCard } from './QuestionCard'
 import { FEED_ICONS } from './feedTheme'
 import { newAnswerCount, useSeenQuestions } from './seenQuestions'
+import { QuestionListSkeleton } from './QuestionSkeleton'
 
 type Nav = NativeStackNavigationProp<AppStackParamList>
 
@@ -85,7 +86,9 @@ export default function MyQuestionsPage() {
 			/>
 
 			{questions === null ? (
-				<ActivityIndicator style={styles.loader} color={APP_COLORS.primary} />
+				<View style={styles.loader}>
+					<QuestionListSkeleton ruled />
+				</View>
 			) : (
 				<FlatList
 					data={list}
@@ -139,7 +142,7 @@ export default function MyQuestionsPage() {
 
 const styles = StyleSheet.create({
 	page: { flex: 1, backgroundColor: APP_COLORS.pageBg },
-	loader: { marginTop: 40 },
+	loader: { paddingTop: 16 },
 	gap: { height: 10 },
 	empty: { marginHorizontal: 16 },
 	fabWrap: { position: 'absolute', left: 16, right: 16 },

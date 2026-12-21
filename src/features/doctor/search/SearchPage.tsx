@@ -5,8 +5,8 @@ import {
 	NativeScrollEvent,
 	NativeSyntheticEvent,
 	PanResponder,
+	ScrollViewInstance,
 	StyleSheet,
-	TextInput,
 	TouchableOpacity,
 	useWindowDimensions,
 	View,
@@ -15,7 +15,6 @@ import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/nativ
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
 	AppHeaderBackdrop,
-	AppSegmentedControl,
 	AppAvatar,
 	AppIconTile,
 	AppTypography,
@@ -115,13 +114,141 @@ function SymptomGridItem({
 	)
 }
 
+// ─── Sliding tabs ─────────────────────────────────────────────────────────────
+// The Specialities / Symptoms toggle, drawn like AppSegmentedControl (mint rounded track, white raised segment), but its
+// white pill and label colours are driven by the pager's scroll offset, so they follow the finger while swiping.
+// Everything animated here is transform / opacity, so it runs on the native driver.
+const TAB_TRACK_PAD = 4
+const TAB_GAP = 4
+const TAB_OPTIONS = [
+	{ value: 'specialities', label: 'Specialities' },
+	{ value: 'symptoms', label: 'Symptoms' },
+] as const
+
+function SlidingTabs({
+	value,
+	scrollX,
+	pageWidth,
+	onChange,
+	getStartOffset,
+	onScrub,
+	onSettle,
+}: {
+	value: 'specialities' | 'symptoms'
+	scrollX: Animated.Value
+	pageWidth: number
+	onChange: (value: 'specialities' | 'symptoms') => void
+	/** Pager offset (px) when a drag on the bar starts. */
+	getStartOffset: () => number
+	/** Move the pager to this offset (px) with no animation, while the bar is being dragged. */
+	onScrub: (x: number) => void
+	/** The drag ended: settle on this page index. */
+	onSettle: (index: number) => void
+}) {
+	const [trackW, setTrackW] = useState(0)
+	const segW = Math.max(0, (trackW - TAB_TRACK_PAD * 2 - TAB_GAP) / TAB_OPTIONS.length)
+
+	// Dragging the bar slides the pill, and the pages with it; letting go snaps to the nearest page (a flick carries on).
+	// A tap never moves, so it still reaches the segments; only a clearly horizontal drag is claimed.
+	const live = useRef({ segW, pageWidth, getStartOffset, onScrub, onSettle })
+	useEffect(() => {
+		live.current = { segW, pageWidth, getStartOffset, onScrub, onSettle }
+	})
+	const drag = useRef({ start: 0, target: 0 })
+	const responder = useMemo(() => {
+		const finish = (vx: number) => {
+			const l = live.current
+			const ratio = l.pageWidth / (l.segW + TAB_GAP)
+			const projected = drag.current.target + vx * ratio * 150
+			l.onSettle(Math.max(0, Math.min(TAB_OPTIONS.length - 1, Math.round(projected / l.pageWidth))))
+		}
+		const horizontal = (_e: unknown, g: { dx: number; dy: number }) =>
+			Math.abs(g.dx) > 6 && Math.abs(g.dx) > Math.abs(g.dy)
+		// eslint-disable-next-line react-hooks/refs -- the refs are only read inside touch handlers, never while rendering
+		return PanResponder.create({
+			onMoveShouldSetPanResponder: horizontal,
+			onMoveShouldSetPanResponderCapture: horizontal,
+			onPanResponderTerminationRequest: () => false,
+			onPanResponderGrant: () => {
+				drag.current.start = live.current.getStartOffset()
+				drag.current.target = drag.current.start
+			},
+			onPanResponderMove: (_e, g) => {
+				const l = live.current
+				const ratio = l.pageWidth / (l.segW + TAB_GAP)
+				const max = l.pageWidth * (TAB_OPTIONS.length - 1)
+				const target = Math.max(0, Math.min(max, drag.current.start + g.dx * ratio))
+				drag.current.target = target
+				l.onScrub(target)
+			},
+			onPanResponderRelease: (_e, g) => finish(g.vx),
+			onPanResponderTerminate: (_e, g) => finish(g.vx),
+		})
+	}, [])
+	const range = [0, pageWidth]
+	const translateX = scrollX.interpolate({
+		inputRange: range,
+		outputRange: [0, segW + TAB_GAP],
+		extrapolate: 'clamp',
+	})
+	return (
+		<View
+			style={styles.tabTrack}
+			{...responder.panHandlers}
+			onLayout={(e) => setTrackW(Math.round(e.nativeEvent.layout.width))}
+			accessibilityRole="tablist"
+			accessibilityLabel="Browse by"
+		>
+			{segW > 0 && <Animated.View style={[styles.tabPill, { width: segW, transform: [{ translateX }] }]} />}
+			{TAB_OPTIONS.map((option, index) => {
+				const on = option.value === value
+				// Ink label fades in as this page comes into view; the muted one fades out beneath it.
+				const inkOpacity = scrollX.interpolate({
+					inputRange: [(index - 1) * pageWidth, index * pageWidth, (index + 1) * pageWidth],
+					outputRange: [0, 1, 0],
+					extrapolate: 'clamp',
+				})
+				return (
+					<TouchableOpacity
+						key={option.value}
+						style={styles.tabSegment}
+						activeOpacity={0.7}
+						onPress={() => onChange(option.value)}
+						accessibilityRole="tab"
+						accessibilityState={{ selected: on }}
+					>
+						<AppTypography style={[styles.tabText, { color: APP_COLORS.inkMuted }]} numberOfLines={1}>
+							{option.label}
+						</AppTypography>
+						<Animated.View style={[styles.tabInk, { opacity: inkOpacity }]} pointerEvents="none">
+							<AppTypography style={[styles.tabText, { color: APP_COLORS.ink }]} numberOfLines={1}>
+								{option.label}
+							</AppTypography>
+						</Animated.View>
+					</TouchableOpacity>
+				)
+			})}
+		</View>
+	)
+}
+
+// ─── Fade-in ──────────────────────────────────────────────────────────────────
+// Real content fades in over the skeleton it replaces (opacity only, so nothing moves or re-measures).
+function FadeIn({ children }: { children: React.ReactNode }) {
+	const [opacity] = useState(() => new Animated.Value(0))
+	useEffect(() => {
+		Animated.timing(opacity, { toValue: 1, duration: 260, useNativeDriver: true }).start()
+	}, [opacity])
+	return <Animated.View style={{ opacity }}>{children}</Animated.View>
+}
+
 // ─── Speciality Grid Skeleton ─────────────────────────────────────────────────
 // Same footprint as SpecialityGridItem (68px tile + one label line) so nothing jumps when the data lands.
 function SpecialityGridSkeleton({ width }: { width: number }) {
 	return (
 		<View style={[styles.specItem, { width }]}>
-			<AppSkeleton width={68} height={68} borderRadius={16} color={APP_COLORS.divider} />
-			<AppSkeleton width={56} height={12} borderRadius={4} color={APP_COLORS.divider} />
+			<AppSkeleton shimmer width={68} height={68} borderRadius={16} color={APP_COLORS.divider} />
+			<AppSkeleton shimmer width={56} height={12} borderRadius={4} color={APP_COLORS.divider} />
 		</View>
 	)
 }
@@ -137,12 +264,24 @@ export default function SearchPage() {
 	const [loadingSpecs, setLoadingSpecs] = useState(true)
 	const [query, setQuery] = useState('')
 	const [tab, setTab] = useState<'specialities' | 'symptoms'>('specialities')
+	// Horizontal pager: Specialities and Symptoms are two pages side by side. A page that has not been reached yet draws
+	// skeleton tiles while it slides in, then its content (so the swipe itself never waits on the lists).
+	const pagerRef = useRef<ScrollViewInstance>(null)
+	// Pager scroll offset, shared with the sliding tabs.
+	const [scrollX] = useState(() => new Animated.Value(0))
+	const pageRef = useRef(0)
+	// The page whose content has been revealed. Landing on another page leaves this behind, so that page shows its skeleton
+	// (every time, not just the first) until the short reveal below finishes.
+	const [readyTab, setReadyTab] = useState<'specialities' | 'symptoms'>('specialities')
 	const [symptoms, setSymptoms] = useState<SymptomItem[]>([])
 	const [loadingSymptoms, setLoadingSymptoms] = useState(true)
 	// Doctors matching the search box (the first few; `doctorTotal` is how many the server found).
-	const [doctorMatches, setDoctorMatches] = useState<DoctorSearchItem[]>([])
-	const [doctorTotal, setDoctorTotal] = useState(0)
-	const [doctorsSettled, setDoctorsSettled] = useState(true)
+	// The server's answer is kept with the query it was for; everything the screen shows is derived from it (below).
+	const [doctorResult, setDoctorResult] = useState<{
+		query: string
+		matches: DoctorSearchItem[]
+		total: number
+	} | null>(null)
 
 	// Coming from the Home search bar: open the keyboard straight away. The flag is used once and cleared, so a tap on the
 	// Search tab itself does not pop the keyboard.
@@ -159,6 +298,7 @@ export default function SearchPage() {
 	useEffect(() => {
 		if (!requestedTab) return
 		pendingTabRef.current = requestedTab
+		// eslint-disable-next-line react-hooks/set-state-in-effect -- a one-off route param, applied then cleared
 		setTab(requestedTab)
 		tabNavigation.setParams({ tab: undefined })
 	}, [requestedTab, tabNavigation])
@@ -184,7 +324,7 @@ export default function SearchPage() {
 	// same as the design) and `progress` animates 0 → 1 between the states.
 	const [compact, setCompact] = useState(false)
 	const compactRef = useRef(false)
-	const progress = useRef(new Animated.Value(0)).current
+	const [progress] = useState(() => new Animated.Value(0))
 
 	useEffect(() => {
 		Animated.timing(progress, {
@@ -250,14 +390,8 @@ export default function SearchPage() {
 	// Search box: doctors by name, speciality or clinic, asked of the server once typing pauses.
 	const doctorQuery = query.trim()
 	useEffect(() => {
-		if (doctorQuery.length < 2) {
-			setDoctorMatches([])
-			setDoctorTotal(0)
-			setDoctorsSettled(true)
-			return
-		}
+		if (doctorQuery.length < 2) return
 		let active = true
-		setDoctorsSettled(false)
 		const timer = setTimeout(() => {
 			const searchDoctors = async () => {
 				try {
@@ -269,15 +403,15 @@ export default function SearchPage() {
 					})
 					if (!active) return
 					const rows = res?.success && Array.isArray(res.data) ? res.data : []
-					setDoctorMatches(rows.slice(0, DOCTOR_PREVIEW))
-					setDoctorTotal(typeof res?.total === 'number' ? res.total : rows.length)
+					setDoctorResult({
+						query: doctorQuery,
+						matches: rows.slice(0, DOCTOR_PREVIEW),
+						total: typeof res?.total === 'number' ? res.total : rows.length,
+					})
 				} catch (error) {
 					if (!active) return
 					console.error('Error searching doctors:', error)
-					setDoctorMatches([])
-					setDoctorTotal(0)
-				} finally {
-					if (active) setDoctorsSettled(true)
+					setDoctorResult({ query: doctorQuery, matches: [], total: 0 })
 				}
 			}
 			void searchDoctors()
@@ -287,6 +421,11 @@ export default function SearchPage() {
 			clearTimeout(timer)
 		}
 	}, [doctorQuery])
+	// A query under two characters shows no doctors; otherwise the last answer shows until the one for this query lands.
+	const shortQuery = doctorQuery.length < 2
+	const doctorMatches = shortQuery || !doctorResult ? [] : doctorResult.matches
+	const doctorTotal = shortQuery || !doctorResult ? 0 : doctorResult.total
+	const doctorsSettled = shortQuery || doctorResult?.query === doctorQuery
 
 	const firstName = useMemo(() => {
 		const name = user?.name?.trim()
@@ -315,13 +454,13 @@ export default function SearchPage() {
 	const handleSymptomTilePress = (symptom: SymptomItem) => void openSymptomDoctors(navigation, symptom)
 
 	// Symptoms are round tiles like Home's "Not feeling well?", three to a row.
-	const renderSymptomTiles = (items: SymptomItem[], loading = false) => (
+	const renderSymptomGrid = (items: SymptomItem[], loading: boolean) => (
 		<View style={styles.specGrid}>
 			{loading
 				? Array.from({ length: SKELETON_COUNT }, (_, index) => (
 						<View key={`symptom-skeleton-${index}`} style={[styles.specItem, { width: itemWidth }]}>
-							<AppSkeleton width={64} height={64} borderRadius={32} color={APP_COLORS.divider} />
-							<AppSkeleton width={56} height={12} borderRadius={4} color={APP_COLORS.divider} />
+							<AppSkeleton shimmer width={64} height={64} borderRadius={32} color={APP_COLORS.divider} />
+							<AppSkeleton shimmer width={56} height={12} borderRadius={4} color={APP_COLORS.divider} />
 						</View>
 					))
 				: items.map((s) => {
@@ -338,6 +477,9 @@ export default function SearchPage() {
 					})}
 		</View>
 	)
+
+	const renderSymptomTiles = (items: SymptomItem[], loading = false) =>
+		loading ? renderSymptomGrid(items, true) : <FadeIn>{renderSymptomGrid(items, false)}</FadeIn>
 
 	const handleDoctorPress = (doctor: DoctorSearchItem) =>
 		navigation.navigate(ROUTES.STACK.DOCTOR_DETAIL, { id: doctor.id })
@@ -361,23 +503,39 @@ export default function SearchPage() {
 
 	const searching = !!q
 
-	// Swipe sideways on the list to switch Specialities / Symptoms (left = next, right = previous). Only a clearly horizontal
-	// drag is claimed, so vertical scrolling and taps are unaffected. Disabled while a search is showing results.
-	const swipeStateRef = useRef({ tab, searching })
-	swipeStateRef.current = { tab, searching }
-	const swipeResponder = useMemo(
-		() =>
-			PanResponder.create({
-				onMoveShouldSetPanResponder: (_e, g) =>
-					!swipeStateRef.current.searching && Math.abs(g.dx) > 20 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
-				onPanResponderRelease: (_e, g) => {
-					if (Math.abs(g.dx) < 50 && Math.abs(g.vx) < 0.4) return
-					if (g.dx < 0) setTab('symptoms')
-					else setTab('specialities')
-				},
-			}),
-		[]
-	)
+	const TABS = ['specialities', 'symptoms'] as const
+	const goToTab = (next: (typeof TABS)[number]) => {
+		setTab(next)
+		pageRef.current = TABS.indexOf(next)
+		pagerRef.current?.scrollTo({ x: pageRef.current * width, animated: true })
+	}
+	const handlePagerEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+		const index = Math.round(e.nativeEvent.contentOffset.x / width)
+		pageRef.current = index
+		setTab(TABS[index] ?? 'specialities')
+	}
+	// The pager remounts after a search: put the tabs back where its page is.
+	useEffect(() => {
+		if (!searching) scrollX.setValue(pageRef.current * width)
+	}, [searching, width, scrollX])
+	// A tab set from outside (route param, refocus) moves the pager without animation.
+	useEffect(() => {
+		const index = TABS.indexOf(tab)
+		if (index !== pageRef.current) {
+			pageRef.current = index
+			pagerRef.current?.scrollTo({ x: index * width, animated: false })
+		}
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [tab, width])
+	// Every time a page lands: keep its skeleton up a moment, then reveal the content (which fades in).
+	useEffect(() => {
+		if (readyTab === tab) return
+		const timer = setTimeout(() => setReadyTab(tab), 350)
+		return () => clearTimeout(timer)
+	}, [tab, readyTab])
+	// A page shows its content only while it is the settled page and its reveal is done; any other page shows skeletons.
+	const specsReady = !loadingSpecs && tab === 'specialities' && readyTab === 'specialities'
+	const symptomsReady = !loadingSymptoms && tab === 'symptoms' && readyTab === 'symptoms'
 
 	return (
 		<View style={styles.container}>
@@ -436,7 +594,7 @@ export default function SearchPage() {
 				</Animated.View>
 			</Animated.View>
 
-			<View style={styles.swipeArea} {...swipeResponder.panHandlers}>
+			<View style={styles.swipeArea}>
 				<Animated.ScrollView
 					showsVerticalScrollIndicator={false}
 					contentContainerStyle={styles.scrollContent}
@@ -446,29 +604,75 @@ export default function SearchPage() {
 				>
 					<View style={styles.toggleWrap}>
 						{!searching && (
-							<AppSegmentedControl
-								shape="rounded"
-								tone="mint"
-								tabs
-								accessibilityLabel="Browse by"
-								options={[
-									{ value: 'specialities', label: 'Specialities' },
-									{ value: 'symptoms', label: 'Symptoms' },
-								]}
+							<SlidingTabs
 								value={tab}
-								onChange={setTab}
+								scrollX={scrollX}
+								pageWidth={width}
+								onChange={goToTab}
+								getStartOffset={() => pageRef.current * width}
+								onScrub={(x) => pagerRef.current?.scrollTo({ x, animated: false })}
+								onSettle={(index) => goToTab(TABS[index] ?? 'specialities')}
 							/>
 						)}
 					</View>
 
-					{/* SYMPTOMS TAB */}
-					{!searching && tab === 'symptoms' && (
-						<View style={styles.specSection}>
-							<View style={styles.sectionHeaderRow}>
-								<AppTypography style={styles.sectionTitle}>All symptoms</AppTypography>
+					{/* SPECIALITIES / SYMPTOMS: swipe sideways between the two pages */}
+					{!searching && (
+						<Animated.ScrollView
+							ref={pagerRef}
+							horizontal
+							pagingEnabled
+							bounces={false}
+							nestedScrollEnabled
+							showsHorizontalScrollIndicator={false}
+							decelerationRate="fast"
+							keyboardShouldPersistTaps="handled"
+							onLayout={() => pagerRef.current?.scrollTo({ x: pageRef.current * width, animated: false })}
+							scrollEventThrottle={16}
+							onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], {
+								useNativeDriver: true,
+							})}
+							onMomentumScrollEnd={handlePagerEnd}
+						>
+							<View style={[styles.page, { width }]}>
+								<View style={styles.specSection}>
+									<View style={styles.sectionHeaderRow}>
+										<AppTypography style={styles.sectionTitle}>All specialities</AppTypography>
+									</View>
+									{!specsReady ? (
+										<View style={styles.specGrid} accessibilityLabel="Loading specialities">
+											{Array.from({ length: SKELETON_COUNT }, (_, index) => (
+												<SpecialityGridSkeleton
+													key={`spec-skeleton-${index}`}
+													width={itemWidth}
+												/>
+											))}
+										</View>
+									) : (
+										<FadeIn>
+											<View style={styles.specGrid}>
+												{filtered.map((spec) => (
+													<SpecialityGridItem
+														key={spec.id}
+														spec={spec}
+														width={itemWidth}
+														onPress={() => handleSpecialityPress(spec)}
+													/>
+												))}
+											</View>
+										</FadeIn>
+									)}
+								</View>
 							</View>
-							{renderSymptomTiles(symptoms, loadingSymptoms)}
-						</View>
+							<View style={[styles.page, { width }]}>
+								<View style={styles.specSection}>
+									<View style={styles.sectionHeaderRow}>
+										<AppTypography style={styles.sectionTitle}>All symptoms</AppTypography>
+									</View>
+									{renderSymptomTiles(symptoms, !symptomsReady)}
+								</View>
+							</View>
+						</Animated.ScrollView>
 					)}
 
 					{/* DOCTORS FOUND BY THE SEARCH */}
@@ -529,7 +733,7 @@ export default function SearchPage() {
 					)}
 
 					{/* ALL / MATCHING SPECIALITIES */}
-					{(searching ? loadingSpecs || filtered.length > 0 : tab === 'specialities') && (
+					{searching && (loadingSpecs || filtered.length > 0) && (
 						<View style={styles.specSection}>
 							<View style={styles.sectionHeaderRow}>
 								<AppTypography style={styles.sectionTitle}>
@@ -603,6 +807,7 @@ export default function SearchPage() {
 const styles = StyleSheet.create({
 	container: { flex: 1, backgroundColor: APP_COLORS.pageBg },
 	swipeArea: { flex: 1 },
+	page: { alignSelf: 'flex-start' },
 
 	// Header — outer view carries the (animated) shadow, inner view clips the circles.
 	headerShadow: {
@@ -678,6 +883,29 @@ const styles = StyleSheet.create({
 		alignItems: 'baseline',
 		justifyContent: 'space-between',
 	},
+	tabTrack: {
+		flexDirection: 'row',
+		gap: TAB_GAP,
+		padding: TAB_TRACK_PAD,
+		borderRadius: 12,
+		backgroundColor: APP_COLORS.mint,
+	},
+	tabPill: {
+		position: 'absolute',
+		top: TAB_TRACK_PAD,
+		left: TAB_TRACK_PAD,
+		height: 40,
+		borderRadius: 9,
+		backgroundColor: '#FFFFFF',
+		shadowColor: APP_COLORS.shadow,
+		shadowOffset: { width: 0, height: 1 },
+		shadowOpacity: 0.1,
+		shadowRadius: 3,
+		elevation: 1,
+	},
+	tabSegment: { flex: 1, height: 40, alignItems: 'center', justifyContent: 'center' },
+	tabInk: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+	tabText: { fontSize: 14, lineHeight: 20, fontWeight: '600' },
 	toggleWrap: {
 		paddingHorizontal: 16,
 		paddingTop: 12,

@@ -16,7 +16,6 @@ import {
 	AppButton,
 	AppFooterBar,
 	AppIconTile,
-	AppNavRow,
 	AppPathIcon,
 	AppQuantityStepper,
 	AppScreenHeader,
@@ -50,8 +49,8 @@ const WHERE_OPTIONS: {
 	label: string
 	icon: React.ComponentProps<typeof MaterialCommunityIcons>['name']
 }[] = [
-	{ value: 'home', label: 'Home visit', icon: 'home-outline' },
-	{ value: 'lab', label: 'In-clinic', icon: 'hospital-building' },
+	{ value: 'home', label: 'Home Collection', icon: 'home-outline' },
+	{ value: 'lab', label: 'Lab Collection', icon: 'hospital-building' },
 ]
 
 const SERVICE_OF: Record<LabWhere, LabServiceType> = { home: 'HOME_SAMPLE', lab: 'CENTER_VISIT' }
@@ -67,6 +66,7 @@ function useCartCheck(addressId: string | null, cart: string[]) {
 	const cartKey = cart.join(',')
 
 	useEffect(() => {
+		// eslint-disable-next-line react-hooks/set-state-in-effect
 		setCheck(null)
 		setError(null)
 		if (!addressId || !cartKey) {
@@ -118,7 +118,7 @@ export default function LabCartPage() {
 			// Until the saved addresses have loaded `address` is null: keep what the store already holds.
 			...(address ? { addressId: address.id, addressTag: address.label, addressLine: addressLine(address) } : {}),
 		})
-	}, [who.patientKey, member?.name, member?.relation, address?.id])
+	}, [who.patientKey, member?.name, member?.relation, address])
 
 	const { items, total: pickedTotal, mrp: pickedMrp } = totalsOf(booking)
 	const picked = booking.lab && booking.slot ? { lab: booking.lab, slot: booking.slot } : null
@@ -156,8 +156,8 @@ export default function LabCartPage() {
 			return {
 				kind: 'warn' as const,
 				text: isHome
-					? 'No lab offers home collection for these tests at your address. Try an in-clinic visit.'
-					: 'No lab offers an in-clinic visit for these tests near your address. Try a home visit.',
+					? 'No lab offers home collection for these tests at your address. Try Lab Collection.'
+					: 'No lab offers lab collection for these tests near your address. Try Home Collection.',
 			}
 		}
 		return {
@@ -210,7 +210,7 @@ export default function LabCartPage() {
 							<AppPathIcon d={LAB_ICONS.flask} size={24} strokeWidth={2} color={APP_COLORS.ink} />
 						</AppIconTile>
 						<View style={styles.bannerText}>
-							<Text style={styles.bannerEyebrow}>{isHome ? 'HOME COLLECTION' : 'IN-CLINIC VISIT'}</Text>
+							<Text style={styles.bannerEyebrow}>{isHome ? 'HOME COLLECTION' : 'LAB COLLECTION'}</Text>
 							<Text style={styles.bannerTitle} numberOfLines={1}>
 								{picked ? `${commaDate(picked.slot.date)} · ${timeLabel(picked.slot.time)}` : 'Choose a lab and time'}
 							</Text>
@@ -396,7 +396,7 @@ export default function LabCartPage() {
 			<AppBottomSheet
 				visible={slotsOpen}
 				title="Pick a lab and time"
-				subtitle={isHome ? 'Home collection' : 'In-clinic visit'}
+				subtitle={isHome ? 'Home collection' : 'Lab collection'}
 				onClose={() => setSlotsOpen(false)}
 				appearance="modern"
 				showHeaderDivider={false}

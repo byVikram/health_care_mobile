@@ -1,14 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import {
-	View,
-	StyleSheet,
-	ScrollView,
-	TouchableOpacity,
-	ActivityIndicator,
-	RefreshControl,
-	Modal,
-	TextInput,
-} from 'react-native'
+import { View, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, Modal, TextInput } from 'react-native'
 import { Text, Card, Chip, Button } from 'react-native-paper'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { useNavigation } from '@react-navigation/native'
@@ -21,21 +12,20 @@ import {
 	CommunityGroup,
 	CommunityPost,
 } from '../../services/communityService'
+import { AppSkeleton } from '../../components/common'
 import { ROUTES } from '../../navigation/routes'
 import type { AppStackParamList } from '../../navigation/types'
-import { useAuth } from '../../context/AuthContext'
 import Toast from 'react-native-toast-message'
 import { showStatusModal } from '../../services/apiService'
 
 export default function CommunityForumPage() {
 	const navigation = useNavigation<NativeStackNavigationProp<AppStackParamList>>()
-	const { accessToken } = useAuth()
 
 	const [groups, setGroups] = useState<CommunityGroup[]>([])
 	const [activeGroupId, setActiveGroupId] = useState<string | null>(null)
 	const [posts, setPosts] = useState<CommunityPost[]>([])
 	const [loadingGroups, setLoadingGroups] = useState(true)
-	const [loadingPosts, setLoadingPosts] = useState(false)
+	const [postsGroupId, setPostsGroupId] = useState<string | null>(null)
 	const [refreshing, setRefreshing] = useState(false)
 
 	// Modal State
@@ -44,8 +34,11 @@ export default function CommunityForumPage() {
 	const [threadContent, setThreadContent] = useState('')
 	const [submitting, setSubmitting] = useState(false)
 
+	// Loading is derived: posts are loading until they have arrived for the active group.
+	const loadingPosts = !!activeGroupId && postsGroupId !== activeGroupId
+
+	// Used by pull-to-refresh and after creating a post (not from effects).
 	const fetchGroups = async () => {
-		setLoadingGroups(true)
 		try {
 			const res = await listCommunityGroups()
 			if (res.success && res.data) {
@@ -56,32 +49,63 @@ export default function CommunityForumPage() {
 			}
 		} catch (err) {
 			console.error('Error fetching community groups:', err)
-		} finally {
-			setLoadingGroups(false)
 		}
 	}
 
 	const fetchPosts = async (groupId: string) => {
-		setLoadingPosts(true)
 		try {
 			const res = await listCommunityPosts(groupId)
 			if (res.success && res.data) {
 				setPosts(res.data)
+				setPostsGroupId(groupId)
 			}
 		} catch (err) {
 			console.error('Error fetching community posts:', err)
-		} finally {
-			setLoadingPosts(false)
 		}
 	}
 
 	useEffect(() => {
-		fetchGroups()
+		let active = true
+		const load = async () => {
+			try {
+				const res = await listCommunityGroups()
+				if (!active) return
+				if (res.success && res.data) {
+					setGroups(res.data)
+					setActiveGroupId(prev => prev ?? res.data?.[0]?.id ?? null)
+				}
+			} catch (err) {
+				console.error('Error fetching community groups:', err)
+			} finally {
+				if (active) setLoadingGroups(false)
+			}
+		}
+		load()
+		return () => {
+			active = false
+		}
 	}, [])
 
 	useEffect(() => {
-		if (activeGroupId) {
-			fetchPosts(activeGroupId)
+		if (!activeGroupId) return
+		let active = true
+		const load = async () => {
+			try {
+				const res = await listCommunityPosts(activeGroupId)
+				if (!active) return
+				if (res.success && res.data) {
+					setPosts(res.data)
+				}
+			} catch (err) {
+				console.error('Error fetching community posts:', err)
+			} finally {
+				// Mark as settled for this group even on failure so the spinner stops.
+				if (active) setPostsGroupId(activeGroupId)
+			}
+		}
+		load()
+		return () => {
+			active = false
 		}
 	}, [activeGroupId])
 
@@ -135,7 +159,8 @@ export default function CommunityForumPage() {
 				<View style={styles.headerBox}>
 					<Text style={styles.headerTitle}>Community Support Forums</Text>
 					<Text style={styles.headerSub}>
-						Share insights, find encouragement, and connect with patient support groups and verified medical professionals.
+						Share insights, find encouragement, and connect with patient support groups and verified medical
+						professionals.
 					</Text>
 				</View>
 
@@ -143,9 +168,17 @@ export default function CommunityForumPage() {
 				<View style={styles.groupSection}>
 					<Text style={styles.sectionLabel}>Support Networks</Text>
 					{loadingGroups ? (
-						<ActivityIndicator size="small" color="#0d9488" style={{ marginVertical: 10 }} />
+						<View style={styles.groupScroll} accessibilityLabel="Loading support networks">
+							{[110, 140, 96, 128].map((w, i) => (
+								<AppSkeleton shimmer key={i} width={w} height={36} borderRadius={20} />
+							))}
+						</View>
 					) : (
-						<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.groupScroll}>
+						<ScrollView
+							horizontal
+							showsHorizontalScrollIndicator={false}
+							contentContainerStyle={styles.groupScroll}
+						>
 							{groups.map((group) => {
 								const isActive = group.id === activeGroupId
 								return (
@@ -203,12 +236,25 @@ export default function CommunityForumPage() {
 				{/* Threads List */}
 				<Text style={styles.sectionLabel}>Discussion Threads</Text>
 				{loadingPosts ? (
-					<ActivityIndicator size="large" color="#0d9488" style={{ marginVertical: 30 }} />
+					<View accessibilityLabel="Loading discussions">
+						{[0, 1, 2].map((i) => (
+							<Card key={i} style={styles.postCard}>
+								<Card.Content style={{ gap: 10 }}>
+									<AppSkeleton shimmer width="55%" height={11} borderRadius={4} />
+									<AppSkeleton shimmer width="85%" height={16} borderRadius={6} />
+									<AppSkeleton shimmer width="100%" height={11} borderRadius={4} />
+									<AppSkeleton shimmer width="70%" height={11} borderRadius={4} />
+								</Card.Content>
+							</Card>
+						))}
+					</View>
 				) : posts.length === 0 ? (
 					<View style={styles.emptyCard}>
 						<MaterialCommunityIcons name="forum-outline" size={48} color="#94a3b8" />
 						<Text style={styles.emptyTitle}>No discussions started yet</Text>
-						<Text style={styles.emptySub}>Be the first to create a discussion thread in this support group!</Text>
+						<Text style={styles.emptySub}>
+							Be the first to create a discussion thread in this support group!
+						</Text>
 					</View>
 				) : (
 					posts.map((post) => {
@@ -217,21 +263,34 @@ export default function CommunityForumPage() {
 							<TouchableOpacity
 								key={post.id}
 								activeOpacity={0.85}
-								onPress={() => navigation.navigate(ROUTES.STACK.COMMUNITY_THREAD, { threadId: post.id })}
+								onPress={() =>
+									navigation.navigate(ROUTES.STACK.COMMUNITY_THREAD, { threadId: post.id })
+								}
 							>
 								<Card style={styles.postCard}>
 									<Card.Content>
 										<View style={styles.postMetaRow}>
 											{post.is_pinned && (
-												<MaterialCommunityIcons name="pin" size={16} color="#ef4444" style={{ marginRight: 4 }} />
+												<MaterialCommunityIcons
+													name="pin"
+													size={16}
+													color="#ef4444"
+													style={{ marginRight: 4 }}
+												/>
 											)}
 											<Text style={styles.postMetaText}>
 												Posted {new Date(post.created_at).toLocaleDateString()} by{' '}
-												<Text style={{ fontWeight: '700', color: '#0f172a' }}>{post.user_name}</Text>
+												<Text style={{ fontWeight: '700', color: '#0f172a' }}>
+													{post.user_name}
+												</Text>
 											</Text>
 											{isDoctor && (
 												<View style={styles.verifiedBadge}>
-													<MaterialCommunityIcons name="check-decagram" size={14} color="#0d9488" />
+													<MaterialCommunityIcons
+														name="check-decagram"
+														size={14}
+														color="#0d9488"
+													/>
 													<Text style={styles.verifiedBadgeText}>Verified MD</Text>
 												</View>
 											)}
@@ -260,14 +319,20 @@ export default function CommunityForumPage() {
 					<View style={{ flex: 1, marginLeft: 8 }}>
 						<Text style={styles.disclaimerTitle}>Medical Advice Warning</Text>
 						<Text style={styles.disclaimerSub}>
-							Discussion boards are for peer support. Consult a verified physician or use the portal chat assistant for diagnostic queries.
+							Discussion boards are for peer support. Consult a verified physician or use the portal chat
+							assistant for diagnostic queries.
 						</Text>
 					</View>
 				</View>
 			</ScrollView>
 
 			{/* New Thread Modal */}
-			<Modal visible={modalVisible} animationType="slide" transparent onRequestClose={() => setModalVisible(false)}>
+			<Modal
+				visible={modalVisible}
+				animationType="slide"
+				transparent
+				onRequestClose={() => setModalVisible(false)}
+			>
 				<View style={styles.modalOverlay}>
 					<View style={styles.modalContent}>
 						<View style={styles.modalHeader}>
@@ -300,7 +365,11 @@ export default function CommunityForumPage() {
 						/>
 
 						<View style={styles.modalActions}>
-							<Button mode="outlined" onPress={() => setModalVisible(false)} style={{ flex: 1, marginRight: 8 }}>
+							<Button
+								mode="outlined"
+								onPress={() => setModalVisible(false)}
+								style={{ flex: 1, marginRight: 8 }}
+							>
 								Cancel
 							</Button>
 							<Button

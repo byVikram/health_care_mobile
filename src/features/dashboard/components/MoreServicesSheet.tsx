@@ -2,18 +2,13 @@
 //
 // "More services" sheet (design 1b): red Emergency · SOS row (dials the configured emergency number) and a
 // 3-column grid of service tiles. Opened with useHomeSheets().open('more'); rendered once by <HomeSheetsHost />.
-// Numbers come from GET /api/lookup/app-config; when that is unreachable SOS / Ambulance fall back to India's
-// national 112 / 108, and Blood bank (which calls Karolahealth support) is hidden.
+// The SOS number comes from GET /api/lookup/app-config; when that is unreachable it falls back to India's 112.
 import React, { useEffect, useRef, useState } from 'react'
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
-import { useNavigation, type NavigationProp } from '@react-navigation/native'
 import { AppBottomSheet, AppIconTile, AppPathIcon } from '../../../components/common'
 import { APP_COLORS, TONES } from '../../../config/theme'
-import { ROUTES } from '../../../navigation/routes'
-import type { AppStackParamList } from '../../../navigation/types'
 import { HOME_CHROME_PATHS, type HomeChromeIcon } from '../homeChromeIcons'
 import {
-	FALLBACK_AMBULANCE_NUMBER,
 	FALLBACK_EMERGENCY_NUMBER,
 	openContactUrl,
 	telUrl,
@@ -43,7 +38,6 @@ const COLUMNS = 3
 const TILE_GAP = 8
 
 export default function MoreServicesSheet({ visible, onClose }: MoreServicesSheetProps) {
-	const navigation = useNavigation<NavigationProp<AppStackParamList>>()
 	const config = useAppConfig(visible)
 	const [alliedOpen, setAlliedOpen] = useState(false)
 	const [therapeuticOpen, setTherapeuticOpen] = useState(false)
@@ -63,50 +57,12 @@ export default function MoreServicesSheet({ visible, onClose }: MoreServicesShee
 	}
 
 	const emergencyNumber = config?.emergency_number || FALLBACK_EMERGENCY_NUMBER
-	const ambulanceNumber = config?.ambulance_number || FALLBACK_AMBULANCE_NUMBER
-	const supportNumber = config?.support_phone || ''
 
 	const dial = (number: string) => {
 		void openContactUrl(telUrl(number))
 	}
 
 	const tiles: ServiceTile[] = [
-		{
-			key: 'ambulance',
-			title: 'Ambulance',
-			subtitle: 'Book or track',
-			icon: 'ambulance',
-			colors: TONES.peach,
-			onPress: () => dial(ambulanceNumber),
-		},
-		// No blood-bank flow exists in the app yet: the tile calls Karolahealth support, and hides without a number.
-		...(supportNumber
-			? [
-					{
-						key: 'blood-bank',
-						title: 'Blood bank',
-						subtitle: 'Find donors & units',
-						icon: 'bloodBank' as const,
-						colors: { bg: APP_COLORS.dangerBg, ink: APP_COLORS.danger },
-						onPress: () => dial(supportNumber),
-					},
-				]
-			: []),
-		// "ICU Care at Home" is a nursing-care service in the ancillary catalogue.
-		{
-			key: 'icu',
-			title: 'ICU care',
-			subtitle: 'Beds & ICU at home',
-			icon: 'icu',
-			colors: { bg: APP_COLORS.successBg, ink: APP_COLORS.success },
-			onPress: () => {
-				onClose()
-				navigation.navigate(ROUTES.STACK.ANCILLARY_SERVICES, {
-					serviceKey: 'nursing-care',
-					serviceLabel: 'Nursing Care',
-				})
-			},
-		},
 		{
 			key: 'allied',
 			title: 'Allied health',
@@ -126,6 +82,7 @@ export default function MoreServicesSheet({ visible, onClose }: MoreServicesShee
 	]
 
 	const rows: ServiceTile[][] = []
+	// eslint-disable-next-line react-hooks/refs
 	for (let i = 0; i < tiles.length; i += COLUMNS) rows.push(tiles.slice(i, i + COLUMNS))
 
 	return (

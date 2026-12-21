@@ -26,6 +26,8 @@ export type AppCatalogItemRowProps = {
 	priceLabel: string
 	/** Struck-through MRP, e.g. "₹249". */
 	mrpLabel?: string
+	/** Small red tag on the media tile's top-left corner, e.g. "25% OFF". */
+	badgeLabel?: string
 	/** e.g. "30 mins" / "7 visits". */
 	metaLabel?: string
 	/** Up to two short lines under the price. */
@@ -50,6 +52,7 @@ export function AppCatalogItemRow({
 	priceLabel,
 	mrpLabel,
 	metaLabel,
+	badgeLabel,
 	points,
 	imageSource,
 	iconPath,
@@ -111,7 +114,6 @@ export function AppCatalogItemRow({
 					accessibilityLabel={`${detailsLabel}, ${name}`}
 				>
 					<Text style={styles.detailsText}>{detailsLabel}</Text>
-					<MaterialCommunityIcons name="chevron-right" size={16} color={APP_COLORS.primary} />
 				</TouchableOpacity>
 			</View>
 
@@ -132,6 +134,11 @@ export function AppCatalogItemRow({
 						fallbackTile
 					)}
 				</TouchableOpacity>
+				{!!badgeLabel && (
+					<View style={styles.badge} pointerEvents="none">
+						<Text style={styles.badgeText}>{badgeLabel}</Text>
+					</View>
+				)}
 				<TouchableOpacity
 					onPress={onToggle}
 					activeOpacity={0.85}
@@ -222,8 +229,7 @@ const styles = StyleSheet.create({
 	detailsPill: {
 		marginTop: 6,
 		height: 32,
-		paddingLeft: 12,
-		paddingRight: 8,
+		paddingHorizontal: 12,
 		borderRadius: 8,
 		backgroundColor: APP_COLORS.mint,
 		flexDirection: 'row',
@@ -266,6 +272,21 @@ const styles = StyleSheet.create({
 		left: -TILE * 0.12,
 		bottom: -TILE * 0.12,
 		opacity: 0.18,
+	},
+	badge: {
+		position: 'absolute',
+		top: 8,
+		left: -6,
+		paddingHorizontal: 6,
+		paddingVertical: 2,
+		borderRadius: 4,
+		backgroundColor: APP_COLORS.danger,
+	},
+	badgeText: {
+		fontSize: 11,
+		lineHeight: 14,
+		fontWeight: '800',
+		color: APP_COLORS.surface,
 	},
 	addBtn: {
 		position: 'absolute',
