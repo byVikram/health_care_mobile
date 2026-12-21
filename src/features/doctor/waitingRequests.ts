@@ -25,7 +25,7 @@ export async function getReferralsByAppointment(): Promise<Record<string, Referr
 		// Newest first from the server: the first one for an appointment is the one that counts.
 		list.forEach((r) => {
 			const id = r.appointment?.id
-			if (id && r.is_active && r.status !== 'cancelled' && !byAppointment[id]) byAppointment[id] = r
+			if (id && r.status !== 'cancelled' && !byAppointment[id]) byAppointment[id] = r
 		})
 		return byAppointment
 	} catch {

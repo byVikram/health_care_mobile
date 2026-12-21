@@ -1,8 +1,10 @@
 // src/features/doctor/components/useReferDoctors.ts
 //
-// The doctors a request can be referred to: the doctor's FAVOURITES first (their colleagues; the bookmark of a row adds or removes one),
-// then every other doctor, loaded a page at a time (the doctor search, `PAGE_LIMIT` per page), searched (debounced) once something is
-// typed and narrowed to one speciality by the SERVER (`specialityId`, the chips come from the specialities lookup). The signed-in
+// The doctors a request can be referred to. At first ONLY the doctor's FAVOURITES show (their colleagues; the bookmark of a row adds or
+// removes one), and no other doctor is fetched: a doctor with no favourites sees nothing until they search. Once something is typed
+// (or a speciality picked, `browsing`) the favourites that match come first, then every other doctor, loaded a page at a time (the
+// doctor search, `PAGE_LIMIT` per page), searched (debounced) and narrowed to one speciality by the SERVER (`specialityId`, the chips
+// come from the specialities lookup). The signed-in
 // doctor is left out by the server (`exclude_self`). A favourite shows while it matches the search and the speciality. `loadMore` asks
 // for the next page: the sheet calls it when the list is scrolled near its end, so a long list never loads at once. Real data from the
 // doctors service, nothing simulated. Starts again from the first page each time the sheet opens (`active`) and each time the search
@@ -34,6 +36,7 @@ export function useReferDoctors(active: boolean) {
 	const [hasMore, setHasMore] = useState(false)
 	const [loadFailed, setLoadFailed] = useState(false)
 	const [favourites, setFavourites] = useState<FavouriteDoctorListItem[]>([])
+	const [favouritesLoading, setFavouritesLoading] = useState(false)
 	// The chips (best-effort: without them the list is simply not narrowable) and the picked one ('' = all).
 	const [specialities, setSpecialities] = useState<SpecialityItem[]>([])
 	const [specialityId, setSpecialityId] = useState('')
@@ -46,6 +49,8 @@ export function useReferDoctors(active: boolean) {
 	// Bumped by every new list (a new search, the sheet opening again): a page that comes back for an older one is dropped.
 	const generation = useRef(0)
 	const text = query.trim()
+	// Nothing searched yet: only the favourites show, and no page of other doctors is read.
+	const browsing = text !== '' || specialityId !== ''
 
 	const fetchPage = useCallback(async (next: number, search: string, speciality: string, mine: number) => {
 		fetching.current = true
@@ -88,12 +93,18 @@ export function useReferDoctors(active: boolean) {
 		const mine = ++generation.current
 		fetching.current = false
 		page.current = 0
-		setLoading(true)
 		setLoadingMore(false)
 		setHasMore(false)
+		if (!browsing) {
+			setDoctors([])
+			setLoadFailed(false)
+			setLoading(false)
+			return
+		}
+		setLoading(true)
 		const timer = setTimeout(() => void fetchPage(1, text, specialityId, mine), text ? SEARCH_DEBOUNCE_MS : 0)
 		return () => clearTimeout(timer)
-	}, [active, text, specialityId, fetchPage])
+	}, [active, browsing, text, specialityId, fetchPage])
 
 	// A new opening starts with an empty search, no speciality picked and no old message.
 	useEffect(() => {
@@ -126,11 +137,14 @@ export function useReferDoctors(active: boolean) {
 		if (!active) return
 		let live = true
 		const load = async () => {
+			setFavouritesLoading(true)
 			try {
 				const res = await getFavouriteDoctors()
 				if (live && res.success) setFavourites((res.data?.favourites ?? []).map(toDoctor))
 			} catch {
 				// no favourites section
+			} finally {
+				if (live) setFavouritesLoading(false)
 			}
 		}
 		void load()
@@ -168,9 +182,10 @@ export function useReferDoctors(active: boolean) {
 		[favourites, pendingIds]
 	)
 
-	// Favourites first (those that match the search and the speciality), then the other doctors in the order the server gave them (the
-	// server already applied the search and the speciality to those).
+	// Before any search: the favourites alone. After: favourites first (those that match the search and the speciality), then the other
+	// doctors in the order the server gave them (the server already applied the search and the speciality to those).
 	const list = useMemo(() => {
+		if (!browsing) return favourites
 		const needle = text.toLowerCase()
 		const label = specialities.find((s) => s.id === specialityId)?.label
 		const matches = (d: FavouriteDoctorListItem) =>
@@ -178,21 +193,23 @@ export function useReferDoctors(active: boolean) {
 			(!label || d.specialities.includes(label))
 		const favouriteIds = new Set(favourites.map((d) => d.id))
 		return [...favourites.filter(matches), ...doctors.filter((d) => !favouriteIds.has(d.id))]
-	}, [favourites, doctors, text, specialities, specialityId])
+	}, [browsing, favourites, doctors, text, specialities, specialityId])
 
 	const isFavourite = useCallback((id: string) => favourites.some((d) => d.id === id), [favourites])
 
 	/** The next page, if there is one and none is loading: safe to call as often as the list asks. */
 	const loadMore = useCallback(() => {
-		if (!active || fetching.current || !hasMore || loading) return
+		if (!active || !browsing || fetching.current || !hasMore || loading) return
 		setLoadingMore(true)
 		void fetchPage(page.current + 1, text, specialityId, generation.current)
-	}, [active, hasMore, loading, text, specialityId, fetchPage])
+	}, [active, browsing, hasMore, loading, text, specialityId, fetchPage])
 
 	return {
 		query,
 		setQuery,
 		searching: loading,
+		browsing,
+		favouritesLoading,
 		doctors: list,
 		loadingMore,
 		loadMore,

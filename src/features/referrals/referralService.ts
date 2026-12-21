@@ -40,7 +40,6 @@ export interface Referral {
 	id: string
 	status: ReferralStatus
 	notes: string | null
-	is_active: boolean
 	created_at: string
 	updated_at: string
 	referring_doctor: ReferralDoctorBrief
@@ -48,6 +47,17 @@ export interface Referral {
 	patient: ReferralPatientBrief
 	appointment: ReferralAppointmentBrief | null
 	referred_appointment: ReferralAppointmentBrief | null
+}
+
+/** An open referral of the signed-in patient or a family member (GET /api/referrals/pending): who it is for, from whom, to whom. */
+export interface PendingReferral {
+	id: string
+	notes: string | null
+	created_at: string | null
+	expires_at: string
+	patient: { id: string; name: string; is_family_member: boolean }
+	referring_doctor: ReferralDoctorBrief
+	referred_doctor: ReferralDoctorBrief
 }
 
 export interface ReferralResponse {
@@ -105,6 +115,21 @@ export const createReferral = async (payload: CreateReferralPayload): Promise<Re
 		skipGlobalError: true,
 	})
 	return res.data.data
+}
+
+/** The open referrals made for this patient and their family. A failure is not an error dialog: the callers show the rest without it. */
+export const getPendingReferrals = async (): Promise<PendingReferral[]> => {
+	const res = await ApiService.get<{ data: PendingReferral[] }>(API_ENDPOINTS.REFERRALS.PENDING, {
+		skipGlobalError: true,
+	})
+	return Array.isArray(res.data?.data) ? res.data.data : []
+}
+
+/** "Dr. Meena Rao" from "Meena Rao" or "Dr. Meena Rao". */
+export const drName = (name?: string | null) => {
+	const trimmed = (name ?? '').trim()
+	if (!trimmed) return 'your doctor'
+	return /^dr\.?\s/i.test(trimmed) ? trimmed : `Dr. ${trimmed}`
 }
 
 export const getReferralsSent = async (): Promise<Referral[]> => {

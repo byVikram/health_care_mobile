@@ -57,20 +57,22 @@ export function ReferralBlock({ referral, onOpen, onRemove }: ReferralProps) {
 	return (
 		<AppSoftCard radius={14} padding={14} style={styles.card} accessibilityLabel="Referral">
 			<View style={styles.between}>
-				<Text style={styles.title}>Referral</Text>
-				<View style={styles.actions}>
-					<TouchableOpacity onPress={onOpen} style={styles.changeBtn} accessibilityRole="button">
-						<Text style={styles.changeText}>Change</Text>
-					</TouchableOpacity>
-					<TouchableOpacity
-						onPress={onRemove}
-						style={styles.iconBtn}
-						accessibilityRole="button"
-						accessibilityLabel="Remove referral"
-					>
-						<MaterialCommunityIcons name="close" size={18} color={APP_COLORS.inkMuted} />
-					</TouchableOpacity>
-				</View>
+				<Text style={styles.title}>{referral.sent ? 'Referral sent' : 'Referral'}</Text>
+				{!referral.sent && (
+					<View style={styles.actions}>
+						<TouchableOpacity onPress={onOpen} style={styles.changeBtn} accessibilityRole="button">
+							<Text style={styles.changeText}>Change</Text>
+						</TouchableOpacity>
+						<TouchableOpacity
+							onPress={onRemove}
+							style={styles.iconBtn}
+							accessibilityRole="button"
+							accessibilityLabel="Remove referral"
+						>
+							<MaterialCommunityIcons name="close" size={18} color={APP_COLORS.inkMuted} />
+						</TouchableOpacity>
+					</View>
+				)}
 			</View>
 			<View style={styles.doctor}>
 				<View style={styles.initials}>

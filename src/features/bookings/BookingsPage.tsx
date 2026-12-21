@@ -54,6 +54,7 @@ import {
 	type BookingsPage as BookingsPageData,
 } from '../../services/bookingsService'
 import { getPrescriptionActions, type PrescriptionAction } from '../../services/prescriptionActionsService'
+import { getPendingReferrals, type PendingReferral } from '../referrals/referralService'
 import { buildS3Url } from '../../utils/s3Utils'
 import CancelAppointmentSheet from '../appointment/components/patient-details/CancelAppointmentSheet'
 import CancelCareBookingSheet from './CancelCareBookingSheet'
@@ -212,6 +213,8 @@ export default function BookingsPage() {
 	// "Needs your action": what the doctor prescribed and is not ordered yet, and the row (`appointmentId:kind`) being turned into a cart.
 	const [rxActions, setRxActions] = useState<PrescriptionAction[]>([])
 	const [rxBusyKey, setRxBusyKey] = useState<string | null>(null)
+	// ...and the doctors who referred the patient (or a family member) to another doctor and are not booked yet.
+	const [referrals, setReferrals] = useState<PendingReferral[]>([])
 
 	const reqRef = useRef(0)
 	const rxReqRef = useRef(0)
@@ -243,6 +246,15 @@ export default function BookingsPage() {
 		}
 	}, [])
 
+	// The referral rows load on their own: a failure shows no rows (and no error dialog).
+	const refreshReferrals = useCallback(async () => {
+		try {
+			setReferrals(await getPendingReferrals())
+		} catch {
+			// The section is extra.
+		}
+	}, [])
+
 	/** First page of the upcoming and of the past bookings of the category, together. 'refresh' = pull to refresh; otherwise silent when cached. */
 	const load = useCallback(
 		async (mode: 'focus' | 'refresh' | 'retry') => {
@@ -251,6 +263,7 @@ export default function BookingsPage() {
 			if (mode === 'refresh') setRefreshing(true)
 			setFailedKey(null)
 			void refreshRxActions()
+			void refreshReferrals()
 			try {
 				const [upcoming, past] = await Promise.all([
 					getMyBookings({
@@ -278,7 +291,7 @@ export default function BookingsPage() {
 				if (req === reqRef.current) setRefreshing(false)
 			}
 		},
-		[key, category, query, forId, refreshRxActions]
+		[key, category, query, forId, refreshRxActions, refreshReferrals]
 	)
 
 	// A tap on a "Needs your action" row: this booking's prescription goes into the existing cart and the cart opens.
@@ -436,6 +449,14 @@ export default function BookingsPage() {
 				onOrder={(action, kind) => void orderFromPrescription(action, kind)}
 				onViewRx={(action) =>
 					navigation.navigate(ROUTES.STACK.VISIT_SUMMARY, { appointmentId: action.appointment_id })
+				}
+				referrals={referrals}
+				onOpenReferral={(r) =>
+					navigation.navigate(ROUTES.STACK.DOCTOR_DETAIL, {
+						id: r.referred_doctor.id,
+						referralId: r.id,
+						bookNow: true,
+					})
 				}
 			/>
 			{noUpcoming && <Text style={styles.noUpcoming}>{`No upcoming${categoryName} bookings`}</Text>}

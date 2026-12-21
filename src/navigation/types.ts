@@ -5,6 +5,7 @@ import { ROUTES } from './routes'
 
 import type { DoctorDetailData } from '../types/doctor-detail'
 import type { CareAiLaunch } from '../features/care-ai/careAiTypes'
+import type { PendingReferral } from '../features/referrals/referralService'
 
 export type RoleParams = {
 	roleId: string
@@ -97,6 +98,8 @@ export type DoctorBookSlotParams = {
 	hospitalSelected?: boolean
 	mode?: 'clinic' | 'video'
 	referralId?: string
+	/** The open referrals made to this doctor for the patient or a family member: which one the booking fulfils follows who it is for. */
+	referrals?: PendingReferral[]
 }
 
 export type AppointmentConfirmedParams = {
@@ -195,7 +198,12 @@ export type AppStackParamList = {
 				fromAi?: boolean
 		  }
 		| undefined
-	[ROUTES.STACK.DOCTOR_DETAIL]: { id: string; referralId?: string }
+	[ROUTES.STACK.DOCTOR_DETAIL]: {
+		id: string
+		referralId?: string
+		/** Open the booking step as soon as the doctor and the patient's referrals are loaded (a referral notification or row was tapped). */
+		bookNow?: boolean
+	}
 	[ROUTES.STACK.DOCTOR_BOOK_SLOT]: DoctorBookSlotParams
 	[ROUTES.STACK.FAVOURITE_DOCTOR]: undefined
 	[ROUTES.STACK.NOTIFICATION]: undefined
