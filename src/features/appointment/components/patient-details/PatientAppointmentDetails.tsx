@@ -216,7 +216,7 @@ export default function PatientAppointmentDetails({ appointmentId }: { appointme
 		: ''
 
 	const refundCopy =
-		payment === 'pending'
+		payment === 'pending' || payment === 'free'
 			? 'No payment was taken, so there’s nothing to refund.'
 			: 'Any payment made will be refunded to the original method.'
 
@@ -368,6 +368,7 @@ export default function PatientAppointmentDetails({ appointmentId }: { appointme
 
 	const steps = getPrepSteps(isVideo, 'details')
 	const totalLabel = payment === 'pending' ? 'To pay' : payment === 'paid' ? 'Paid' : 'Total'
+	const isFree = payment === 'free'
 	const paidMethod = appt.payment_method || appt.payment?.method || ''
 	const paidTxn = appt.transaction_id || appt.payment?.transaction_id || ''
 
@@ -586,11 +587,13 @@ export default function PatientAppointmentDetails({ appointmentId }: { appointme
 						dashedDividers
 						dividerSpacing={{ top: 2, bottom: 0 }}
 						rows={[
-							{ label: 'Consultation fee', value: feeLabel },
+							isFree
+								? { label: 'Free follow-up', value: 'Free', tone: 'free', valueStyle: styles.payFree }
+								: { label: 'Consultation fee', value: feeLabel },
 							{ label: 'Booking fee', value: 'Free', tone: 'free', valueStyle: styles.payFree },
 							{
 								label: totalLabel,
-								value: feeLabel,
+								value: isFree ? 'Free' : feeLabel,
 								tone: 'total',
 								dividerBefore: true,
 								labelStyle: styles.payTotalLabel,
@@ -724,7 +727,7 @@ export default function PatientAppointmentDetails({ appointmentId }: { appointme
 				visible={cancelOpen}
 				appointmentId={appt.id}
 				subtitle={
-					payment === 'pending'
+					payment === 'pending' || payment === 'free'
 						? 'No payment was taken for this booking'
 						: 'Any payment made will be refunded to the original method'
 				}

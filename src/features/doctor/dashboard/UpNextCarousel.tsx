@@ -180,6 +180,14 @@ function UpNextCard({
 							</Text>
 						</View>
 					)}
+					{!!apt.is_free_followup && (
+						<View style={styles.freeFollowup}>
+							<AppPathIcon d={FREE_ICON} size={14} strokeWidth={2.2} color={APP_COLORS.success} />
+							<Text style={styles.freeFollowupText} numberOfLines={1}>
+								Free follow-up · no fee to collect
+							</Text>
+						</View>
+					)}
 					{!!reason && (
 						<View style={styles.reason}>
 							<Text style={styles.reasonLabel}>REASON FOR VISIT</Text>
@@ -213,6 +221,8 @@ function UpNextCard({
 }
 
 const REFER_ICON = 'M7 7h11l-3-3M17 17H6l3 3'
+/** A tag: a free follow-up has no fee to collect. */
+const FREE_ICON = 'M20 12l-8 8-9-9V3h8l9 9zM7.5 7.5h.01'
 
 const styles = StyleSheet.create({
 	referred: {
@@ -225,6 +235,16 @@ const styles = StyleSheet.create({
 		backgroundColor: APP_COLORS.mint,
 	},
 	referredText: { flex: 1, fontSize: 13, lineHeight: 18, fontWeight: '800', color: APP_COLORS.primary },
+	freeFollowup: {
+		flexDirection: 'row',
+		alignItems: 'center',
+		gap: 6,
+		paddingHorizontal: 10,
+		paddingVertical: 7,
+		borderRadius: 10,
+		backgroundColor: APP_COLORS.successBg,
+	},
+	freeFollowupText: { flex: 1, fontSize: 13, lineHeight: 18, fontWeight: '800', color: APP_COLORS.success },
 	card: {
 		borderRadius: 14,
 		borderWidth: 1.5,

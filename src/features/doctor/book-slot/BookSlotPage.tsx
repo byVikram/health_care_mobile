@@ -52,6 +52,7 @@ import {
 } from '../availability'
 import { APP_COLORS, TONES, formatInr, toneAt, SOFT_CARD_SHADOW } from '../../../config/theme'
 import { getDoctorAvailability, SlotGroup } from '../doctorService'
+import { getFreeFollowup, type FreeFollowup } from '../../../services/appointmentService'
 
 // "4 · Clinic & slot" (Step 1 of 2) from the consultation design.
 //
@@ -61,6 +62,12 @@ import { getDoctorAvailability, SlotGroup } from '../doctorService'
 // shape PatientPayment expects (plus the optional patient / reason fields).
 
 const cleanGroupLabel = (label: string) => label.replace(/\s*\(.*\)\s*$/, '')
+
+/** "2026-12-30" as "30 Dec", read by parts: a date-only string must not shift with the device's time zone. */
+const shortDate = (iso: string) => {
+	const [, month, day] = iso.split('-').map(Number)
+	return `${day} ${MONTH_SHORT[month - 1] ?? ''}`.trim()
+}
 
 /** Video visits are not offered in this phase: the Video option is shown greyed out and cannot be picked. */
 const VIDEO_BOOKING_ENABLED = false
@@ -200,6 +207,39 @@ export default function BookSlotPage() {
 	// The open referral to this doctor for the person being booked (never a family member's for the account holder, or the other way).
 	const referral = referrals?.find((r) => (patient?.id ? r.patient.id === patient.id : !r.patient.is_family_member))
 
+	// FREE FOLLOW-UP: a completed visit with this doctor at this clinic, inside the days the doctor chose, makes this visit free. Asked of
+	// the server for this clinic, date and person (never a family member's visit for the account holder); the booking decides again.
+	const [freeFollowup, setFreeFollowup] = useState<FreeFollowup | null>(null)
+	const patientApiId = patient?.id
+	useEffect(() => {
+		if (!doctor.id || !selectedHospital) {
+			setFreeFollowup(null)
+			return
+		}
+		setFreeFollowup(null) // the answer for the earlier date, clinic or person must not stay on screen while this one loads
+		let active = true
+		const load = async () => {
+			try {
+				const res = await getFreeFollowup({
+					doctorId: doctor.id,
+					hospitalId: selectedHospital,
+					date: formatDateForApi(selectedDate),
+					patientId: patientApiId,
+				})
+				if (active) setFreeFollowup(res.eligible ? res : null)
+			} catch {
+				// No answer means no banner; the booking still decides on the server.
+				if (active) setFreeFollowup(null)
+			}
+		}
+		void load()
+		return () => {
+			active = false
+		}
+	}, [doctor.id, selectedHospital, selectedDate, patientApiId])
+	const feeToPay = freeFollowup ? 0 : fee
+	const freeUntil = freeFollowup?.valid_until ? shortDate(freeFollowup.valid_until) : ''
+
 	const specialityText = (doctor.specialities || []).filter(Boolean)[0] || ''
 	const years = doctor.details?.experience_years
 	const avatarUrl =
@@ -270,7 +310,8 @@ export default function BookSlotPage() {
 				startTimeDisplay: selectedTime,
 				appointmentMode: mode === 'clinic' ? 'offline' : 'online',
 				consultationTypeLabel: mode === 'clinic' ? 'Clinic Visit' : 'Video Call',
-				fee,
+				fee: feeToPay,
+				freeFollowup: !!freeFollowup,
 				// Which referral this visit fulfils follows who it is for; the server also links the person's open referral by itself.
 				referralId: referral?.id ?? (referrals ? undefined : referralId),
 				patientId: patient.id,
@@ -312,6 +353,16 @@ export default function BookSlotPage() {
 			/>
 
 			{restricted && <BookingRestrictedBanner message={restrictedMessage} />}
+
+			{!!freeFollowup && (
+				<View style={styles.referredBanner}>
+					<AppInfoBanner
+						tone="success"
+						title="Free follow-up"
+						subtitle={`No consultation fee for this visit${freeUntil ? `. Free until ${freeUntil}` : ''}.`}
+					/>
+				</View>
+			)}
 
 			{!!referral && (
 				<View style={styles.referredBanner}>
@@ -541,7 +592,7 @@ export default function BookSlotPage() {
 			<AppFooterBar direction="column" summary={{ icon: 'calendar-blank-outline', text: summary }}>
 				{selectedTime ? (
 					<AppButton size="lg" onPress={handleContinue} disabled={restricted} softDisabled>
-						{`Continue · ${formatInr(fee)}`}
+						{freeFollowup ? 'Continue · Free follow-up' : `Continue · ${formatInr(fee)}`}
 					</AppButton>
 				) : (
 					<AppButton size="lg" disabled softDisabled radius={8} contentStyle={styles.pickTimeBtnContent}>

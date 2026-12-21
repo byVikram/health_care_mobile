@@ -274,10 +274,17 @@ export interface DoctorHospitalInput {
 	video_consultation_fee?: number | null
 	available_days?: string[]
 	is_primary?: boolean
+	/** Days after a completed visit in which the same patient's next visit at THIS place is free; 0 = none (a doctor chooses it per place). */
+	free_followup_validity_days?: number
 }
 
 export const createDoctorHospital = async (input: DoctorHospitalInput) => {
-	await ApiService.post(API_ENDPOINTS.DOCTOR_PROFILE.HOSPITALS, input)
+	// A new place takes its rules in `appointment_rules`; an update takes them at the top level (see updateDoctorHospital).
+	const { free_followup_validity_days, ...place } = input
+	await ApiService.post(API_ENDPOINTS.DOCTOR_PROFILE.HOSPITALS, {
+		...place,
+		...(free_followup_validity_days != null ? { appointment_rules: { free_followup_validity_days } } : {}),
+	})
 }
 
 export const updateDoctorHospital = async (

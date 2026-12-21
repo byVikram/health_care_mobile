@@ -51,6 +51,8 @@ export interface Appointment {
   start_time: string
   end_time: string
   fees: number
+  /** A free follow-up: `fees` is 0 because a completed earlier visit with this doctor at this clinic made it free. */
+  is_free_followup?: boolean
   created_at: string
   status: AppointmentStatusValue | AppointmentStatus
   doctor: AppointmentDoctor

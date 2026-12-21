@@ -142,6 +142,7 @@ export default function DoctorPastVisitPage() {
 				`${dateLabelOf(appt.appointment_date)} · ${formatTime12h(appt.start_time)}`,
 				params.token,
 				video ? 'Video' : 'In-clinic',
+				appt.is_free_followup ? 'Free follow-up' : null,
 			]
 				.filter(Boolean)
 				.join(' · ')

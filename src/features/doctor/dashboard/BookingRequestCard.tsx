@@ -33,6 +33,8 @@ type Props = {
 	video: boolean
 	/** "₹500": the fee, shown muted on the right of the slot. */
 	fee: string
+	/** A free follow-up: the fee slot reads "Free follow-up" in green (nothing to collect). */
+	freeFollowup?: boolean
 	reason?: string | null
 	/** Why it came back to the doctor (a patient's reschedule request): title + reason. */
 	statusNote?: { title: string; reason: string } | null
@@ -54,6 +56,7 @@ export function BookingRequestCard({
 	when,
 	video,
 	fee,
+	freeFollowup,
 	reason,
 	statusNote,
 	referredBy,
@@ -208,7 +211,9 @@ export function BookingRequestCard({
 				<Text style={styles.slotText} numberOfLines={1}>
 					{when}
 				</Text>
-				<Text style={styles.fee}>{fee}</Text>
+				<Text style={[styles.fee, freeFollowup && styles.feeFree]}>
+					{freeFollowup ? 'Free follow-up' : fee}
+				</Text>
 			</View>
 
 			{!!referredBy && (
@@ -292,6 +297,7 @@ const styles = StyleSheet.create({
 	},
 	slotText: { flex: 1, minWidth: 0, fontSize: 14, lineHeight: 20, fontWeight: '700', color: APP_COLORS.ink },
 	fee: { fontSize: 12, lineHeight: 16, fontWeight: '600', color: APP_COLORS.inkMuted },
+	feeFree: { fontWeight: '800', color: APP_COLORS.success },
 	reason: { fontSize: 13, lineHeight: 19, color: APP_COLORS.ink },
 	referred: {
 		flexDirection: 'row',

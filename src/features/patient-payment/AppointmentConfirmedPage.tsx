@@ -53,7 +53,11 @@ export default function AppointmentConfirmedPage() {
 	return (
 		<AppBookingSuccess
 			confetti={false}
-			badge={`${isPayAtClinic ? 'Pay at clinic' : 'Payment successful'} · ${feeText}`}
+			badge={
+				params.freeFollowup
+					? 'Free follow-up'
+					: `${isPayAtClinic ? 'Pay at clinic' : 'Payment successful'} · ${feeText}`
+			}
 			title="You're all booked"
 			subtitle={`${sentence}.`}
 			ticket={{
@@ -142,7 +146,13 @@ export default function AppointmentConfirmedPage() {
 			stepsTitle={getPrepStepsTitle(isVideo)}
 			steps={getPrepSteps(isVideo, 'confirmed')}
 			// Real fee + selected method; no transaction id exists yet.
-			paymentText={isPayAtClinic ? `${feeText} to pay at the clinic` : `${feeText} paid via ${params.paymentMethodLabel}`}
+			paymentText={
+				params.freeFollowup
+					? 'Free follow-up. Nothing to pay.'
+					: isPayAtClinic
+						? `${feeText} to pay at the clinic`
+						: `${feeText} paid via ${params.paymentMethodLabel}`
+			}
 			onReceiptPress={() => showComingSoon()}
 			secondary={{
 				label: 'Back to home',

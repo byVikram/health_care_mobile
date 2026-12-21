@@ -125,6 +125,7 @@ export function BookingRequestsView({
 						when={whenOf(apt)}
 						video={isVideoMode(apt.appointment_mode)}
 						fee={feeOf(apt)}
+						freeFollowup={!!apt.is_free_followup}
 						reason={apt.symptoms || apt.pre_intake?.symptoms || apt.reason}
 						statusNote={statusReasonCopy(apt)}
 						referredBy={

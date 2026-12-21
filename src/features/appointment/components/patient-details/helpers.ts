@@ -81,10 +81,13 @@ export const isVideoMode = (mode?: string | null) => {
 	return ['online', 'video', 'virtual', 'teleconsultation', 'video_call', 'video_consultation'].includes(m)
 }
 
-export type PaymentState = 'paid' | 'pending' | 'unknown'
+/** 'free' = a free follow-up: there is nothing to pay, so it is never 'pending'. */
+export type PaymentState = 'paid' | 'pending' | 'free' | 'unknown'
 
 /** Only reports "paid" when the payload actually says so -- never invented. */
 export const getPaymentState = (appt: PatientAppointment, variant: AppointmentVariant): PaymentState => {
+	// A free follow-up has no payment to wait for, whatever the appointment's own status is.
+	if (appt.is_free_followup === true) return 'free'
 	const explicit = (appt.payment_status ?? appt.payment?.status ?? '').toString().toLowerCase()
 	if (appt.is_paid === true || ['paid', 'success', 'successful', 'completed', 'captured'].includes(explicit))
 		return 'paid'
@@ -156,7 +159,8 @@ export function buildTimeline({ appt, variant, isVideo, payment, isPast }: Build
 			const a = (h.action || '').toLowerCase()
 			steps.push({
 				key: `h-${i}`,
-				title: historyTitle(h.action || ''),
+				// A free follow-up has no payment to wait for: its first step (the booking, status "pending") is just "Booked".
+				title: payment === 'free' && a === 'pending' ? 'Booked' : historyTitle(h.action || ''),
 				sub: [stampLabel(h.created_at), REASON_ACTIONS.has(a) ? (h.reason || '').trim() : ''].filter(Boolean).join(' · ') || undefined,
 				state: a === 'cancelled' || a === 'canceled' || a === 'no_show' ? 'failed' : 'done',
 			})

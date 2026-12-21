@@ -1103,6 +1103,13 @@ function DoctorConsultation() {
 
 				{showToday && !showPreview && (
 					<View style={styles.stack}>
+						{!!appointment?.is_free_followup && (
+							<AppInfoBanner
+								tone="success"
+								title="Free follow-up"
+								subtitle="This visit follows an earlier one with you at this clinic. No fee to collect."
+							/>
+						)}
 						{!!appointment?.referral?.referring_doctor?.name && (
 							<AppInfoBanner
 								tone="info"
