@@ -15,19 +15,11 @@
 // Reached via ROUTES.STACK.ANCILLARY_SERVICES (AncillaryServicesPage) and the Ancillary tab (NursingCarePage,
 // no params -> nursing-care).
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {
-	LayoutAnimation,
-	ScrollView,
-	StyleSheet,
-	Text,
-	TouchableOpacity,
-	View,
-	type NativeScrollEvent,
-	type NativeSyntheticEvent,
-} from 'react-native'
+import { ScrollView, ScrollViewInstance, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+
+import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated'
 import { useNavigation, useRoute, type NavigationProp, type RouteProp } from '@react-navigation/native'
 import {
-	AppBottomSheet,
 	AppCarousel,
 	AppCartFooter,
 	AppCatalogEmpty,
@@ -39,7 +31,7 @@ import {
 	AppSkeleton,
 	AppTabs,
 	AppTextLink,
-	AppTrustStrip,
+	LocationSelector,
 	ServiceDetailsSheet,
 	type AppPromoCardProps,
 	type AppTabItem,
@@ -47,7 +39,6 @@ import {
 import { APP_COLORS, toneForString } from '../../../config/theme'
 import { ROUTES } from '../../../navigation/routes'
 import type { AncillaryCartItem, AppStackParamList } from '../../../navigation/types'
-import { useAuth } from '../../../context/AuthContext'
 import { openContactUrl, telUrl, useAppConfig } from '../../dashboard/useHomeChromeData'
 import CaregiverServicesScreen from './CaregiverServicesScreen'
 import { PackageDetailsBottomSheet } from '../components/PackageDetailsBottomSheet'
@@ -102,14 +93,18 @@ type TypeTab = 'all' | 'packages' | 'procedures'
 type DetailTarget =
 	{ kind: 'procedure'; item: AncillaryServiceItem } | { kind: 'package'; item: AncillaryPackageListItem } | null
 
-// "Care for" tiles sit three to a row: at five/four per row a tile is ~65-85px wide and names like
-// "General Nursing Procedures" or "Specialized High Dependency Care" wrapped past two lines and got
-// cut off with an ellipsis. MAIN_TILES is how many tiles the main grid shows (two rows) before
-// folding the rest behind "+N more".
-const TILE_COLUMNS = 3
-const MAIN_TILES = 6
-// 8 padding + 34 icon + 4 gap + 3 label lines (3 x 16) + 6 padding + 4 border
-const TILE_HEIGHT = 104
+// "Care for" tiles are one horizontally scrolling row (as in the design): a fixed width wide enough for a
+// two-line name, the same height for every tile.
+/** "25% OFF" for an item whose MRP is above its price, else nothing. */
+function offLabel(mrp: number | null | undefined, price: number): string | undefined {
+	if (!mrp || mrp <= price) return undefined
+	return `${Math.round(((mrp - price) / mrp) * 100)}% OFF`
+}
+
+/** Scroll offset at which AppCatalogHeader has fully collapsed. */
+const HEADER_COLLAPSE_Y = 72
+const TILE_WIDTH = 112
+const TILE_HEIGHT = 86
 
 /** Cart handed back by the booking pages (new AncillaryCartItem[] or the old ServiceProcedureItem[]). */
 const normalizeReturnedCart = (raw: unknown[]): AncillaryCartItem[] => {
@@ -129,7 +124,6 @@ const normalizeReturnedCart = (raw: unknown[]): AncillaryCartItem[] => {
 function HomeCareCatalog({ serviceKey, serviceLabel }: { serviceKey: string; serviceLabel: string }) {
 	const navigation = useNavigation<CatalogNavigation>()
 	const route = useRoute<CatalogRoute>()
-	const { user } = useAuth()
 	const copy = useMemo(() => getAncillaryCatalogCopy(serviceKey, serviceLabel), [serviceKey, serviceLabel])
 	const appConfig = useAppConfig(copy.isNursing)
 	const helpline = copy.isNursing ? appConfig?.nursing_helpline_number?.trim() || '' : ''
@@ -146,9 +140,12 @@ function HomeCareCatalog({ serviceKey, serviceLabel }: { serviceKey: string; ser
 	const [query, setQuery] = useState('')
 	const [cart, setCart] = useState<AncillaryCartItem[]>([])
 	const [detail, setDetail] = useState<DetailTarget>(null)
-	const [careForOpen, setCareForOpen] = useState(false)
-	const [compact, setCompact] = useState(false)
-	const compactRef = useRef(false)
+	const scrollY = useSharedValue(0)
+	const introHeight = useSharedValue(-1)
+	const [introPx, setIntroPx] = useState(HEADER_COLLAPSE_Y)
+	// Height of the expanded header: it floats over the list (so collapsing it never resizes the list) and the list starts below it.
+	 
+	const [headerH, setHeaderH] = useState(0)
 
 	// ---- data ----
 	// One request for the specialty's services and packages (GET /api/ancillary/catalog), plus its categories.
@@ -158,7 +155,10 @@ function HomeCareCatalog({ serviceKey, serviceLabel }: { serviceKey: string; ser
 			try {
 				setLoading(true)
 				setCatalogError(false)
-				const [cats, catalog] = await Promise.all([fetchAncillaryCategories(serviceKey), fetchAncillaryCatalog({ specialtyId: serviceKey })])
+				const [cats, catalog] = await Promise.all([
+					fetchAncillaryCategories(serviceKey),
+					fetchAncillaryCatalog({ specialtyId: serviceKey }),
+				])
 				if (isMounted) {
 					setCategories(cats)
 					setServices(catalog.services)
@@ -185,6 +185,7 @@ function HomeCareCatalog({ serviceKey, serviceLabel }: { serviceKey: string; ser
 	const returnedCart = route.params?.updatedCart
 	useEffect(() => {
 		if (!returnedCart) return
+		// eslint-disable-next-line react-hooks/set-state-in-effect
 		setCart(normalizeReturnedCart(returnedCart))
 		navigation.setParams({ updatedCart: undefined })
 	}, [returnedCart, navigation])
@@ -283,15 +284,26 @@ function HomeCareCatalog({ serviceKey, serviceLabel }: { serviceKey: string; ser
 	const callHelpline = async () => {
 		if (!helpline) return
 		const opened = await openContactUrl(telUrl(helpline))
-		if (!opened) Toast.show({
-			type: 'error',
-			text1: 'Could not open the dialer',
-			text2: `Please call ${helpline}.`,
-		})
+		if (!opened)
+			Toast.show({
+				type: 'error',
+				text1: 'Could not open the dialer',
+				text2: `Please call ${helpline}.`,
+			})
 	}
 
 	// ---- filtering ----
 	const q = query.trim().toLowerCase()
+	// While the user searches (box focused or text typed) the tiles, offers and trust strip step aside so the results sit right under the tabs.
+	const searching = !!q
+	// While searching, glide the page to the point where the header has just finished collapsing, so the results sit right
+	// under it. The content is kept tall enough (minHeight below) that the offset is never clamped when the list shrinks,
+	// so the header collapses / expands smoothly instead of snapping.
+	const scrollRef = useRef<ScrollViewInstance>(null)
+	const [viewportH, setViewportH] = useState(0)
+	useEffect(() => {
+		scrollRef.current?.scrollTo({ y: q ? introPx : 0, animated: true })
+	}, [q, introPx])
 	const toneIndex = useMemo(() => {
 		const map = new Map<string, number>()
 		services.forEach((s, i) => map.set(`s:${s.id}`, i))
@@ -336,7 +348,6 @@ function HomeCareCatalog({ serviceKey, serviceLabel }: { serviceKey: string; ser
 	const pickCategory = (id: string) => {
 		setCategoryId((prev) => (prev === id ? null : id))
 		setTab('all')
-		setCareForOpen(false)
 	}
 
 	// ---- featured slides ----
@@ -400,16 +411,11 @@ function HomeCareCatalog({ serviceKey, serviceLabel }: { serviceKey: string; ser
 	}
 
 	// ---- header collapse ----
-	const handleScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-		const y = e.nativeEvent.contentOffset.y
-		const next = compactRef.current ? y > 4 : y > 24
-		if (next === compactRef.current) return
-		compactRef.current = next
-		LayoutAnimation.configureNext(LayoutAnimation.create(200, 'easeInEaseOut', 'opacity'))
-		setCompact(next)
-	}
+	// The header collapses continuously with the scroll offset (see AppCatalogHeader `scrollY`).
+	const handleScroll = useAnimatedScrollHandler((e) => {
+		scrollY.value = e.contentOffset.y
+	})
 
-	const firstName = (user?.name ?? '').trim().split(/\s+/)[0] ?? ''
 	const typeTabs: AppTabItem<TypeTab>[] = [
 		{ key: 'all', label: 'All', icon: 'view-grid-outline' },
 		{ key: 'packages', label: 'Packages', icon: 'package-variant-closed' },
@@ -434,28 +440,44 @@ function HomeCareCatalog({ serviceKey, serviceLabel }: { serviceKey: string; ser
 
 	return (
 		<View style={styles.container}>
-			<AppCatalogHeader
-				title={copy.title}
-				eyebrow={firstName ? `HI ${firstName.toUpperCase()}` : undefined}
-				subtitle={copy.subtitle}
-				compact={compact}
-				showBack={navigation.canGoBack()}
-				cartCount={cart.length}
-				onCartPress={handleBookNow}
-				cartDisabled={cart.length === 0}
-				cartLabel={`Booking, ${cart.length === 0 ? 'no services added' : countLabel}`}
-				search={{
-					value: query,
-					onChange: setQuery,
-					placeholder: copy.searchPlaceholder,
-					hints: copy.searchHints,
-					accessibilityLabel: copy.searchAccessibilityLabel,
-				}}
-			/>
+			<View style={styles.headerOverlay} onLayout={(e) => setHeaderH((h) => h || e.nativeEvent.layout.height)}>
+				<AppCatalogHeader
+					title={copy.title}
+					renderLocation={(isCompact) => (
+						<LocationSelector
+							color={APP_COLORS.mint}
+							iconSize={isCompact ? 14 : 16}
+							textStyle={isCompact ? styles.headerLocationCompact : styles.headerLocation}
+						/>
+					)}
+					compact={false}
+					scrollY={scrollY}
+					introHeight={introHeight}
+					onIntroMeasured={setIntroPx}
+					showBack={navigation.canGoBack()}
+					cartCount={cart.length}
+					onCartPress={handleBookNow}
+					cartDisabled={cart.length === 0}
+					cartLabel={`Booking, ${cart.length === 0 ? 'no services added' : countLabel}`}
+					search={{
+						value: query,
+						onChange: setQuery,
+						placeholder: copy.searchPlaceholder,
+						hints: copy.searchHints,
+						accessibilityLabel: copy.searchAccessibilityLabel,
+					}}
+				/>
+			</View>
 
-			<ScrollView
+			<Animated.ScrollView
+				ref={scrollRef as any}
 				style={styles.scroll}
-				contentContainerStyle={styles.scrollContent}
+				onLayout={(e) => setViewportH(e.nativeEvent.layout.height)}
+				contentContainerStyle={[
+					styles.scrollContent,
+					{ paddingTop: headerH + 16, paddingBottom: 16 },
+					viewportH > 0 && { minHeight: viewportH + introPx },
+				]}
 				showsVerticalScrollIndicator={false}
 				keyboardShouldPersistTaps="handled"
 				onScroll={handleScroll}
@@ -463,148 +485,146 @@ function HomeCareCatalog({ serviceKey, serviceLabel }: { serviceKey: string; ser
 			>
 				<View style={styles.filters}>
 					<AppTabs tabs={typeTabs} value={tab} onChange={pickTab} accessibilityLabel="Show" />
-					{categories.length > 0 && (
-						<CareForGrid
-							categories={categories}
-							activeId={categoryId}
-							onPick={pickCategory}
-							onClear={() => setCategoryId(null)}
-							onMore={() => setCareForOpen(true)}
-						/>
+					{categories.length > 0 && !searching && tab !== 'packages' && (
+						<View>
+							<CareForGrid
+								categories={categories}
+								activeId={categoryId}
+								onPick={pickCategory}
+								onClear={() => setCategoryId(null)}
+							/>
+						</View>
 					)}
 				</View>
 
-				{slides.length > 0 && (
-					<AppCarousel
-						data={slides}
-						autoPlay={slides.length > 1}
-						autoPlayInterval={4500}
-						accessibilityLabel="Offers"
-						keyExtractor={(s) => s.key}
-						renderItem={({ item }) => {
-							const { key: _key, ...cardProps } = item
-							return <AppPromoCard {...cardProps} />
-						}}
-					/>
+				{slides.length > 0 && !searching && (
+					<View>
+						<AppCarousel
+							data={slides}
+							autoPlay={slides.length > 1}
+							autoPlayInterval={4500}
+							accessibilityLabel="Offers"
+							keyExtractor={(s) => s.key}
+							renderItem={({ item }) => {
+								const { key: _key, ...cardProps } = item
+								return <AppPromoCard {...cardProps} />
+							}}
+						/>
+					</View>
 				)}
 
 				{showPackages && (
-					<AppCatalogSection
-					title={copy.packagesTitle}
-					count={loading ? '' : plural(filteredPackages.length, 'package', 'packages')}
-					subtitle={copy.packagesSubtitle}
-					>
-						{loading ? (
-							<RowSkeletons />
-						) : (
-							filteredPackages.map((p, i) => (
-								<AppCatalogItemRow
-									key={p.id}
-									divider={i > 0}
-									name={p.label}
-									priceLabel={rupees(p.packagePrice)}
-									mrpLabel={p.mrp && p.mrp > p.packagePrice ? rupees(p.mrp) : undefined}
-									metaLabel={
-										p.visits_count
-											? plural(p.visits_count, 'visit', 'visits')
-											: p.procedureCount
-												? plural(p.procedureCount, 'service', 'services')
-												: undefined
-									}
-									imageSource={p.imageUrl ? getAncillaryImageSource(p.imageUrl) : undefined}
-									iconPath={CATALOG_ICONS.elder}
-									tone={packageTone(toneIndex.get(`p:${p.id}`) ?? i)}
-									added={isInCart(p.id, 'package')}
-									onToggle={() => togglePackage(p)}
-									onPress={() => setDetail({ kind: 'package', item: p })}
-								/>
-							))
-						)}
-					</AppCatalogSection>
+					<View>
+						<AppCatalogSection
+							title={copy.packagesTitle}
+							count={loading ? '' : plural(filteredPackages.length, 'package', 'packages')}
+							subtitle={copy.packagesSubtitle}
+						>
+							{loading ? (
+								<RowSkeletons />
+							) : (
+								filteredPackages.map((p, i) => (
+									<AppCatalogItemRow
+										key={p.id}
+										divider={i > 0}
+										name={p.label}
+										priceLabel={rupees(p.packagePrice)}
+										mrpLabel={p.mrp && p.mrp > p.packagePrice ? rupees(p.mrp) : undefined}
+										metaLabel={
+											p.visits_count
+												? plural(p.visits_count, 'visit', 'visits')
+												: p.procedureCount
+													? plural(p.procedureCount, 'service', 'services')
+													: undefined
+										}
+										badgeLabel={offLabel(p.mrp, p.packagePrice)}
+										imageSource={p.imageUrl ? getAncillaryImageSource(p.imageUrl) : undefined}
+										iconPath={CATALOG_ICONS.elder}
+										tone={packageTone(toneIndex.get(`p:${p.id}`) ?? i)}
+										added={isInCart(p.id, 'package')}
+										onToggle={() => togglePackage(p)}
+										onPress={() => setDetail({ kind: 'package', item: p })}
+									/>
+								))
+							)}
+						</AppCatalogSection>
+					</View>
 				)}
 
-				<AppTrustStrip chips={copy.trustChips} />
-
 				{showProcedures && (
-					<AppCatalogSection
-					title={copy.servicesTitle}
-					count={loading ? '' : plural(filteredProcedures.length, 'service', 'services')}
-					subtitle={copy.servicesSubtitle}
-					>
-						{loading ? (
-							<RowSkeletons />
-						) : (
-							filteredProcedures.map((s, i) => {
-								const imageUrl = s.image_url ?? s.imageUrl
-								return (
-									<AppCatalogItemRow
-										key={s.id}
-										divider={i > 0}
-										name={procedureName(s)}
-										priceLabel={rupees(s.price)}
-										mrpLabel={s.mrp && s.mrp > s.price ? rupees(s.mrp) : undefined}
-										metaLabel={formatDurationMinutes(s.duration_minutes) || undefined}
-										imageSource={imageUrl ? getAncillaryImageSource(imageUrl) : undefined}
-										iconPath={procedureIcon(s)}
-										tone={procedureTone(toneIndex.get(`s:${s.id}`) ?? i)}
-										added={isInCart(s.id, 'procedure')}
-										onToggle={() => toggleProcedure(s)}
-										onPress={() => setDetail({ kind: 'procedure', item: s })}
-									/>
-								)
-							})
-						)}
-					</AppCatalogSection>
+					<View>
+						<AppCatalogSection
+							title={copy.servicesTitle}
+							count={loading ? '' : plural(filteredProcedures.length, 'service', 'services')}
+							subtitle={copy.servicesSubtitle}
+						>
+							{loading ? (
+								<RowSkeletons />
+							) : (
+								filteredProcedures.map((s, i) => {
+									const imageUrl = s.image_url ?? s.imageUrl
+									return (
+										<AppCatalogItemRow
+											key={s.id}
+											divider={i > 0}
+											name={procedureName(s)}
+											priceLabel={rupees(s.price)}
+											mrpLabel={s.mrp && s.mrp > s.price ? rupees(s.mrp) : undefined}
+											metaLabel={formatDurationMinutes(s.duration_minutes) || undefined}
+											badgeLabel={offLabel(s.mrp, s.price)}
+											imageSource={imageUrl ? getAncillaryImageSource(imageUrl) : undefined}
+											iconPath={procedureIcon(s)}
+											tone={procedureTone(toneIndex.get(`s:${s.id}`) ?? i)}
+											added={isInCart(s.id, 'procedure')}
+											onToggle={() => toggleProcedure(s)}
+											onPress={() => setDetail({ kind: 'procedure', item: s })}
+										/>
+									)
+								})
+							)}
+						</AppCatalogSection>
+					</View>
 				)}
 
 				{noResults && (
-					<AppCatalogEmpty
-						title={
-							loadFailed
-								? 'Services could not be loaded'
-								: searchUnavailable
-									? 'Search is unavailable right now'
+					<View>
+						<AppCatalogEmpty
+							title={
+								loadFailed
+									? 'Services could not be loaded'
+									: searchUnavailable
+										? 'Search is unavailable right now'
+										: q
+											? 'No service matches your search'
+											: 'No services here yet'
+							}
+							subtitle={
+								loadFailed || searchUnavailable
+									? 'Check your connection and try again.'
 									: q
-										? 'No service matches your search'
-										: 'No services here yet'
-						}
-						subtitle={
-							loadFailed || searchUnavailable
-								? 'Check your connection and try again.'
-								: q
-									? copy.emptySearchHint
-									: filtersActive
-										? 'Try another filter, or browse all services.'
-										: copy.emptyCatalogHint
-						}
-						actionLabel={loadFailed ? 'Try again' : filtersActive ? 'Show all' : undefined}
-						onAction={loadFailed ? () => setReloadKey((k) => k + 1) : resetFilters}
-					/>
+										? copy.emptySearchHint
+										: filtersActive
+											? 'Try another filter, or browse all services.'
+											: copy.emptyCatalogHint
+							}
+							actionLabel={loadFailed ? 'Try again' : filtersActive ? 'Show all' : undefined}
+							onAction={loadFailed ? () => setReloadKey((k) => k + 1) : resetFilters}
+						/>
+					</View>
 				)}
-			</ScrollView>
+			</Animated.ScrollView>
 
-			<AppCartFooter
-				empty={cart.length === 0}
-				countLabel={countLabel}
-				totalLabel={rupees(total)}
-				savingsLabel={savings > 0 ? `You save ${rupees(savings)}` : undefined}
-				ctaLabel="Book now"
-				onCtaPress={handleBookNow}
-				secondaryCtaLabel="Later"
-				onSecondaryCtaPress={handleBookLater}
-				emptyHint={copy.emptyCartHint}
-			/>
-
-			<AppBottomSheet
-				visible={careForOpen}
-				title="Care for"
-				subtitle={copy.careForSubtitle}
-				onClose={() => setCareForOpen(false)}
-				appearance="modern"
-				showHeaderDivider={false}
-			>
-				<TileRows categories={categories} activeId={categoryId} onPick={pickCategory} perRow={TILE_COLUMNS} />
-			</AppBottomSheet>
+			{cart.length > 0 && (
+				<AppCartFooter
+					countLabel={countLabel}
+					totalLabel={rupees(total)}
+					savingsLabel={savings > 0 ? `You save ${rupees(savings)}` : undefined}
+					ctaLabel="Book now"
+					onCtaPress={handleBookNow}
+					secondaryCtaLabel="Later"
+					onSecondaryCtaPress={handleBookLater}
+				/>
+			)}
 
 			<ServiceDetailsSheet
 				variant="modern"
@@ -682,54 +702,10 @@ function CareTile({
 			<View style={[styles.tileIcon, { backgroundColor: active ? tone.ink : tone.bg }]}>
 				<AppPathIcon d={icon} size={18} strokeWidth={2} color={active ? APP_COLORS.surface : tone.ink} />
 			</View>
-			<Text style={styles.tileLabel} numberOfLines={3}>
+			<Text style={styles.tileLabel} numberOfLines={2}>
 				{label}
 			</Text>
 		</TouchableOpacity>
-	)
-}
-
-function TileRows({
-	categories,
-	activeId,
-	onPick,
-	perRow,
-	trailing,
-}: {
-	categories: TileCategory[]
-	activeId: string | null
-	onPick: (id: string) => void
-	perRow: number
-	/** Extra last tile (the "+N more" button). */
-	trailing?: React.ReactNode
-}) {
-	const cells: React.ReactNode[] = categories.map((c) => (
-		<CareTile
-			key={c.id}
-			label={c.label}
-			icon={categoryIconFor(c.label)}
-			active={c.id === activeId}
-			onPress={() => onPick(c.id)}
-		/>
-	))
-	if (trailing) cells.push(<React.Fragment key="more">{trailing}</React.Fragment>)
-	const rows: React.ReactNode[][] = []
-	for (let i = 0; i < cells.length; i += perRow) rows.push(cells.slice(i, i + perRow))
-	return (
-		<View style={styles.tileRows}>
-			{rows.map((row, r) => (
-				<View key={r} style={styles.tileRow}>
-					{row.map((cell, c) => (
-						<View key={c} style={styles.tileCell}>
-							{cell}
-						</View>
-					))}
-					{Array.from({ length: perRow - row.length }).map((_, k) => (
-						<View key={`pad-${k}`} style={styles.tileCell} />
-					))}
-				</View>
-			))}
-		</View>
 	)
 }
 
@@ -738,25 +714,12 @@ function CareForGrid({
 	activeId,
 	onPick,
 	onClear,
-	onMore,
 }: {
 	categories: TileCategory[]
 	activeId: string | null
 	onPick: (id: string) => void
 	onClear: () => void
-	onMore: () => void
 }) {
-	const overflow = categories.length > MAIN_TILES
-	const shownCount = overflow ? MAIN_TILES - 1 : MAIN_TILES
-	// Keep the selected tile visible: move it into the last shown slot when it sits in the overflow.
-	const ordered = [...categories]
-	const idx = ordered.findIndex((c) => c.id === activeId)
-	if (idx >= shownCount) {
-		const [picked] = ordered.splice(idx, 1)
-		ordered.splice(shownCount - 1, 0, picked)
-	}
-	const hidden = categories.length - shownCount
-
 	return (
 		<View style={styles.careFor}>
 			<View style={styles.careForHead}>
@@ -765,35 +728,22 @@ function CareForGrid({
 				</Text>
 				{!!activeId && <AppTextLink label="Clear" size="sm" trailingIcon="none" onPress={onClear} />}
 			</View>
-			<TileRows
-				categories={ordered.slice(0, shownCount)}
-				activeId={activeId}
-				onPick={onPick}
-				perRow={TILE_COLUMNS}
-				trailing={
-					overflow ? (
-						<TouchableOpacity
-							onPress={onMore}
-							activeOpacity={0.8}
-							style={[styles.tile, styles.moreTile]}
-							accessibilityRole="button"
-							accessibilityLabel={`View all ${categories.length} care needs`}
-						>
-							<View style={[styles.tileIcon, { backgroundColor: APP_COLORS.ink }]}>
-								<AppPathIcon
-									d={CATALOG_ICONS.grid}
-									size={16}
-									strokeWidth={2}
-									color={APP_COLORS.surface}
-								/>
-							</View>
-							<Text style={styles.tileLabel} numberOfLines={1}>
-								{`+${hidden} more`}
-							</Text>
-						</TouchableOpacity>
-					) : undefined
-				}
-			/>
+			<ScrollView
+				horizontal
+				showsHorizontalScrollIndicator={false}
+				contentContainerStyle={styles.tileRow}
+				style={styles.tileScroll}
+			>
+				{categories.map((c) => (
+					<CareTile
+						key={c.id}
+						label={c.label}
+						icon={categoryIconFor(c.label)}
+						active={c.id === activeId}
+						onPress={() => onPick(c.id)}
+					/>
+				))}
+			</ScrollView>
 		</View>
 	)
 }
@@ -807,8 +757,14 @@ const styles = StyleSheet.create({
 		flex: 1,
 	},
 	scrollContent: {
-		paddingVertical: 16,
 		gap: 16,
+	},
+	headerOverlay: {
+		position: 'absolute',
+		top: 0,
+		left: 0,
+		right: 0,
+		zIndex: 2,
 	},
 	filters: {
 		paddingHorizontal: 16,
@@ -828,35 +784,27 @@ const styles = StyleSheet.create({
 		fontWeight: '700',
 		color: APP_COLORS.ink,
 	},
-	tileRows: {
-		gap: 6,
+	tileScroll: {
+		// bleed to the screen edge so the row visibly scrolls past the page padding
+		marginHorizontal: -16,
 	},
 	tileRow: {
 		flexDirection: 'row',
-		gap: 6,
+		gap: 8,
+		paddingHorizontal: 16,
+		paddingBottom: 2,
 	},
-	tileCell: {
-		flex: 1,
-		minWidth: 0,
-	},
-	// Every tile fills its grid cell (same width, and the cell stretches to the row) and has the height of a
-	// three-line label, so a tile with a short name is as tall as one with a long name, in every row.
 	tile: {
-		flex: 1,
+		width: TILE_WIDTH,
 		alignItems: 'center',
 		justifyContent: 'center',
 		gap: 4,
 		paddingTop: 8,
 		paddingBottom: 6,
-		paddingHorizontal: 2,
-		borderRadius: 12,
-		borderWidth: 2,
+		paddingHorizontal: 6,
+		borderRadius: 14,
+		borderWidth: 1.5,
 		minHeight: TILE_HEIGHT,
-	},
-	moreTile: {
-		borderStyle: 'dashed',
-		borderColor: APP_COLORS.border,
-		backgroundColor: APP_COLORS.pageBg,
 	},
 	tileIcon: {
 		width: 34,
@@ -872,6 +820,8 @@ const styles = StyleSheet.create({
 		color: APP_COLORS.ink,
 		textAlign: 'center',
 	},
+	headerLocation: { fontSize: 13, fontWeight: '600' },
+	headerLocationCompact: { fontSize: 12, fontWeight: '500' },
 	skeletons: {
 		paddingVertical: 8,
 	},

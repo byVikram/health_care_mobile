@@ -5,7 +5,7 @@
 // "Ask your own question, free" bar that opens the ask sheet. Data: GET /api/qa/questions/{id}.
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, View } from 'react-native'
+import { Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, View } from 'react-native'
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -25,6 +25,7 @@ import { AnswerCard } from './AnswerCard'
 import { AskQuestionSheet } from './AskQuestionSheet'
 import { askerLine } from './HealthQuestionsPage'
 import { FEED_ICONS, relativeTime, splitTags, toneForTopic } from './feedTheme'
+import { QuestionThreadSkeleton } from './QuestionSkeleton'
 
 type Nav = NativeStackNavigationProp<AppStackParamList>
 const AMBER = '#8A5300'
@@ -65,17 +66,19 @@ export default function QuestionThreadPage() {
 	}, [load])
 
 	// "Similar questions": other questions sharing a topic.
+	const qId = q?.id
+	const qTag = q?.tag
 	useEffect(() => {
-		if (!q) return
+		if (!qId) return
 		let alive = true
-		const mine = splitTags(q.tag)
+		const mine = splitTags(qTag)
 		const loadSimilar = async () => {
 			try {
 				const res = await listHealthQuestions(undefined, 1, 50)
 				if (!alive) return
 				const rows = res.success ? res.data : []
 				setSimilar(
-					rows.filter((r) => r.id !== q.id && splitTags(r.tag).some((t) => mine.includes(t))).slice(0, 3)
+					rows.filter((r) => r.id !== qId && splitTags(r.tag).some((t) => mine.includes(t))).slice(0, 3)
 				)
 			} catch {
 				if (alive) setSimilar([])
@@ -85,7 +88,7 @@ export default function QuestionThreadPage() {
 		return () => {
 			alive = false
 		}
-	}, [q?.id, q?.tag])
+	}, [qId, qTag])
 
 	const answers = useMemo(() => {
 		const rows = (q?.answers ?? []).map((a) => ({ ...a, likes: liked[a.id] ?? a.likes }))
@@ -144,7 +147,7 @@ export default function QuestionThreadPage() {
 			</View>
 
 			{loading ? (
-				<ActivityIndicator style={{ marginTop: 40 }} color={APP_COLORS.primary} />
+				<QuestionThreadSkeleton />
 			) : !q ? (
 				<View style={styles.missing}>
 					<Text style={styles.missingTitle}>Question not found</Text>

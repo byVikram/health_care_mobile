@@ -5,9 +5,8 @@
 // author row, the body, a "general information" note, a "Was this helpful?" card, a book-a-doctor card
 // and "Keep reading". Data: GET /api/blogs/{slug} (+ the latest reads for "Keep reading").
 
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import {
-	ActivityIndicator,
 	Animated,
 	Image,
 	NativeScrollEvent,
@@ -23,7 +22,7 @@ import { useNavigation, useRoute } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import type { RouteProp } from '@react-navigation/native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { AppPathIcon } from '../../components/common'
+import { AppPathIcon, AppSkeleton } from '../../components/common'
 import { APP_COLORS } from '../../config/theme'
 import { ROUTES } from '../../navigation/routes'
 import type { AppStackParamList } from '../../navigation/types'
@@ -46,30 +45,32 @@ export default function ReadArticlePage() {
 	const { isSaved, toggle } = useSavedReads()
 
 	const [post, setPost] = useState<BlogPost | null>(null)
-	const [loading, setLoading] = useState(true)
+	const slug = route.params.slug
+	// Loading is derived: the article for the current slug has not finished loading yet.
+	const [loadedSlug, setLoadedSlug] = useState<string | null>(null)
+	const loading = loadedSlug !== slug
 	const [related, setRelated] = useState<HealthRead[]>([])
 	const [vote, setVote] = useState<Vote>(null)
 	const [progress, setProgress] = useState(0)
-	const barTitle = useRef(new Animated.Value(0)).current
+	const [barTitle] = useState(() => new Animated.Value(0))
 
 	useEffect(() => {
 		let alive = true
-		setLoading(true)
 		const loadPost = async () => {
 			try {
-				const res = await getBlogPost(route.params.slug)
+				const res = await getBlogPost(slug)
 				if (alive) setPost(res.data)
 			} catch {
 				if (alive) setPost(null)
 			} finally {
-				if (alive) setLoading(false)
+				if (alive) setLoadedSlug(slug)
 			}
 		}
 		void loadPost()
 		return () => {
 			alive = false
 		}
-	}, [route.params.slug])
+	}, [slug])
 
 	useEffect(() => {
 		if (!post) return
@@ -107,8 +108,25 @@ export default function ReadArticlePage() {
 
 	if (loading) {
 		return (
-			<View style={[styles.screen, styles.center]}>
-				<ActivityIndicator color={APP_COLORS.primary} />
+			<View
+				style={[styles.screen, { paddingTop: insets.top + 12, paddingHorizontal: 16, gap: 12 }]}
+				accessibilityLabel="Loading article"
+			>
+				<AppSkeleton shimmer width={40} height={40} borderRadius={20} />
+				<AppSkeleton shimmer width={90} height={12} borderRadius={4} />
+				<AppSkeleton shimmer width="95%" height={26} borderRadius={6} />
+				<AppSkeleton shimmer width="70%" height={26} borderRadius={6} />
+				<View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 6 }}>
+					<AppSkeleton shimmer width={40} height={40} borderRadius={20} />
+					<View style={{ gap: 6 }}>
+						<AppSkeleton shimmer width={130} height={12} borderRadius={4} />
+						<AppSkeleton shimmer width={90} height={10} borderRadius={4} />
+					</View>
+				</View>
+				<AppSkeleton shimmer width="100%" height={180} borderRadius={14} />
+				{[100, 96, 100, 88, 60].map((w, i) => (
+					<AppSkeleton shimmer key={i} width={`${w}%`} height={13} borderRadius={4} />
+				))}
 			</View>
 		)
 	}

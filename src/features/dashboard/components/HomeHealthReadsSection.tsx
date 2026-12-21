@@ -1,6 +1,6 @@
 // src/features/dashboard/components/HomeHealthReadsSection.tsx
 //
-// Patient Home "Health reads" ("1 · Home"): one section with Articles / Blogs / Podcasts tabs, each
+// Patient Home "Health reads" ("1 · Home"): one section with Articles / Blogs tabs, each
 // showing two rows from GET /api/blogs?content_type=… (72px tone tile — or the cover image — tag,
 // title, "author · N min read" / "Listen · N min"). Tabs load lazily and are cached until the page
 // refreshes. A row opens the article; podcasts open their media URL (no in-app player yet).
@@ -23,7 +23,6 @@ type NavigationProp = NativeStackNavigationProp<AppStackParamList>
 const TABS: { key: HealthReadType; label: string; empty: string }[] = [
 	{ key: 'article', label: 'Articles', empty: 'No articles yet.' },
 	{ key: 'blog', label: 'Blogs', empty: 'No blogs yet.' },
-	{ key: 'podcast', label: 'Podcasts', empty: 'No podcasts yet.' },
 ]
 
 type TabState = { status: 'loading' | 'ready' | 'error'; items: HealthRead[] }
@@ -76,12 +75,16 @@ function HomeHealthReadsSection({ refreshToken }: Props) {
 	}, [])
 
 	// Pull-to-refresh drops the cache; the active tab reloads right away.
-	useEffect(() => {
+	// Adjusted during render (not in an effect) so it does not cause a cascading render.
+	const [seenToken, setSeenToken] = useState(refreshToken)
+	if (seenToken !== refreshToken) {
+		setSeenToken(refreshToken)
 		setTabs({})
-	}, [refreshToken])
+	}
 
 	const current = tabs[tab]
 	useEffect(() => {
+		// eslint-disable-next-line react-hooks/set-state-in-effect
 		if (!current) void load(tab)
 	}, [current, tab, load])
 

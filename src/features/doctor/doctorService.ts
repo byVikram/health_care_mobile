@@ -7,7 +7,7 @@ import { DoctorSearchResponse } from '../../types/doctor-search'
 import { DoctorDetailResponse } from '../../types/doctor-detail'
 import { SpecialitiesResponse, SymptomsResponse } from '../../types/speciality'
 import { DoctorProfileApiResponse, DoctorProfileApiData } from '../../types/doctor-profile-api'
-import { DoctorProfile, DoctorDegree } from '../../types/doctor-profile'
+import { DoctorProfile } from '../../types/doctor-profile'
 
 export interface TimeSlot {
 	id?: string | number
@@ -72,6 +72,8 @@ export interface DoctorSearchParams {
 	gender?: 'female' | 'male'
 	available_today?: boolean
 	min_experience?: number
+	/** Spoken languages, comma separated: 'Hindi,Kannada'. */
+	language?: string
 	/** Fee bands in rupees, comma separated: '0-499,1001-'. */
 	fee_range?: string
 	/** A signed-in doctor's own listing is left out (the refer list: a doctor cannot refer to themselves). */
@@ -476,11 +478,11 @@ export interface SlotOverridePayload {
 export interface SlotOverrideBatchPayload {
 	hospital_id?: string | number | null
 	date: string
-	slots: Array<{
+	slots: {
 		start_time: string
 		end_time: string
 		is_blocked: boolean
-	}>
+	}[]
 	appointment_mode?: 'clinic_visit' | 'video_call'
 	reason?: string
 }
@@ -629,12 +631,12 @@ export interface DoctorAvailabilityUpdatePayload {
 	hospital_id: number | string
 	day_of_week: number
 	appointment_mode: 'clinic_visit' | 'video_call'
-	slots: Array<{
+	slots: {
 		start_time: string
 		end_time: string
 		slot_duration: number
 		buffer_time: number
-	}>
+	}[]
 	is_active: boolean
 }
 

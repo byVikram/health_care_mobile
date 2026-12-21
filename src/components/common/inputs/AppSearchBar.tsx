@@ -73,6 +73,8 @@ export interface AppSearchBarProps {
 	autoFocus?: boolean
 	editable?: boolean
 	style?: StyleProp<ViewStyle>
+	/** Fires when the input gains / loses focus (e.g. to collapse the screen's tiles while the user searches). */
+	onFocusChange?: (focused: boolean) => void
 	inputProps?: Omit<TextInputProps, 'value' | 'onChangeText' | 'placeholder' | 'editable' | 'autoFocus'>
 	testID?: string
 	/** Lets the screen reach the input, e.g. to focus it on arrival. */
@@ -80,6 +82,7 @@ export interface AppSearchBarProps {
 }
 
 function RotatingHint({ hints, paused }: { hints: readonly string[]; paused: boolean }) {
+	// eslint-disable-next-line react-hooks/refs
 	const offset = useRef(new Animated.Value(0)).current
 	const step = useRef(0)
 	const [reduceMotion, setReduceMotion] = useState(false)
@@ -144,6 +147,7 @@ function RotatingHint({ hints, paused }: { hints: readonly string[]; paused: boo
 
 /** The mic icon; while listening it pulses and turns red, and for a moment after the text arrives it turns green. */
 function MicPulse({ active, done }: { active: boolean; done: boolean }) {
+	// eslint-disable-next-line react-hooks/refs
 	const scale = useRef(new Animated.Value(1)).current
 
 	useEffect(() => {
@@ -202,6 +206,7 @@ export default function AppSearchBar({
 	editable = true,
 	style,
 	inputProps,
+	onFocusChange,
 	testID,
 	inputRef,
 }: AppSearchBarProps) {
@@ -272,8 +277,14 @@ export default function AppSearchBar({
 					value={shownValue}
 					onChangeText={onChangeText}
 					onSubmitEditing={onSubmit}
-					onFocus={() => setFocused(true)}
-					onBlur={() => setFocused(false)}
+					onFocus={() => {
+						setFocused(true)
+						onFocusChange?.(true)
+					}}
+					onBlur={() => {
+						setFocused(false)
+						onFocusChange?.(false)
+					}}
 					placeholder={showHints ? undefined : inputPrompt}
 					placeholderTextColor={APP_COLORS.inkMuted}
 					editable={canEdit && !speech.active}

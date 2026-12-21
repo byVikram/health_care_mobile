@@ -53,6 +53,7 @@ export type {
 export { AppPatientRow } from './booking/AppPatientRow'
 export type { AppPatientRowProps } from './booking/AppPatientRow'
 export { AppSegmentedControl } from './inputs/AppSegmentedControl'
+export { AppSlidingTabs } from './inputs/AppSlidingTabs'
 export { AppQuantityStepper } from './inputs/AppQuantityStepper'
 export type { AppQuantityStepperProps } from './inputs/AppQuantityStepper'
 export type { AppSegmentedControlProps, AppSegmentedOption } from './inputs/AppSegmentedControl'

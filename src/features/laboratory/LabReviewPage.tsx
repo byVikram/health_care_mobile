@@ -7,10 +7,9 @@
 // "Pay" opens the Payment screen with the method picked here.
 
 import React, { useEffect, useMemo, useState } from 'react'
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useNavigation } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
-import { MaterialCommunityIcons } from '@expo/vector-icons'
 import {
 	AppBillSummary,
 	AppButton,
@@ -140,7 +139,7 @@ export default function LabReviewPage() {
 				variant="bar"
 				solid
 				title="Review & book"
-				subtitle={isHome ? 'Lab tests · home sample collection' : 'Lab tests · in-clinic visit'}
+				subtitle={isHome ? 'Lab tests · home sample collection' : 'Lab tests · lab collection'}
 				onBack={() => navigation.goBack()}
 				backAccessibilityLabel="Back"
 			/>
