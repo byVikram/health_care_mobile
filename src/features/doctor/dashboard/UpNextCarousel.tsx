@@ -21,6 +21,7 @@ import {
 	minutesUntilStart,
 } from '../scheduleUtils'
 import type { Appointment } from '../../../types/appointment'
+import { drName } from '../../referrals/referralService'
 
 const ARROW = 'M9 6l6 6-6 6'
 
@@ -171,6 +172,14 @@ function UpNextCard({
 						</View>
 						<AppTag label={humanizeStatus(label)} tone={chipTone(label)} />
 					</View>
+					{!!apt.referral?.referring_doctor?.name && (
+						<View style={styles.referred}>
+							<AppPathIcon d={REFER_ICON} size={14} strokeWidth={2.2} color={APP_COLORS.primary} />
+							<Text style={styles.referredText} numberOfLines={2}>
+								{`Referred by ${drName(apt.referral.referring_doctor.name)}`}
+							</Text>
+						</View>
+					)}
 					{!!reason && (
 						<View style={styles.reason}>
 							<Text style={styles.reasonLabel}>REASON FOR VISIT</Text>
@@ -203,7 +212,19 @@ function UpNextCard({
 	)
 }
 
+const REFER_ICON = 'M7 7h11l-3-3M17 17H6l3 3'
+
 const styles = StyleSheet.create({
+	referred: {
+		flexDirection: 'row',
+		alignItems: 'center',
+		gap: 6,
+		paddingHorizontal: 10,
+		paddingVertical: 7,
+		borderRadius: 10,
+		backgroundColor: APP_COLORS.mint,
+	},
+	referredText: { flex: 1, fontSize: 13, lineHeight: 18, fontWeight: '800', color: APP_COLORS.primary },
 	card: {
 		borderRadius: 14,
 		borderWidth: 1.5,

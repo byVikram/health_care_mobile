@@ -120,6 +120,7 @@ export const API_ENDPOINTS = {
 	},
 	REFERRALS: {
 		CREATE: `${BASE_URL}/api/referrals`,
+		PENDING: `${BASE_URL}/api/referrals/pending`,
 		SENT: `${BASE_URL}/api/referrals/sent`,
 		RECEIVED: `${BASE_URL}/api/referrals/received`,
 		DETAIL: (id: string) => `${BASE_URL}/api/referrals/${id}`,
@@ -172,7 +173,8 @@ export const API_ENDPOINTS = {
 		BOOKINGS: `${BASE_URL}/api/patients/me/bookings`,
 		// Bookings tab, "Needs your action": what the doctor prescribed and is not ordered yet (the list, and one booking's)
 		PRESCRIPTION_ACTIONS: `${BASE_URL}/api/patients/me/prescription-actions`,
-		PRESCRIPTION_ACTION: (appointmentId: string) => `${BASE_URL}/api/patients/me/prescription-actions/${appointmentId}`,
+		PRESCRIPTION_ACTION: (appointmentId: string) =>
+			`${BASE_URL}/api/patients/me/prescription-actions/${appointmentId}`,
 	},
 	// Medicines through LabStack: the consultation's medicine search (any signed-in user; at least 3 characters)
 	PHARMACY: {

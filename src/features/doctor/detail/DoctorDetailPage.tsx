@@ -39,6 +39,7 @@ import { isPatientRole } from '../../../constants/constants'
 import { useAuth } from '../../../context/AuthContext'
 import { DoctorDetailData } from '../../../types/doctor-detail'
 import { ROUTES } from '../../../navigation/routes'
+import { getPendingReferrals, type PendingReferral } from '../../referrals/referralService'
 import type { AppStackParamList } from '../../../navigation/types'
 import { formatDateForApi } from '../../../utils/date'
 import { capitalize } from '../../../utils/formatters'
@@ -193,6 +194,46 @@ export default function DoctorDetailPage() {
 		}
 	}, [route.params?.id, role])
 
+	// The open referrals made to this doctor (for the patient or a family member), so booking can say "Referred by Dr. X" and tag the
+	// right visit. null until known; a failure just means none are shown (the server links an open referral on its own).
+	const [referrals, setReferrals] = useState<PendingReferral[] | null>(null)
+	React.useEffect(() => {
+		const doctorId = route.params?.id
+		let active = true
+		const loadReferrals = async () => {
+			let mine: PendingReferral[] = []
+			if (doctorId && isPatientRole(role)) {
+				try {
+					mine = (await getPendingReferrals()).filter((r) => r.referred_doctor.id === doctorId)
+				} catch {
+					mine = []
+				}
+			}
+			if (active) setReferrals(mine)
+		}
+		void loadReferrals()
+		return () => {
+			active = false
+		}
+	}, [route.params?.id, role])
+
+	// A referral notification or row opens booking at once: the profile is only the loader (the booking step needs this doctor's data).
+	const bookNow = route.params?.bookNow
+	const autoBooked = useRef(false)
+	React.useEffect(() => {
+		if (!bookNow || autoBooked.current || !doctor || referrals === null) return
+		autoBooked.current = true
+		const primary = doctor.hospitals?.find((h) => h.is_primary) || doctor.hospitals?.[0]
+		navigation.navigate(ROUTES.STACK.DOCTOR_BOOK_SLOT, {
+			doctor,
+			hospitalId: primary?.hospital.id,
+			hospitalSelected: false,
+			mode: 'clinic',
+			referralId,
+			referrals,
+		})
+	}, [bookNow, doctor, referrals, referralId, navigation])
+
 	// Today's availability for every clinic -> real "Available today" badge,
 	// "Next available" card and each clinic's NEXT SLOT pill.
 	React.useEffect(() => {
@@ -242,6 +283,7 @@ export default function DoctorDetailPage() {
 			hospitalSelected: !!hospitalId,
 			mode,
 			referralId,
+			referrals: referrals ?? [],
 		})
 	}
 
@@ -341,8 +383,10 @@ export default function DoctorDetailPage() {
 
 	const areasOfExpertise = doctor.additionalDetail?.areas_of_expertise || []
 	const treatments = doctor.additionalDetail?.treatments || []
-	const visibleExpertise = expertiseExpanded ? areasOfExpertise : areasOfExpertise.slice(0, TREATMENTS_COLLAPSED_COUNT)
-	const visibleTreatments =treatmentsExpanded ? treatments : treatments.slice(0, TREATMENTS_COLLAPSED_COUNT)
+	const visibleExpertise = expertiseExpanded
+		? areasOfExpertise
+		: areasOfExpertise.slice(0, TREATMENTS_COLLAPSED_COUNT)
+	const visibleTreatments = treatmentsExpanded ? treatments : treatments.slice(0, TREATMENTS_COLLAPSED_COUNT)
 
 	const achievements = doctor.achievements || []
 

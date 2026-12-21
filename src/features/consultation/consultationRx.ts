@@ -25,7 +25,8 @@ export type RxMedicine = {
 	duration: string
 }
 
-export type RxReferral = { doctor: FavouriteDoctorListItem; note: string }
+/** `sent`: the referral is already made on the server (the other doctor and the patient know), so it can no longer be changed or removed here. */
+export type RxReferral = { doctor: FavouriteDoctorListItem; note: string; sent?: boolean }
 
 export const RX_TIMES: { id: RxTime; label: string }[] = [
 	{ id: 'm', label: 'Morning' },

@@ -36,6 +36,8 @@ type Props = {
 	reason?: string | null
 	/** Why it came back to the doctor (a patient's reschedule request): title + reason. */
 	statusNote?: { title: string; reason: string } | null
+	/** Another doctor referred this patient ("Dr. Meena Rao"), with the referring doctor's note when there is one. */
+	referredBy?: { name: string; notes?: string | null } | null
 	/** The patient marked their symptoms severe. */
 	flag: boolean
 	busy?: boolean
@@ -54,6 +56,7 @@ export function BookingRequestCard({
 	fee,
 	reason,
 	statusNote,
+	referredBy,
 	flag,
 	busy,
 	onAccept,
@@ -208,6 +211,15 @@ export function BookingRequestCard({
 				<Text style={styles.fee}>{fee}</Text>
 			</View>
 
+			{!!referredBy && (
+				<View style={styles.referred} accessibilityLabel={`Referred by ${referredBy.name}`}>
+					<MaterialCommunityIcons name="swap-horizontal" size={14} color={APP_COLORS.primary} />
+					<Text style={styles.referredText} numberOfLines={2}>
+						<Text style={{ fontWeight: '800' }}>{`Referred by ${referredBy.name}`}</Text>
+						{referredBy.notes ? ` · ${referredBy.notes}` : ''}
+					</Text>
+				</View>
+			)}
 			{!!reason && (
 				<Text style={styles.reason}>
 					<Text style={{ fontWeight: '800' }}>Reason · </Text>
@@ -281,6 +293,16 @@ const styles = StyleSheet.create({
 	slotText: { flex: 1, minWidth: 0, fontSize: 14, lineHeight: 20, fontWeight: '700', color: APP_COLORS.ink },
 	fee: { fontSize: 12, lineHeight: 16, fontWeight: '600', color: APP_COLORS.inkMuted },
 	reason: { fontSize: 13, lineHeight: 19, color: APP_COLORS.ink },
+	referred: {
+		flexDirection: 'row',
+		alignItems: 'flex-start',
+		gap: 6,
+		paddingHorizontal: 10,
+		paddingVertical: 8,
+		borderRadius: 10,
+		backgroundColor: APP_COLORS.mint,
+	},
+	referredText: { flex: 1, fontSize: 12, lineHeight: 17, color: APP_COLORS.ink },
 	flag: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10, backgroundColor: APP_COLORS.dangerBg },
 	flagText: { fontSize: 12, lineHeight: 16, fontWeight: '700', color: APP_COLORS.danger },
 })

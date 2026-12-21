@@ -6,8 +6,9 @@
 //   slotLabel     a quiet strip with the slot being given up ("Today, Thu 25 Sep, 4:00 PM · In-clinic"); the patient's name is not
 //                 repeated, the appointment or request the sheet was opened from is right behind it
 //   reasons       "Select a reason" + an optional message to the patient (the reason sent is the picked one, then the message)
-//   pickDoctor    search, speciality chips and every doctor (the doctor's saved ones first, the rest loaded a page at a time as the
-//                 list is scrolled), a note for the doctor; the confirm button names the picked doctor
+//   pickDoctor    search, speciality chips and the doctor's saved doctors only, until they search or pick a speciality: then the
+//                 matching saved ones first and the rest loaded a page at a time as the list is scrolled; a note for the doctor;
+//                 the confirm button names the picked doctor
 //   notice        a plain explanation of what happens next
 //   keepLabel     a second, outline button that closes the sheet ("Keep appointment")
 // It ends the way every sheet that runs a call ends (useSheetOutcome): `onConfirm` makes the call and returns how it went, the button
@@ -230,18 +231,21 @@ export function DoctorActionSheet({
 				{!!notice && <SheetNote tone="info" text={notice} />}
 
 				{pickDoctor &&
-					(list.searching && shown.length === 0 ? (
+					((list.searching || list.favouritesLoading) && shown.length === 0 ? (
 						<ActivityIndicator color={APP_COLORS.primary} />
 					) : shown.length === 0 ? (
 						<Text style={styles.empty}>
 							{list.loadFailed
 								? 'Couldn’t load doctors. Check your connection and try again.'
-								: list.query.trim()
+								: list.browsing
 									? 'No doctors found.'
-									: 'No doctors to show yet.'}
+									: 'You have no saved doctors yet. Search for the doctor to refer to.'}
 						</Text>
 					) : (
 						<View style={{ gap: 8 }}>
+							{!list.browsing && (
+								<Text style={styles.empty}>Your saved doctors. Search to find others.</Text>
+							)}
 							{shown.map((d) => {
 								const saved = list.isFavourite(d.id)
 								const tone = toneForString(d.specialities[0] ?? d.name)
