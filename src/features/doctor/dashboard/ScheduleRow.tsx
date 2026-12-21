@@ -34,6 +34,8 @@ type Props = {
 	video: boolean
 	/** The line under the name, already put together: "Not arrived · 1h 30m late". */
 	detail: string
+	/** The doctor who referred this patient ("Dr. Meena Rao"): shown under the detail so the visit reads as a referral at a glance. */
+	referredBy?: string | null
 	action?: RowAction
 	chip?: RowChip
 	/** A visit that is over (seen / cancelled / no-show): the name is muted. */
@@ -51,6 +53,7 @@ export function ScheduleRow({
 	name,
 	video,
 	detail,
+	referredBy,
 	action,
 	chip,
 	muted,
@@ -81,6 +84,14 @@ export function ScheduleRow({
 							{detail}
 						</Text>
 					</View>
+					{!!referredBy && (
+						<View style={styles.detailRow}>
+							<MaterialCommunityIcons name="swap-horizontal" size={15} color={APP_COLORS.primary} />
+							<Text numberOfLines={1} style={styles.referred}>
+								{`Referred by ${referredBy}`}
+							</Text>
+						</View>
+					)}
 				</View>
 			</TouchableOpacity>
 			{!!chip && <AppTag label={chip.text} bg={chip.bg} ink={chip.fg} shape="pill" style={styles.chip} />}
@@ -170,6 +181,7 @@ const styles = StyleSheet.create({
 	nameMuted: { color: APP_COLORS.inkMuted },
 	detailRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
 	detail: { flexShrink: 1, fontSize: 13, lineHeight: 18, color: APP_COLORS.inkMuted },
+	referred: { flexShrink: 1, fontSize: 13, lineHeight: 18, fontWeight: '700', color: APP_COLORS.primary },
 	chip: { flexShrink: 0, maxWidth: 130 },
 	action: { width: 72, flexShrink: 0, alignItems: 'center', gap: 3, paddingVertical: 6 },
 	caption: { fontSize: 12, lineHeight: 16, fontWeight: '800' },

@@ -4,6 +4,7 @@ import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/nativ
 import type { NavigationProp, RouteProp } from '@react-navigation/native'
 import {
 	AppAvatar,
+	AppInfoBanner,
 	AppButton,
 	AppFamilyMemberSheet,
 	type FamilyMemberDraft,
@@ -21,6 +22,7 @@ import {
 	SlotChipGrid,
 } from '../../../components/common'
 import { useFamilyMembers } from '../../../hooks/useFamilyMembers'
+import { drName } from '../../referrals/referralService'
 import { useBookingRestriction } from '../../appointment/useBookingRestriction'
 import BookingRestrictedBanner from '../../appointment/components/BookingRestrictedBanner'
 import { ROUTES } from '../../../navigation/routes'
@@ -66,7 +68,7 @@ const VIDEO_BOOKING_ENABLED = false
 export default function BookSlotPage() {
 	const navigation = useNavigation<NavigationProp<AppStackParamList>>()
 	const route = useRoute<RouteProp<AppStackParamList, typeof ROUTES.STACK.DOCTOR_BOOK_SLOT>>()
-	const { doctor, referralId } = route.params
+	const { doctor, referralId, referrals } = route.params
 
 	const hospitals = doctor.hospitals || []
 	const primary = hospitals.find((h) => h.is_primary) || hospitals[0]
@@ -75,7 +77,9 @@ export default function BookSlotPage() {
 	const clinicLocked = !!route.params.hospitalSelected || hospitals.length <= 1
 
 	// Video visits cannot be booked yet (VIDEO_BOOKING_ENABLED), so a booking always starts as an in-clinic one.
-	const [mode, setMode] = useState<AppointmentModeKey>(VIDEO_BOOKING_ENABLED ? route.params.mode || 'clinic' : 'clinic')
+	const [mode, setMode] = useState<AppointmentModeKey>(
+		VIDEO_BOOKING_ENABLED ? route.params.mode || 'clinic' : 'clinic'
+	)
 	const [selectedHospital, setSelectedHospital] = useState<string | null>(
 		route.params.hospitalId || primary?.hospital.id || null
 	)
@@ -92,7 +96,11 @@ export default function BookSlotPage() {
 	const { members, addFromDraft } = useFamilyMembers()
 	// Online booking is paused after repeated no-shows: warn here and disable Continue (the server enforces it too).
 	const { restricted, message: restrictedMessage } = useBookingRestriction()
-	const [patientKey, setPatientKey] = useState('self')
+	// Coming from a referral (notification or "Needs your action"): the person it was made for is already selected.
+	const [patientKey, setPatientKey] = useState(() => {
+		const referred = referrals?.find((r) => r.id === referralId)
+		return referred?.patient.is_family_member ? referred.patient.id : 'self'
+	})
 	const [patientSheetVisible, setPatientSheetVisible] = useState(false)
 
 	const hospitalEntry = hospitals.find((h) => h.hospital.id === selectedHospital) || primary
@@ -189,6 +197,8 @@ export default function BookSlotPage() {
 	const fee = mode === 'video' ? videoFee : clinicFee
 	const days = nextDays(BOOKING_WINDOW_DAYS)
 	const patient = members.find((m) => m.key === patientKey) || members[0]
+	// The open referral to this doctor for the person being booked (never a family member's for the account holder, or the other way).
+	const referral = referrals?.find((r) => (patient?.id ? r.patient.id === patient.id : !r.patient.is_family_member))
 
 	const specialityText = (doctor.specialities || []).filter(Boolean)[0] || ''
 	const years = doctor.details?.experience_years
@@ -261,7 +271,8 @@ export default function BookSlotPage() {
 				appointmentMode: mode === 'clinic' ? 'offline' : 'online',
 				consultationTypeLabel: mode === 'clinic' ? 'Clinic Visit' : 'Video Call',
 				fee,
-				referralId,
+				// Which referral this visit fulfils follows who it is for; the server also links the person's open referral by itself.
+				referralId: referral?.id ?? (referrals ? undefined : referralId),
 				patientId: patient.id,
 				patientName: patient.name,
 				patientRelation: patient.relation,
@@ -302,6 +313,20 @@ export default function BookSlotPage() {
 
 			{restricted && <BookingRestrictedBanner message={restrictedMessage} />}
 
+			{!!referral && (
+				<View style={styles.referredBanner}>
+					<AppInfoBanner
+						tone="info"
+						title={`Referred by ${drName(referral.referring_doctor.name)}`}
+						subtitle={
+							referral.patient.is_family_member
+								? `This visit is for ${referral.patient.name}'s referral.`
+								: 'This visit is linked to your referral.'
+						}
+					/>
+				</View>
+			)}
+
 			<ScrollView
 				style={{ flex: 1 }}
 				contentContainerStyle={{ paddingBottom: 8 }}
@@ -321,7 +346,9 @@ export default function BookSlotPage() {
 							},
 							{
 								value: 'video',
-								label: VIDEO_BOOKING_ENABLED ? `Video${videoFee ? ` · ${formatInr(videoFee)}` : ''}` : 'Video · Coming soon',
+								label: VIDEO_BOOKING_ENABLED
+									? `Video${videoFee ? ` · ${formatInr(videoFee)}` : ''}`
+									: 'Video · Coming soon',
 								icon: 'video-outline',
 								disabled: !VIDEO_BOOKING_ENABLED || !videoFee,
 							},
@@ -344,7 +371,9 @@ export default function BookSlotPage() {
 								<AppTypography style={styles.clinicName}>{hospitalEntry.hospital.name}</AppTypography>
 								<AppTypography style={styles.muted13} numberOfLines={2}>
 									{(hospitalEntry.hospital.address || '') +
-										(hospitalEntry.hospital.distance ? ` · ${hospitalEntry.hospital.distance} km` : '')}
+										(hospitalEntry.hospital.distance
+											? ` · ${hospitalEntry.hospital.distance} km`
+											: '')}
 								</AppTypography>
 							</View>
 							<AppIconButton
@@ -397,7 +426,14 @@ export default function BookSlotPage() {
 											size={36}
 											iconSize={16}
 											accessibilityLabel={`Directions to ${h.hospital.name}`}
-											onPress={() => openDirections(h.hospital.latitude, h.hospital.longitude, h.hospital.address, h.hospital.name)}
+											onPress={() =>
+												openDirections(
+													h.hospital.latitude,
+													h.hospital.longitude,
+													h.hospital.address,
+													h.hospital.name
+												)
+											}
 										/>
 										<AppRadio checked={on} />
 									</Pressable>
@@ -530,7 +566,7 @@ export default function BookSlotPage() {
 
 const styles = StyleSheet.create({
 	container: { flex: 1, backgroundColor: APP_COLORS.pageBg },
-
+	referredBanner: { paddingHorizontal: 16, paddingTop: 10 },
 
 	segmentWrap: {
 		backgroundColor: '#fff',

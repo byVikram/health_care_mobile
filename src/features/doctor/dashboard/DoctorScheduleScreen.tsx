@@ -62,7 +62,7 @@ import {
 	RESCHEDULE_REASONS,
 	type DoctorActionInput,
 } from '../components/DoctorActionSheet'
-import { createReferral, type Referral } from '../../referrals/referralService'
+import { createReferral, drName, type Referral } from '../../referrals/referralService'
 import { byDateTime, fetchWaitingRequests } from '../waitingRequests'
 import { clinicTodayIso, dateLabelOf, effectiveStatusLabel, formatMinutes, formatTime12h, humanizeStatus, isAccepted, isCompletedAppt, isPending, isRequestLike, isNoShowAppt, isRescheduleNeeded, isUrgentRequest, isVideoMode, MON_SHORT, minutesUntilStart, NO_SHOW_SOURCE_STATUSES, noShowWindow, rowStatusTone, statusLabelOf, toApiDate } from '../scheduleUtils'
 import type { Appointment } from '../../../types/appointment'
@@ -862,6 +862,7 @@ export function DoctorScheduleScreen() {
 				name={apt.patient?.name ?? 'Patient'}
 				video={video}
 				detail={detail}
+				referredBy={apt.referral?.referring_doctor?.name ? drName(apt.referral.referring_doctor.name) : null}
 				action={action}
 				chip={chip}
 				muted={done || noShow || !!outcome}

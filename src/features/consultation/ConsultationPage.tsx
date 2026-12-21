@@ -38,8 +38,9 @@ import { Asset } from 'expo-asset'
 import * as FileSystem from 'expo-file-system/legacy'
 import Toast from 'react-native-toast-message'
 
-import { AppSkeleton, AppSoftCard, ConsultationNotesImage } from '../../components/common'
-import type { SheetResult } from '../../components/common/booking/useSheetOutcome'
+import { AppInfoBanner, AppSkeleton, AppSoftCard, ConsultationNotesImage } from '../../components/common'
+import { createReferral, drName } from '../referrals/referralService'
+import { sheetErrorMessage, type SheetResult } from '../../components/common/booking/useSheetOutcome'
 import { APP_COLORS } from '../../config/theme'
 import { ROUTES } from '../../navigation/routes'
 import ApiService, { showStatusModal } from '../../services/apiService'
@@ -1102,6 +1103,15 @@ function DoctorConsultation() {
 
 				{showToday && !showPreview && (
 					<View style={styles.stack}>
+						{!!appointment?.referral?.referring_doctor?.name && (
+							<AppInfoBanner
+								tone="info"
+								title={`Referred by ${drName(appointment.referral.referring_doctor.name)}`}
+								subtitle={
+									appointment.referral.notes || 'This patient was referred to you for this visit.'
+								}
+							/>
+						)}
 						{!locked && (
 							<VisitOverview
 								reasonText={reasonText}
@@ -1374,13 +1384,31 @@ function DoctorConsultation() {
 				title="Refer to another doctor"
 				subtitle="Choose who should see the patient."
 				pickDoctor
-				notice="Added to today’s prescription as a line of text. Nothing is booked for the patient."
+				notice="Sent to the patient and the other doctor now, and added to the prescription."
 				confirmLabel="Select a doctor"
 				pickedConfirmLabel={(d) => `Refer to ${d.name}`}
-				successTitle={(d) => (d ? `${d.name} added to the prescription` : 'Referral added')}
+				successTitle={(d) => (d ? `Referred to ${d.name}` : 'Referral sent')}
 				onConfirm={async ({ message, doctor }): Promise<SheetResult> => {
 					if (!doctor) return { ok: false, error: 'Pick a doctor first.' }
-					setReferral({ doctor, note: message })
+					if (!appointmentId) return { ok: false, error: 'This visit could not be found. Please try again.' }
+					// The referral is made now (the same request as the Schedule's Refer): the patient is told, and the other doctor sees
+					// who referred. A failure is shown in the sheet, so the doctor knows it was not sent.
+					try {
+						await createReferral({
+							appointment_id: appointmentId,
+							referred_doctor_id: doctor.id,
+							notes: message || undefined,
+						})
+					} catch (err: any) {
+						// 409: this visit is already referred to that doctor: carry on with it.
+						if (err?.response?.status !== 409) {
+							return {
+								ok: false,
+								error: sheetErrorMessage(err, 'Failed to send the referral. Please try again.'),
+							}
+						}
+					}
+					setReferral({ doctor, note: message, sent: true })
 					return { ok: true }
 				}}
 				onClose={() => setReferOpen(false)}

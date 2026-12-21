@@ -23,6 +23,7 @@ import {
 import { AutoConfirmCard } from './AutoConfirmCard'
 import { BookingRequestCard } from './BookingRequestCard'
 import type { Appointment } from '../../../types/appointment'
+import { drName } from '../../referrals/referralService'
 
 // The tip is shown until it is closed or a card is swiped, once per app session.
 let tipGone = false
@@ -126,6 +127,11 @@ export function BookingRequestsView({
 						fee={feeOf(apt)}
 						reason={apt.symptoms || apt.pre_intake?.symptoms || apt.reason}
 						statusNote={statusReasonCopy(apt)}
+						referredBy={
+							apt.referral?.referring_doctor?.name
+								? { name: drName(apt.referral.referring_doctor.name), notes: apt.referral.notes }
+								: null
+						}
 						flag={isUrgentRequest(apt)}
 						busy={busyId === apt.id}
 						onAccept={() => onAccept(apt)}

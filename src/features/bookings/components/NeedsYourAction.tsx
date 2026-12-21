@@ -12,12 +12,14 @@ import { AppIconTile, AppPathIcon } from '../../../components/common'
 import { APP_COLORS, TONES, type ToneKey } from '../../../config/theme'
 import type { PrescriptionAction } from '../../../services/prescriptionActionsService'
 import type { BookingsCategoryFilter } from '../../../services/bookingsService'
+import { drName, type PendingReferral } from '../../referrals/referralService'
 
 const LAB_ICON = 'M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3M7.5 15h9'
 const PHARMACY_ICON = 'M10.5 20.5a4.95 4.95 0 0 1-7-7l6-6a4.95 4.95 0 0 1 7 7zM8.5 8.5l7 7'
 const CHEVRON = 'M9 6l6 6-6 6'
 const CHEVRON_DOWN = 'M6 9l6 6 6-6'
 const CHEVRON_UP = 'M6 15l6-6 6 6'
+const REFER_ICON = 'M7 7h11l-3-3M17 17H6l3 3'
 const DOCUMENT = 'M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5'
 
 export type NeedsActionKind = 'lab' | 'medicine'
@@ -70,14 +72,26 @@ type Props = {
 	busyKey: string | null
 	onOrder: (action: PrescriptionAction, kind: NeedsActionKind) => void
 	onViewRx: (action: PrescriptionAction) => void
+	/** Open referrals (a doctor sent the patient or a family member to another doctor): a tap opens booking with that doctor. */
+	referrals?: PendingReferral[]
+	onOpenReferral?: (referral: PendingReferral) => void
 }
 
-export function NeedsYourAction({ actions, category, busyKey, onOrder, onViewRx }: Props) {
+export function NeedsYourAction({
+	actions,
+	category,
+	busyKey,
+	onOrder,
+	onViewRx,
+	referrals = [],
+	onOpenReferral,
+}: Props) {
 	const [expanded, setExpanded] = useState(false)
 	const visible = actions
 		.map((action) => ({ action, rows: rowsOf(action, category) }))
 		.filter((v) => v.rows.length > 0)
-	if (visible.length === 0) return null
+	const shownReferrals = category === 'all' || category === 'doctor' ? referrals : []
+	if (visible.length === 0 && shownReferrals.length === 0) return null
 	const shown = expanded ? visible : visible.slice(0, COLLAPSED_VISITS)
 
 	return (
@@ -85,6 +99,37 @@ export function NeedsYourAction({ actions, category, busyKey, onOrder, onViewRx 
 			<Text style={styles.title} accessibilityRole="header">
 				NEEDS YOUR ACTION
 			</Text>
+			{shownReferrals.map((r) => (
+				<View key={r.id} style={styles.card}>
+					<Pressable
+						style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+						onPress={() => onOpenReferral?.(r)}
+						disabled={!!busyKey}
+						accessibilityRole="button"
+						accessibilityLabel={`Book ${drName(r.referred_doctor.name)}. Referred by ${drName(r.referring_doctor.name)}${
+							r.patient.is_family_member ? ` for ${r.patient.name}` : ''
+						}`}
+					>
+						<AppIconTile size={40} radius={12} tone="mint">
+							<AppPathIcon d={REFER_ICON} size={20} strokeWidth={2} color={TONES.mint.ink} />
+						</AppIconTile>
+						<View style={styles.rowText}>
+							<Text style={styles.rowTitle} numberOfLines={1}>
+								{`Book ${drName(r.referred_doctor.name)}`}
+							</Text>
+							<Text style={styles.rowItems} numberOfLines={1}>
+								{`Referred by ${drName(r.referring_doctor.name)}${
+									r.patient.is_family_member ? ` · for ${r.patient.name}` : ''
+								}`}
+							</Text>
+						</View>
+						<View style={styles.chip}>
+							<Text style={styles.chipText}>Referral</Text>
+						</View>
+						<AppPathIcon d={CHEVRON} size={18} strokeWidth={2.2} color={APP_COLORS.inkMuted} />
+					</Pressable>
+				</View>
+			))}
 			{shown.map(({ action, rows }) => (
 				<View key={action.appointment_id} style={styles.card}>
 					{rows.map((row, index) => {
