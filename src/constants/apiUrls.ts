@@ -43,6 +43,7 @@ export const API_ENDPOINTS = {
 		DETAIL: (id: string) => `${BASE_URL}/api/doctors/${id}`,
 		AVAILABILITY: `${BASE_URL}/api/doctors/availability`,
 		OVERRIDES: `${BASE_URL}/api/doctors/availability/overrides`,
+		OVERRIDES_PREVIEW: `${BASE_URL}/api/doctors/availability/overrides/preview`,
 		OVERRIDE_BY_ID: (id: string | number) => `${BASE_URL}/api/doctors/availability/overrides/${id}`,
 		HOSPITALS: `${BASE_URL}/api/doctors/hospitals`,
 		/** The signed-in doctor's clinics with today's hours + patient counts (clinic switcher). */
