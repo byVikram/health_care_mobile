@@ -11,7 +11,8 @@
     "lint": "eslint src",
     "format": "prettier --write \"src/**/*.{ts,tsx}\"",
     "format:check": "prettier --check \"src/**/*.{ts,tsx}\"",
-    "prepare": "husky"
+    "prepare": "husky",
+    "postinstall": "patch-package"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.1.1",
@@ -25,7 +26,7 @@
     "@react-navigation/native": "^7.2.2",
     "@react-navigation/native-stack": "^7.14.10",
     "axios": "^1.14.0",
-    "expo": "^58.0.26",
+    "expo": "~58.1.0",
     "expo-application": "~58.1.2",
     "expo-asset": "~58.0.21",
     "expo-audio": "~58.0.12",
@@ -38,12 +39,12 @@
     "expo-file-system": "~58.0.14",
     "expo-font": "~58.0.12",
     "expo-image-picker": "~58.0.10",
-    "expo-location": "~58.0.22",
-    "expo-notifications": "~58.1.9",
+    "expo-location": "~58.0.23",
+    "expo-notifications": "~58.1.10",
     "expo-screen-capture": "~58.0.6",
     "expo-secure-store": "~58.0.3",
-    "expo-speech-recognition": "^3.1.2",
-    "expo-splash-screen": "~58.0.14",
+    "expo-speech-recognition": "^58.1.0",
+    "expo-splash-screen": "~58.0.15",
     "expo-status-bar": "~58.0.5",
     "expo-video": "~58.0.14",
     "react": "19.3.0",
@@ -75,6 +76,7 @@
     "eslint-config-expo": "^58.0.4",
     "husky": "^9.1.7",
     "lint-staged": "^17.6.0",
+    "patch-package": "^8.0.1",
     "prettier": "^3.9.10",
     "react-native-svg-transformer": "^1.5.3",
     "typescript": "~6.0.3"
