@@ -13,8 +13,10 @@ import { useNavigation, useRoute, type RouteProp } from '@react-navigation/nativ
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import Toast from 'react-native-toast-message'
 import { AppConfirmSheet, AppFormCard, AppSaveFooter, AppSegmentedControl, AppToggle } from '../../../components/common'
+import { VIDEO_CONSULTATION_ENABLED } from '../../../config/features'
 import { APP_COLORS } from '../../../config/theme'
 import { useAuth } from '../../../context/AuthContext'
+import { apiErrorMessage } from '../../ancillary/patient/useVisitPatientAddress'
 import { ROUTES } from '../../../navigation/routes'
 import type { AppStackParamList } from '../../../navigation/types'
 import {
@@ -310,7 +312,7 @@ function DoctorAvailabilityPage() {
 			showStatusModal({
 				status: 'error',
 				title: "Couldn't update availability",
-				description: e instanceof Error ? e.message : 'Please try again.',
+				description: apiErrorMessage(e) || 'Please try again.',
 				submitText: 'OK',
 			})
 		} finally {
@@ -453,12 +455,15 @@ function DoctorAvailabilityPage() {
 				week && (
 					<>
 						<View style={styles.placeCard}>
-							<AppSegmentedControl
-								options={MODE_OPTIONS}
-								value={mode}
-								onChange={setMode}
-								accessibilityLabel="Appointment type"
-							/>
+							{/* video calls are switched off: only clinic hours are edited, saved video hours stay as they are */}
+							{VIDEO_CONSULTATION_ENABLED && (
+								<AppSegmentedControl
+									options={MODE_OPTIONS}
+									value={mode}
+									onChange={setMode}
+									accessibilityLabel="Appointment type"
+								/>
+							)}
 							<Text style={[styles.eyebrow, mode === 'video' && styles.placeOff]}>SCHEDULE FOR</Text>
 							<TouchableOpacity
 								style={[styles.placeRow, mode === 'video' && styles.placeRowOff]}

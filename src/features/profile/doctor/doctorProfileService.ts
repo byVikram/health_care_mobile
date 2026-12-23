@@ -377,8 +377,9 @@ export const fetchDoctorOverrides = async (): Promise<DoctorOverrideRow[]> => {
 	return res.data.data ?? []
 }
 
+/** The screen shows the server's message itself (e.g. 409: a booking arrived after the preview). */
 export const createDoctorOverride = async (payload: Record<string, unknown>) => {
-	await ApiService.post(API_ENDPOINTS.DOCTORS.OVERRIDES, payload)
+	await ApiService.post(API_ENDPOINTS.DOCTORS.OVERRIDES, payload, { skipGlobalError: true })
 }
 
 export type OverridePreviewItem = {

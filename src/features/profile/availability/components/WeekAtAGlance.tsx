@@ -1,12 +1,14 @@
 // "Your week at a glance" (design: doc_profile.html, Doctor 5e). Every place together, day by day: the hours each place gets in a
 // week, a chip per weekday (an amber dot marks a day with overlapping hours) and the chosen day's time ranges, the overlapping ones
 // marked with who they overlap. Only in-clinic hours are drawn and checked for overlaps (a video call may share a time with a
-// visit); video hours show as one row of totals. It reads the screen's draft, so it follows edits before they are saved.
+// visit); video hours show as one row of totals, only while video consultations are on. It reads the screen's draft, so it
+// follows edits before they are saved.
 
 import React, { useState } from 'react'
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { AppButton } from '../../../../components/common'
+import { VIDEO_CONSULTATION_ENABLED } from '../../../../config/features'
 import { APP_COLORS, TONES, TONE_ORDER } from '../../../../config/theme'
 import {
 	DAY_FULL,
@@ -192,13 +194,15 @@ export function WeekAtAGlance({ clinics, unsaved = false, onFix }: WeekAtAGlance
 							</Text>
 						</View>
 					))}
-					<View style={[styles.placeRow, styles.rule]}>
-						<View style={[styles.dot, { backgroundColor: APP_COLORS.inkDisabled }]} />
-						<Text style={[styles.placeName, !glance.videoMinutes && styles.off]}>Video call</Text>
-						<Text style={[styles.placeHours, !glance.videoMinutes && styles.off]}>
-							{glance.videoMinutes ? `${formatDuration(glance.videoMinutes)} / week` : 'Not set'}
-						</Text>
-					</View>
+					{VIDEO_CONSULTATION_ENABLED && (
+						<View style={[styles.placeRow, styles.rule]}>
+							<View style={[styles.dot, { backgroundColor: APP_COLORS.inkDisabled }]} />
+							<Text style={[styles.placeName, !glance.videoMinutes && styles.off]}>Video call</Text>
+							<Text style={[styles.placeHours, !glance.videoMinutes && styles.off]}>
+								{glance.videoMinutes ? `${formatDuration(glance.videoMinutes)} / week` : 'Not set'}
+							</Text>
+						</View>
+					)}
 				</View>
 			</View>
 
