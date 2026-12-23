@@ -29,6 +29,7 @@ npx expo prebuild --platform android       # applies app.json + plugins/ to the 
 - **JS / TS only, and `EXPO_PUBLIC_*` values:** Metro inlines `EXPO_PUBLIC_*` into the JS bundle. Restart with `npx expo start -c`; no native rebuild.
 - **Native change** (anything in `app.json` plugins, `plugins/`, `assets/sounds/`, `assets/notification/`, a native package): `npx expo prebuild --platform android`, then `npx expo run:android`.
 - **Native Kotlin lives in `plugins/offer-overlay/`**, copied into `android/` by `plugins/withOfferOverlay.js` at prebuild. Edit it there, never in `android/`.
+- **Windows path limit:** `plugins/withWindowsLongPaths.js` keeps the native build in `<drive>:\kh-cxx` and lets CMake shorten long object names. Without it, release builds fail on Windows with "Filename longer than 260 characters".
 - **Release builds refuse an `http://` API URL** (unless `EXPO_PUBLIC_ALLOW_INSECURE_HTTP=true`, test builds only). A release APK carries the URL that was in `.env` when it was built.
 
 ## Env vars

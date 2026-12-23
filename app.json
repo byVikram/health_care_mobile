@@ -46,6 +46,7 @@
       "./plugins/withNotificationChannels",
       "./plugins/withOfferOverlay",
       "./plugins/withPhoneHint",
+      "./plugins/withWindowsLongPaths",
       "expo-asset",
       [
         "expo-splash-screen",

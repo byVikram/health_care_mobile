@@ -65,6 +65,7 @@ cd android
 - Output: `android\app\build\outputs\apk\release\app-release.apk`. Install with `adb install -r app\build\outputs\apk\release\app-release.apk` or copy the file to the phone.
 - `arm64-v8a` covers current 64-bit phones and keeps the APK small; add `,armeabi-v7a` for older 32-bit phones. Keep the quotes (PowerShell splits at the comma).
 - Gradle does not notice a `.env` change: run `.\gradlew clean` first after editing it. The first build takes 20 minutes or more.
+- On Windows the native build keeps its files in `<drive>:\kh-cxx` (`plugins/withWindowsLongPaths.js`), to stay under the 260-character path limit. The folder is safe to delete; the next build recreates it.
 - Without a release keystore in `android/app/build.gradle` the APK is signed with the debug key: fine for testing and sharing, not for the Play Store.
 
 **EAS (cloud)**: `eas.json` has `development` (dev client, APK), `preview` (internal APK, auto-increment) and `production`. EAS cannot see the gitignored `.env`, so put the address in the profile:
