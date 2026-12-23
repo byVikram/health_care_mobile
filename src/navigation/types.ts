@@ -4,6 +4,7 @@ import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs'
 import { ROUTES } from './routes'
 
 import type { DoctorDetailData } from '../types/doctor-detail'
+import type { GlanceClinic } from '../features/profile/availability/components/WeekAtAGlance'
 import type { CareAiLaunch } from '../features/care-ai/careAiTypes'
 import type { PendingReferral } from '../features/referrals/referralService'
 
@@ -170,7 +171,10 @@ export type AppStackParamList = {
 	[ROUTES.STACK.PROFILE_PERSONAL]: undefined
 	[ROUTES.STACK.PROFILE_SETTINGS]: undefined
 	[ROUTES.STACK.PROFILE_SECURITY]: undefined
-	[ROUTES.STACK.PROFILE_AVAILABILITY]: undefined
+	/** From "Your week at a glance": "Fix in weekly hours" opens that day (of that place) on the weekly tab. */
+	[ROUTES.STACK.PROFILE_AVAILABILITY]: { focusDay?: number; focusPlace?: string; focusKey?: number } | undefined
+	/** The clinics' weekly hours as the Availability screen holds them now (unsaved edits included). */
+	[ROUTES.STACK.PROFILE_AVAILABILITY_GLANCE]: { clinics: GlanceClinic[]; unsaved?: boolean }
 	[ROUTES.STACK.GO_ONLINE_PERMISSIONS]: undefined
 	[ROUTES.STACK.PATIENT_HEALTH]: undefined
 	[ROUTES.STACK.PATIENT_LIFESTYLE]: undefined

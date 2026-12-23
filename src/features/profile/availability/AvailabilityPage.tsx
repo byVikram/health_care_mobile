@@ -2,16 +2,21 @@
 // (only the online switch on Today); their profile row opens TravelRadiusPage instead.
 //   Weekly hours  -- pick a day, turn it on, then add Morning / Afternoon / Evening time ranges; "Copy to
 //                    all weekdays"; slot length. Saved with the footer button.
-//   Week view     -- read-only grid of every clinic's in-clinic hours across the week (follows unsaved edits).
+//   Your week at a glance -- a row above the tabs opens a read-only screen with every clinic's in-clinic hours together, day by
+//                    day, and the overlapping ones marked (it follows unsaved edits; "Fix in weekly hours" comes back here).
 //   Time off & custom hours (special days) -- leave / unavailable, a break, or different hours for one date. Each save / delete is immediate.
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
+import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import Toast from 'react-native-toast-message'
 import { AppConfirmSheet, AppFormCard, AppSaveFooter, AppSegmentedControl, AppToggle } from '../../../components/common'
 import { APP_COLORS } from '../../../config/theme'
 import { useAuth } from '../../../context/AuthContext'
+import { ROUTES } from '../../../navigation/routes'
+import type { AppStackParamList } from '../../../navigation/types'
 import {
 	createDoctorOverride,
 	deleteDoctorOverride,
@@ -52,7 +57,7 @@ import {
 import { DayStrip } from './components/DayStrip'
 import { DaySections } from './components/DaySections'
 import { SlotLengthCard } from './components/SlotLengthCard'
-import { WeekAtAGlance } from './components/WeekAtAGlance'
+import { GlanceEntryRow } from './components/GlanceEntryRow'
 import { OverrideDateStrip, type OverrideKind } from './components/OverrideDateStrip'
 import { BlockedBookingsList } from './components/BlockedBookingsList'
 import { OverridePanel } from './components/OverridePanel'
@@ -60,6 +65,7 @@ import { ClinicPickerSheet } from './components/ClinicPickerSheet'
 import { showStatusModal } from '../../../services/apiService'
 
 type Place = { id: string; name: string }
+type Nav = NativeStackNavigationProp<AppStackParamList>
 
 interface AvailabilityDraft {
 	weeks: Record<string, Record<DoctorMode, WeekSections>>
@@ -85,7 +91,9 @@ function DoctorAvailabilityPage() {
 	const [places, setPlaces] = useState<Place[]>([])
 	const [placeId, setPlaceId] = useState<string>('')
 	const [mode, setMode] = useState<DoctorMode>('clinic')
-	const [tab, setTab] = useState<'week' | 'glance' | 'dates'>('week')
+	const navigation = useNavigation<Nav>()
+	const { params } = useRoute<RouteProp<AppStackParamList, typeof ROUTES.STACK.PROFILE_AVAILABILITY>>()
+	const [tab, setTab] = useState<'week' | 'dates'>('week')
 	const [day, setDay] = useState(1)
 	// "Same hours Mon–Fri": while on, an edit to any weekday is applied to all five weekdays
 	const [sameHours, setSameHours] = useState(false)
@@ -139,6 +147,17 @@ function DoctorAvailabilityPage() {
 	const week = draft?.weeks[placeId]?.[mode]
 
 	const placeName = (id: string) => places.find((p) => p.id === id)?.name ?? 'Clinic'
+
+	// "Fix in weekly hours" on the glance screen lands here: the in-clinic weekly tab on that day, at that place
+	const { focusDay, focusPlace, focusKey } = params ?? {}
+	const [seenFocus, setSeenFocus] = useState<number | undefined>(undefined)
+	if (focusDay !== undefined && focusKey !== seenFocus) {
+		setSeenFocus(focusKey)
+		setMode('clinic')
+		setTab('week')
+		setDay(focusDay)
+		if (focusPlace) setPlaceId(focusPlace)
+	}
 
 	/**
 	 * The same day's ranges of the SAME kind at other places, for clash checks (two clinics at once). Video and
@@ -323,6 +342,16 @@ function DoctorAvailabilityPage() {
 	const kindOfOverride = (o: DateOverride): OverrideKind =>
 		overrideKind(o, week ? dayRanges(week[parseIsoDate(o.date).getDay()]) : [])
 
+	// every clinic's draft hours (unsaved edits included) for the "week at a glance" row and screen
+	const glanceClinics = draft
+		? places.map((p) => ({
+				id: p.id,
+				name: p.name,
+				week: draft.weeks[p.id]?.clinic ?? emptyWeek(),
+				video: draft.weeks[p.id]?.video ?? emptyWeek(),
+			}))
+		: []
+
 	// "6 days a week · 1 override" under the clinic's name
 	const placeSummary = (() => {
 		if (!draft?.weeks[placeId]) return ''
@@ -455,11 +484,20 @@ function DoctorAvailabilityPage() {
 							<Text style={styles.placeNote}>Each clinic has its own hours and date overrides.</Text>
 						</View>
 
+						<GlanceEntryRow
+							clinics={glanceClinics}
+							onPress={() =>
+								navigation.navigate(ROUTES.STACK.PROFILE_AVAILABILITY_GLANCE, {
+									clinics: glanceClinics,
+									unsaved: form.dirty,
+								})
+							}
+						/>
+
 						<View style={styles.tabs}>
 							<AppSegmentedControl
 								options={[
 									{ value: 'week', label: 'Weekly hours' },
-									{ value: 'glance', label: 'Week view' },
 									{ value: 'dates', label: 'Time off' },
 								]}
 								value={tab}
@@ -470,16 +508,7 @@ function DoctorAvailabilityPage() {
 							/>
 						</View>
 
-						{tab === 'glance' ? (
-							<WeekAtAGlance
-								clinics={places.map((p) => ({
-									id: p.id,
-									name: p.name,
-									week: draft.weeks[p.id]?.clinic ?? emptyWeek(),
-								}))}
-								unsaved={form.dirty}
-							/>
-						) : tab === 'week' ? (
+						{tab === 'week' ? (
 							<AppFormCard
 								title="Weekly hours"
 								helper="Pick a day, then add one or more time ranges, e.g. 9–10 AM and 11 AM–12 PM."

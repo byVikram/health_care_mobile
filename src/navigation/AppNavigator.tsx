@@ -87,6 +87,7 @@ import PersonalDetailsPage from '../features/profile/shared/PersonalDetailsPage'
 import ProfileSettingsPage from '../features/profile/shared/SettingsPage'
 import LoginSecurityPage from '../features/profile/shared/LoginSecurityPage'
 import AvailabilityPage from '../features/profile/availability/AvailabilityPage'
+import AvailabilityGlancePage from '../features/profile/availability/AvailabilityGlancePage'
 import CareAiPage from '../features/care-ai/CareAiPage'
 import MedicalRecordsPage from '../features/medical-records/MedicalRecordsPage'
 import GoOnlinePermissionsPage from '../features/ancillary/staff/availability/GoOnlinePermissionsPage'
@@ -395,6 +396,7 @@ function AuthenticatedNavigator() {
 				<AppStack.Screen name={ROUTES.STACK.PROFILE_SETTINGS} component={ProfileSettingsPage} />
 				<AppStack.Screen name={ROUTES.STACK.PROFILE_SECURITY} component={LoginSecurityPage} />
 				<AppStack.Screen name={ROUTES.STACK.PROFILE_AVAILABILITY} component={AvailabilityPage} />
+				<AppStack.Screen name={ROUTES.STACK.PROFILE_AVAILABILITY_GLANCE} component={AvailabilityGlancePage} />
 				<AppStack.Screen name={ROUTES.STACK.GO_ONLINE_PERMISSIONS} component={GoOnlinePermissionsPage} />
 				<AppStack.Screen name={ROUTES.STACK.PATIENT_HEALTH} component={HealthDetailsPage} />
 				<AppStack.Screen name={ROUTES.STACK.PATIENT_LIFESTYLE} component={LifestylePage} />

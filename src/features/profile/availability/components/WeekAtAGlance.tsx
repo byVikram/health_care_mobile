@@ -1,23 +1,37 @@
-// "Your week at a glance": a week grid. Days run down a fixed column on the left; to its right a time ruler scrolls sideways, and the
-// in-clinic hours of every clinic are coloured bars along it (one colour per clinic, the day's total under its name). Blocks that
-// overlap another block (two clinics at once, or the same clinic twice) sit on separate lines and are outlined in red. It reads the
-// screen's draft, so it follows edits before they are saved.
+// "Your week at a glance" (design: doc_profile.html, Doctor 5e). Every place together, day by day: the hours each place gets in a
+// week, a chip per weekday (an amber dot marks a day with overlapping hours) and the chosen day's time ranges, the overlapping ones
+// marked with who they overlap. Only in-clinic hours are drawn and checked for overlaps (a video call may share a time with a
+// visit); video hours show as one row of totals. It reads the screen's draft, so it follows edits before they are saved.
 
-import React, { useRef } from 'react'
-import { ScrollView, StyleSheet, Text, View } from 'react-native'
-import { APP_COLORS, CARD_SHADOW, TONES, TONE_ORDER } from '../../../../config/theme'
-import { DAY_SHORT, WEEK_ORDER, dayRanges, formatRange, toMinutes, type WeekSections } from '../availabilityUtils'
+import React, { useState } from 'react'
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { MaterialCommunityIcons } from '@expo/vector-icons'
+import { AppButton } from '../../../../components/common'
+import { APP_COLORS, TONES, TONE_ORDER } from '../../../../config/theme'
+import {
+	DAY_FULL,
+	DAY_SHORT,
+	WEEK_ORDER,
+	dayRanges,
+	formatTime,
+	toHHMM,
+	toMinutes,
+	type WeekSections,
+} from '../availabilityUtils'
 
-export type GlanceClinic = { id: string; name: string; week: WeekSections }
+export type GlanceClinic = { id: string; name: string; week: WeekSections; video: WeekSections }
 
-type Block = { clinic: number; start: number; end: number; range: string; clash: boolean; lane: number }
+export type GlanceSlot = {
+	clinic: number
+	start: number
+	end: number
+	/** Overlaps a range at another place. */
+	clash: boolean
+	/** The other places it overlaps. */
+	with: string[]
+}
 
-const HOUR_W = 56 // width of one hour on the ruler
-const LANE_H = 26 // height of one bar
-const LANE_GAP = 4
-const ROW_PAD = 8
-const DAY_COL_W = 62
-const RULER_H = 28
+export type GlanceDay = { day: number; slots: GlanceSlot[]; minutes: number; places: number; clash: boolean }
 
 /** "3 hrs 30 min", "5 hrs", "45 min". */
 export const formatDuration = (minutes: number): string => {
@@ -27,205 +41,342 @@ export const formatDuration = (minutes: number): string => {
 	return `${h} ${h === 1 ? 'hr' : 'hrs'}${m ? ` ${m} min` : ''}`
 }
 
-/** "Apollo Hospital, Bangalore" -> "Apollo Hospital" (a bar is narrow). */
-const shortName = (name: string) => name.split(',')[0].trim() || name
-
-/** "6 AM", "12 PM" for the ruler. */
-const hourLabel = (h: number) => `${h % 12 || 12} ${h % 24 < 12 ? 'AM' : 'PM'}`
-
-/** Every in-clinic block of one weekday across the clinics, earliest first, each with the line it sits on (overlaps get their own). */
-const blocksOf = (clinics: GlanceClinic[], day: number): { blocks: Block[]; lanes: number } => {
-	const raw = clinics
-		.flatMap((c, clinic) =>
-			dayRanges(c.week[day]).map((r) => ({
-				clinic,
-				start: toMinutes(r.start),
-				end: toMinutes(r.end),
-				range: formatRange(r),
-			}))
-		)
-		.filter((b) => b.end > b.start)
-		.sort((a, b) => a.start - b.start || a.end - b.end)
-	const laneEnds: number[] = []
-	const blocks = raw.map((b) => {
-		let lane = laneEnds.findIndex((end) => end <= b.start)
-		if (lane === -1) lane = laneEnds.length
-		laneEnds[lane] = b.end
-		const clash = raw.some((o) => o !== b && o.start < b.end && b.start < o.end)
-		return { ...b, clash, lane }
-	})
-	return { blocks, lanes: Math.max(1, laneEnds.length) }
+/** "3.5 hrs" for a day chip, which is only 56 wide. */
+const chipHours = (minutes: number): string => {
+	const h = Math.round((minutes / 60) * 10) / 10
+	return `${h} ${h === 1 ? 'hr' : 'hrs'}`
 }
 
-const sum = (blocks: { start: number; end: number }[]) => blocks.reduce((total, b) => total + (b.end - b.start), 0)
+/** "Apollo Hospital, Bangalore" -> "Apollo Hospital". */
+const shortName = (name: string) => name.split(',')[0].trim() || name
 
-export function WeekAtAGlance({ clinics, unsaved = false }: { clinics: GlanceClinic[]; unsaved?: boolean }) {
-	const scroller = useRef<ScrollView>(null)
-	const tone = (i: number) => TONES[TONE_ORDER[i % TONE_ORDER.length]]
-	// only the days with hours are drawn: a day off has no row
-	const week = WEEK_ORDER.map((day) => ({ day, ...blocksOf(clinics, day) })).filter((d) => d.blocks.length > 0)
-	const all = week.flatMap((d) => d.blocks)
-	const legend = clinics
-		.map((c, i) => ({ c, i, minutes: sum(all.filter((b) => b.clinic === i)) }))
-		.filter((l) => l.minutes > 0)
+/** What each clinic is called in a slot row: the short name, or the full one when two clinics would read the same. */
+export const clinicLabels = (clinics: GlanceClinic[]): string[] => {
+	const short = clinics.map((c) => shortName(c.name))
+	return clinics.map((c, i) => (short.filter((n) => n === short[i]).length > 1 ? c.name : short[i]))
+}
 
-	// the ruler shows 6 AM to 11 PM, wider when some hours fall outside that
-	const firstHour = Math.min(6, Math.floor(Math.min(...all.map((b) => b.start), 360) / 60))
-	const lastHour = Math.max(23, Math.ceil(Math.max(...all.map((b) => b.end), 0) / 60))
-	const hours = Array.from({ length: lastHour - firstHour + 1 }, (_, i) => firstHour + i)
-	const trackW = (lastHour - firstHour) * HOUR_W
-	const x = (minutes: number) => ((minutes - firstHour * 60) / 60) * HOUR_W
-	const rowH = (lanes: number) => ROW_PAD * 2 + lanes * LANE_H + (lanes - 1) * LANE_GAP
+const tone = (i: number) => TONES[TONE_ORDER[i % TONE_ORDER.length]]
 
-	// open on the earliest hours of the week, not on 6 AM, when nothing starts early
-	const opensAt = all.length ? Math.max(0, x(Math.min(...all.map((b) => b.start))) - HOUR_W / 2) : 0
+const timeOf = (minutes: number) => formatTime(toHHMM(minutes))
+
+/** Minutes covered by at least one of the ranges (a stretch that two ranges share counts once). */
+const coveredMinutes = (ranges: { start: number; end: number }[]): number => {
+	let covered = 0
+	let reach = -1
+	for (const { start, end } of [...ranges].sort((a, b) => a.start - b.start)) {
+		const from = Math.max(start, reach)
+		if (end > from) covered += end - from
+		reach = Math.max(reach, end)
+	}
+	return covered
+}
+
+/** Minutes of the week covered by at least one range of `weeks` (video hours may be saved under any of the places). */
+const unionMinutes = (weeks: WeekSections[]): number =>
+	WEEK_ORDER.reduce(
+		(total, day) =>
+			total +
+			coveredMinutes(
+				weeks
+					.flatMap((w) => (w[day] ? dayRanges(w[day]) : []))
+					.map((r) => ({ start: toMinutes(r.start), end: toMinutes(r.end) }))
+					.filter((r) => r.end > r.start)
+			),
+		0
+	)
+
+export type Glance = {
+	days: GlanceDay[]
+	places: { id: string; name: string; minutes: number }[]
+	videoMinutes: number
+	totalMinutes: number
+	/** The first weekday (Monday first) with overlapping hours, or null. */
+	clashDay: GlanceDay | null
+}
+
+/** Everything the screen and the Availability entry row show, from the clinics' draft weeks. */
+export const buildGlance = (clinics: GlanceClinic[]): Glance => {
+	const labels = clinicLabels(clinics)
+	const days: GlanceDay[] = WEEK_ORDER.map((day) => {
+		const raw = clinics
+			.flatMap((c, clinic) =>
+				(c.week[day] ? dayRanges(c.week[day]) : []).map((r) => ({
+					clinic,
+					start: toMinutes(r.start),
+					end: toMinutes(r.end),
+				}))
+			)
+			.filter((s) => s.end > s.start)
+			.sort((a, b) => a.start - b.start || a.end - b.end)
+		const slots: GlanceSlot[] = raw.map((s) => {
+			const others = [
+				...new Set(
+					raw.filter((o) => o.clinic !== s.clinic && o.start < s.end && s.start < o.end).map((o) => o.clinic)
+				),
+			]
+			return { ...s, clash: others.length > 0, with: others.map((i) => labels[i]) }
+		})
+		return {
+			day,
+			slots,
+			// time covered, so hours two places share count once
+			minutes: coveredMinutes(slots),
+			places: new Set(slots.map((s) => s.clinic)).size,
+			clash: slots.some((s) => s.clash),
+		}
+	})
+	const places = clinics.map((c, i) => ({
+		id: c.id,
+		name: c.name,
+		minutes: days.reduce(
+			(total, d) => total + d.slots.filter((s) => s.clinic === i).reduce((n, s) => n + (s.end - s.start), 0),
+			0
+		),
+	}))
+	return {
+		days,
+		places,
+		videoMinutes: unionMinutes(clinics.map((c) => c.video)),
+		totalMinutes: days.reduce((total, d) => total + d.minutes, 0),
+		clashDay: days.find((d) => d.clash) ?? null,
+	}
+}
+
+/** "67 hrs · 3 places", or "No hours set yet". */
+export const glanceTotal = (g: Glance) =>
+	g.totalMinutes === 0
+		? 'No hours set yet'
+		: `${formatDuration(g.totalMinutes)} · ${g.places.length} ${g.places.length === 1 ? 'place' : 'places'}`
+
+export type WeekAtAGlanceProps = {
+	clinics: GlanceClinic[]
+	/** The doctor has edited the weekly hours without saving: say the picture includes them. */
+	unsaved?: boolean
+	/** "Fix in weekly hours" on a day with overlapping hours. */
+	onFix?: (day: number, clinicId: string) => void
+}
+
+export function WeekAtAGlance({ clinics, unsaved = false, onFix }: WeekAtAGlanceProps) {
+	const glance = buildGlance(clinics)
+	const labels = clinicLabels(clinics)
+	// opens on the first day with overlapping hours (that is what the doctor needs to see), else the first day with hours
+	const [picked, setPicked] = useState<number | null>(null)
+	const current =
+		glance.days.find((d) => d.day === picked) ??
+		glance.clashDay ??
+		glance.days.find((d) => d.minutes > 0) ??
+		glance.days[0]
 
 	return (
-		<View style={styles.card}>
-			<Text style={styles.title} accessibilityRole="header">
-				Your week at a glance
-			</Text>
-			<Text style={styles.subtitle}>In-clinic hours of every clinic. Overlapping hours are outlined in red.</Text>
-			{unsaved && (
-				<Text style={styles.unsaved}>
-					Includes changes you have not saved yet. Save them under Weekly hours.
-				</Text>
-			)}
-			<Text style={styles.total}>
-				{formatDuration(sum(all))} a week · {legend.length} {legend.length === 1 ? 'clinic' : 'clinics'}
-			</Text>
-
-			{legend.length > 0 && (
-				<View style={styles.legend}>
-					{legend.map(({ c, i, minutes }) => (
-						<View key={c.id} style={[styles.legendItem, { backgroundColor: tone(i).bg }]}>
+		<>
+			<View style={styles.section}>
+				<View style={styles.totalRow}>
+					<Text style={styles.eyebrow}>THIS WEEK</Text>
+					<Text style={styles.total}>{glanceTotal(glance)}</Text>
+				</View>
+				{unsaved && (
+					<Text style={styles.unsaved}>
+						Includes changes you have not saved yet. Save them under Weekly hours.
+					</Text>
+				)}
+				<View style={styles.places}>
+					{glance.places.map((p, i) => (
+						<View key={p.id} style={[styles.placeRow, i > 0 && styles.rule]}>
 							<View style={[styles.dot, { backgroundColor: tone(i).ink }]} />
-							<Text style={styles.legendText} numberOfLines={1}>
-								<Text style={styles.legendName}>{shortName(c.name)}</Text> {formatDuration(minutes)}
+							<Text style={styles.placeName} numberOfLines={1}>
+								{p.name}
+							</Text>
+							<Text style={styles.placeHours}>
+								{p.minutes ? `${formatDuration(p.minutes)} / week` : 'No hours'}
 							</Text>
 						</View>
 					))}
+					<View style={[styles.placeRow, styles.rule]}>
+						<View style={[styles.dot, { backgroundColor: APP_COLORS.inkDisabled }]} />
+						<Text style={[styles.placeName, !glance.videoMinutes && styles.off]}>Video call</Text>
+						<Text style={[styles.placeHours, !glance.videoMinutes && styles.off]}>
+							{glance.videoMinutes ? `${formatDuration(glance.videoMinutes)} / week` : 'Not set'}
+						</Text>
+					</View>
 				</View>
-			)}
+			</View>
 
-			{week.length === 0 && <Text style={styles.empty}>No hours set yet. Add them under Weekly hours.</Text>}
-
-			<View style={styles.grid}>
-				<View style={styles.dayCol}>
-					<View style={{ height: RULER_H }} />
-					{week.map(({ day, blocks, lanes }) => (
-						<View key={day} style={[styles.dayCell, { height: rowH(lanes) }]}>
-							<Text style={styles.dayName}>{DAY_SHORT[day]}</Text>
-							<Text style={styles.dayTotal}>{formatDuration(sum(blocks))}</Text>
-						</View>
-					))}
-				</View>
-
+			<View style={[styles.section, styles.daySection]}>
 				<ScrollView
-					ref={scroller}
-					style={styles.scroller}
 					horizontal
-					showsHorizontalScrollIndicator
-					onContentSizeChange={() => scroller.current?.scrollTo({ x: opensAt, animated: false })}
-					accessibilityLabel="Week timeline, scroll sideways for the other hours"
+					showsHorizontalScrollIndicator={false}
+					style={styles.chipScroll}
+					contentContainerStyle={styles.chips}
+					accessibilityRole="tablist"
 				>
-					<View style={{ width: trackW }}>
-						<View style={[styles.ruler, { height: RULER_H }]}>
-							{hours.slice(0, -1).map((h) => (
-								<Text key={h} style={[styles.rulerText, { left: x(h * 60) + 4 }]}>
-									{hourLabel(h)}
+					{glance.days.map((d) => {
+						const sel = d.day === current.day
+						return (
+							<TouchableOpacity
+								key={d.day}
+								onPress={() => setPicked(d.day)}
+								style={[styles.chip, sel && styles.chipSel]}
+								accessibilityRole="tab"
+								accessibilityState={{ selected: sel }}
+								accessibilityLabel={`${DAY_FULL[d.day]}, ${d.minutes ? `${formatDuration(d.minutes)}` : 'no hours'}${d.clash ? ', overlapping hours' : ''}`}
+							>
+								<Text style={[styles.chipDay, sel && styles.onPrimary]}>{DAY_SHORT[d.day]}</Text>
+								<Text
+									style={[
+										styles.chipHours,
+										sel && styles.onPrimaryMuted,
+										!d.minutes && !sel && styles.off,
+									]}
+								>
+									{d.minutes ? chipHours(d.minutes) : 'Off'}
 								</Text>
-							))}
-						</View>
-						{week.map(({ day, blocks, lanes }) => (
-							<View key={day} style={[styles.track, { height: rowH(lanes) }]}>
-								{hours.slice(1, -1).map((h) => (
-									<View key={h} style={[styles.hourLine, { left: x(h * 60) }]} />
-								))}
-								{blocks.map((b, i) => (
-									<View
-										key={`${b.clinic}-${b.start}-${i}`}
-										style={[
-											styles.bar,
-											{
-												left: x(b.start),
-												width: Math.max(8, x(b.end) - x(b.start)),
-												top: ROW_PAD + b.lane * (LANE_H + LANE_GAP),
-												backgroundColor: tone(b.clinic).bg,
-											},
-											b.clash && styles.barClash,
-										]}
-										accessible
-										accessibilityLabel={`${DAY_SHORT[day]}, ${clinics[b.clinic].name}, ${b.range}${b.clash ? ', overlaps another block' : ''}`}
-									>
-										<Text style={[styles.barText, { color: tone(b.clinic).ink }]} numberOfLines={1}>
-											<Text style={styles.barName}>{shortName(clinics[b.clinic].name)}</Text>{' '}
-											{b.range}
-										</Text>
-									</View>
-								))}
+								{d.clash && <View style={styles.chipClash} />}
+							</TouchableOpacity>
+						)
+					})}
+				</ScrollView>
+
+				<View style={styles.dayHead}>
+					<Text style={styles.dayTitle}>{DAY_FULL[current.day]}</Text>
+					<Text style={styles.daySub}>
+						{current.minutes
+							? `${formatDuration(current.minutes)} · ${current.places} ${current.places === 1 ? 'place' : 'places'}`
+							: 'Off'}
+					</Text>
+				</View>
+
+				{current.clash && (
+					<View style={styles.note} accessibilityRole="alert">
+						<MaterialCommunityIcons
+							name="alert-outline"
+							size={16}
+							color={APP_COLORS.warning}
+							style={styles.noteIcon}
+						/>
+						<Text style={styles.noteText}>
+							<Text style={styles.noteBold}>Overlapping hours. </Text>
+							Patients could book you at two places at the same time.
+						</Text>
+					</View>
+				)}
+
+				{current.slots.length === 0 ? (
+					<View style={styles.empty}>
+						<Text style={styles.emptyText}>
+							No bookings on {DAY_FULL[current.day]}s. Add hours under Weekly hours.
+						</Text>
+					</View>
+				) : (
+					<View style={styles.slots}>
+						{current.slots.map((s, i) => (
+							<View
+								key={`${s.clinic}-${s.start}-${i}`}
+								style={[styles.slot, s.clash && styles.slotClash]}
+								accessible
+								accessibilityLabel={`${timeOf(s.start)} to ${timeOf(s.end)}, ${clinics[s.clinic].name}${s.clash ? `, overlaps with ${s.with.join(' and ')}` : ''}`}
+							>
+								<Text style={styles.slotTime}>
+									{timeOf(s.start)} – {timeOf(s.end)}
+								</Text>
+								<View style={styles.slotPlace}>
+									<View style={[styles.slotDot, { backgroundColor: tone(s.clinic).ink }]} />
+									<Text style={styles.slotPlaceText} numberOfLines={1}>
+										{labels[s.clinic]} · {formatDuration(s.end - s.start)}
+									</Text>
+								</View>
+								{s.clash && <Text style={styles.slotWith}>Overlaps with {s.with.join(' and ')}</Text>}
 							</View>
 						))}
 					</View>
-				</ScrollView>
+				)}
+
+				{current.clash && onFix && (
+					<AppButton
+						variant="outline"
+						size="md"
+						onPress={() => onFix(current.day, clinics[current.slots.find((s) => s.clash)!.clinic].id)}
+					>
+						Fix in weekly hours
+					</AppButton>
+				)}
 			</View>
-		</View>
+		</>
 	)
 }
 
 const styles = StyleSheet.create({
-	card: {
-		padding: 16,
-		gap: 8,
-		borderRadius: 20,
-		borderWidth: 1,
-		borderColor: APP_COLORS.divider,
-		backgroundColor: APP_COLORS.surface,
-		...CARD_SHADOW,
-	},
-	title: { fontSize: 17, lineHeight: 24, fontWeight: '800', color: APP_COLORS.ink },
-	subtitle: { fontSize: 13, lineHeight: 18, color: APP_COLORS.inkMuted },
-	total: { fontSize: 13, lineHeight: 18, fontWeight: '800', color: APP_COLORS.ink },
-	legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-	legendItem: {
-		flexDirection: 'row',
-		alignItems: 'center',
-		gap: 6,
-		maxWidth: '100%',
-		paddingVertical: 5,
-		paddingHorizontal: 10,
-		borderRadius: 8,
-	},
-	dot: { width: 8, height: 8, borderRadius: 4 },
-	legendText: { flexShrink: 1, fontSize: 12, lineHeight: 16, color: APP_COLORS.inkMuted },
-	legendName: { fontWeight: '800', color: APP_COLORS.ink },
-	empty: { fontSize: 13, lineHeight: 18, color: APP_COLORS.inkMuted },
+	section: { backgroundColor: APP_COLORS.surface, paddingVertical: 14, paddingHorizontal: 16, gap: 10 },
+	daySection: { gap: 14, paddingBottom: 16 },
+	totalRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
+	eyebrow: { fontSize: 12, lineHeight: 16, fontWeight: '800', letterSpacing: 0.7, color: APP_COLORS.inkMuted },
+	total: { fontSize: 15, lineHeight: 20, fontWeight: '800', color: APP_COLORS.ink },
 	unsaved: { fontSize: 12, lineHeight: 16, fontWeight: '700', color: APP_COLORS.warning },
-	scroller: { flex: 1 },
-	grid: { flexDirection: 'row', marginTop: 4 },
-	dayCol: { width: DAY_COL_W },
-	dayCell: {
-		justifyContent: 'center',
-		borderTopWidth: 1,
-		borderTopColor: APP_COLORS.cardBorder,
-	},
-	dayName: { fontSize: 14, lineHeight: 18, fontWeight: '800', color: APP_COLORS.ink },
-	dayTotal: { fontSize: 11, lineHeight: 15, color: APP_COLORS.inkMuted },
-	ruler: { borderBottomWidth: 1, borderBottomColor: APP_COLORS.divider },
-	rulerText: { position: 'absolute', top: 6, fontSize: 11, lineHeight: 16, color: APP_COLORS.inkMuted },
-	track: { borderTopWidth: 1, borderTopColor: APP_COLORS.cardBorder },
-	hourLine: { position: 'absolute', top: 0, bottom: 0, width: 1, backgroundColor: APP_COLORS.neutralBg },
-	bar: {
-		position: 'absolute',
-		height: LANE_H,
-		justifyContent: 'center',
-		paddingHorizontal: 6,
-		borderRadius: 6,
+	places: { borderWidth: 1, borderColor: APP_COLORS.cardBorder, borderRadius: 12, overflow: 'hidden' },
+	placeRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 12 },
+	rule: { borderTopWidth: 1, borderTopColor: APP_COLORS.cardBorder },
+	dot: { width: 10, height: 10, borderRadius: 5 },
+	placeName: { flex: 1, fontSize: 14, lineHeight: 20, fontWeight: '700', color: APP_COLORS.ink },
+	placeHours: { fontSize: 13, lineHeight: 18, fontWeight: '600', color: APP_COLORS.inkMuted },
+	off: { color: APP_COLORS.inkDisabled },
+	chipScroll: { marginHorizontal: -16, flexGrow: 0 },
+	chips: { gap: 8, paddingHorizontal: 16, paddingVertical: 2 },
+	chip: {
+		width: 56,
+		height: 52,
+		borderRadius: 10,
 		borderWidth: 1.5,
-		borderColor: 'transparent',
-		overflow: 'hidden',
+		borderColor: APP_COLORS.mintAccent,
+		backgroundColor: APP_COLORS.mint,
+		alignItems: 'center',
+		justifyContent: 'center',
+		gap: 2,
 	},
-	barClash: { borderColor: APP_COLORS.danger },
-	barText: { fontSize: 11, lineHeight: 15, fontWeight: '700' },
-	barName: { fontWeight: '800' },
+	chipSel: { backgroundColor: APP_COLORS.primary, borderColor: APP_COLORS.primary },
+	chipDay: { fontSize: 14, lineHeight: 18, fontWeight: '800', color: APP_COLORS.ink },
+	chipHours: { fontSize: 10, lineHeight: 12, fontWeight: '600', color: APP_COLORS.primary },
+	onPrimary: { color: APP_COLORS.surface },
+	onPrimaryMuted: { color: APP_COLORS.mint },
+	chipClash: {
+		position: 'absolute',
+		top: 2,
+		right: 2,
+		width: 10,
+		height: 10,
+		borderRadius: 5,
+		backgroundColor: APP_COLORS.star,
+		borderWidth: 1.5,
+		borderColor: APP_COLORS.surface,
+	},
+	dayHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
+	dayTitle: { fontSize: 16, lineHeight: 22, fontWeight: '800', color: APP_COLORS.ink },
+	daySub: { fontSize: 13, lineHeight: 18, color: APP_COLORS.inkMuted },
+	note: {
+		flexDirection: 'row',
+		gap: 8,
+		paddingVertical: 10,
+		paddingHorizontal: 12,
+		borderRadius: 12,
+		backgroundColor: APP_COLORS.warningBg,
+	},
+	noteIcon: { marginTop: 1 },
+	noteText: { flex: 1, fontSize: 13, lineHeight: 18, color: APP_COLORS.inkMuted },
+	noteBold: { fontWeight: '800', color: APP_COLORS.warning },
+	slots: { gap: 8 },
+	slot: {
+		gap: 2,
+		padding: 12,
+		borderRadius: 12,
+		borderWidth: 1,
+		borderColor: APP_COLORS.cardBorder,
+		backgroundColor: APP_COLORS.surface,
+	},
+	slotClash: { borderColor: `${APP_COLORS.warning}33`, backgroundColor: APP_COLORS.warningBg },
+	slotTime: { fontSize: 15, lineHeight: 20, fontWeight: '800', color: APP_COLORS.ink },
+	slotPlace: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+	slotDot: { width: 8, height: 8, borderRadius: 4 },
+	slotPlaceText: { flexShrink: 1, fontSize: 13, lineHeight: 18, color: APP_COLORS.inkMuted },
+	slotWith: { fontSize: 12, lineHeight: 16, fontWeight: '700', color: APP_COLORS.warning },
+	empty: { padding: 14, borderRadius: 12, borderWidth: 1.5, borderStyle: 'dashed', borderColor: APP_COLORS.divider },
+	emptyText: { fontSize: 13, lineHeight: 18, color: APP_COLORS.inkMuted, textAlign: 'center' },
 })
