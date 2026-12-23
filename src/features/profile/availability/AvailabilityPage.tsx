@@ -2,20 +2,30 @@
 // (only the online switch on Today); their profile row opens TravelRadiusPage instead.
 //   Weekly hours  -- pick a day, turn it on, then add Morning / Afternoon / Evening time ranges; "Copy to
 //                    all weekdays"; slot length. Saved with the footer button.
-//   Special days -- leave / unavailable, a break, or different hours for one date. Each save / delete is immediate.
+//   Your week at a glance -- a row above the tabs opens a read-only screen with every clinic's in-clinic hours together, day by
+//                    day, and the overlapping ones marked (it follows unsaved edits; "Fix in weekly hours" comes back here).
+//   Time off & custom hours (special days) -- leave / unavailable, a break, or different hours for one date. Each save / delete is immediate.
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
+import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import Toast from 'react-native-toast-message'
 import { AppConfirmSheet, AppFormCard, AppSaveFooter, AppSegmentedControl, AppToggle } from '../../../components/common'
+import { VIDEO_CONSULTATION_ENABLED } from '../../../config/features'
 import { APP_COLORS } from '../../../config/theme'
 import { useAuth } from '../../../context/AuthContext'
+import { apiErrorMessage } from '../../ancillary/patient/useVisitPatientAddress'
+import { ROUTES } from '../../../navigation/routes'
+import type { AppStackParamList } from '../../../navigation/types'
 import {
 	createDoctorOverride,
 	deleteDoctorOverride,
 	fetchDoctorHospitals,
 	fetchDoctorOverrides,
+	previewDoctorOverride,
+	type OverridePreview,
 	saveDoctorWeeklyHours,
 } from '../doctor/doctorProfileService'
 import TravelRadiusPage from '../ancillary/TravelRadiusPage'
@@ -28,6 +38,7 @@ import {
 	dayRanges,
 	daySummary,
 	emptyDay,
+	emptyWeek,
 	isDayOn,
 	overrideKind,
 	parseIsoDate,
@@ -48,12 +59,15 @@ import {
 import { DayStrip } from './components/DayStrip'
 import { DaySections } from './components/DaySections'
 import { SlotLengthCard } from './components/SlotLengthCard'
+import { GlanceEntryRow } from './components/GlanceEntryRow'
 import { OverrideDateStrip, type OverrideKind } from './components/OverrideDateStrip'
+import { BlockedBookingsList } from './components/BlockedBookingsList'
 import { OverridePanel } from './components/OverridePanel'
 import { ClinicPickerSheet } from './components/ClinicPickerSheet'
 import { showStatusModal } from '../../../services/apiService'
 
 type Place = { id: string; name: string }
+type Nav = NativeStackNavigationProp<AppStackParamList>
 
 interface AvailabilityDraft {
 	weeks: Record<string, Record<DoctorMode, WeekSections>>
@@ -79,6 +93,8 @@ function DoctorAvailabilityPage() {
 	const [places, setPlaces] = useState<Place[]>([])
 	const [placeId, setPlaceId] = useState<string>('')
 	const [mode, setMode] = useState<DoctorMode>('clinic')
+	const navigation = useNavigation<Nav>()
+	const { params } = useRoute<RouteProp<AppStackParamList, typeof ROUTES.STACK.PROFILE_AVAILABILITY>>()
 	const [tab, setTab] = useState<'week' | 'dates'>('week')
 	const [day, setDay] = useState(1)
 	// "Same hours Mon–Fri": while on, an edit to any weekday is applied to all five weekdays
@@ -88,6 +104,12 @@ function DoctorAvailabilityPage() {
 	const [doctorRows, setDoctorRows] = useState<DoctorOverrideRow[]>([])
 	const [pickedDate, setPickedDate] = useState<string | null>(null)
 	const [removing, setRemoving] = useState<DateOverride | null>(null)
+	// a save that would cancel bookings waits here for the doctor's confirmation (the data stays while the sheet closes)
+	const [cancelSheetOpen, setCancelSheetOpen] = useState(false)
+	const [cancelling, setCancelling] = useState<{
+		override: Pick<DateOverride, 'date' | 'off' | 'ranges' | 'note'>
+		preview: OverridePreview
+	} | null>(null)
 
 	// ── Weekly hours (draft + footer save) ───────────────────────────────────
 	const load = useCallback(async (): Promise<AvailabilityDraft> => {
@@ -127,6 +149,17 @@ function DoctorAvailabilityPage() {
 	const week = draft?.weeks[placeId]?.[mode]
 
 	const placeName = (id: string) => places.find((p) => p.id === id)?.name ?? 'Clinic'
+
+	// "Fix in weekly hours" on the glance screen lands here: the in-clinic weekly tab on that day, at that place
+	const { focusDay, focusPlace, focusKey } = params ?? {}
+	const [seenFocus, setSeenFocus] = useState<number | undefined>(undefined)
+	if (focusDay !== undefined && focusKey !== seenFocus) {
+		setSeenFocus(focusKey)
+		setMode('clinic')
+		setTab('week')
+		setDay(focusDay)
+		if (focusPlace) setPlaceId(focusPlace)
+	}
 
 	/**
 	 * The same day's ranges of the SAME kind at other places, for clash checks (two clinics at once). Video and
@@ -220,17 +253,49 @@ function DoctorAvailabilityPage() {
 	const pickedOverride = pickedDate ? (overrides.find((o) => o.date === pickedDate) ?? null) : null
 
 	const offLabel = 'Unavailable all day'
+	// patients who have already checked in are never cancelled: when they are the only ones, the sheet is a heads-up
+	const cancelsBookings = !!cancelling && cancelling.preview.accepted.length + cancelling.preview.requests.length > 0
+
+	/** "Tuesday 24 December" */
+	const longDate = (iso: string) => {
+		const d = parseIsoDate(iso)
+		return `${DAY_FULL[d.getDay()]} ${d.getDate()} ${d.toLocaleString('en-GB', { month: 'long' })}`
+	}
 
 	const deleteRows = async (ids: number[]) => {
 		for (const id of ids) await deleteDoctorOverride(id)
 	}
 
+	/** Saving blocks time, which cancels what is booked in it: look first, and ask the doctor when something would be cancelled. */
 	const saveOverride = async (o: Pick<DateOverride, 'date' | 'off' | 'ranges' | 'note'>) => {
+		const usual = week ? dayRanges(week[parseIsoDate(o.date).getDay()]) : []
+		let preview: OverridePreview
+		try {
+			preview = await previewDoctorOverride(doctorOverridePayload(placeId, mode, o, usual))
+		} catch {
+			return // nothing is saved when the bookings cannot be checked (the shared API client shows the error)
+		}
+		if (preview.accepted.length + preview.requests.length + preview.checked_in.length > 0) {
+			setCancelling({ override: o, preview })
+			setCancelSheetOpen(true)
+			return
+		}
+		await persistOverride(o, [])
+	}
+
+	/** Saves the day; `confirmedIds` are the appointments the doctor agreed to cancel (the server refuses the save without them). */
+	const persistOverride = async (
+		o: Pick<DateOverride, 'date' | 'off' | 'ranges' | 'note'>,
+		confirmedIds: string[]
+	) => {
 		try {
 			const usual = week ? dayRanges(week[parseIsoDate(o.date).getDay()]) : []
 			if (pickedOverride) await deleteRows(pickedOverride.ids)
 			try {
-				await createDoctorOverride(doctorOverridePayload(placeId, mode, o, usual))
+				await createDoctorOverride({
+					...doctorOverridePayload(placeId, mode, o, usual),
+					confirmed_appointment_ids: confirmedIds,
+				})
 			} catch (e) {
 				// the old rows are already gone: put the day back as it was, so a failed save does not lose it
 				if (pickedOverride) {
@@ -242,12 +307,12 @@ function DoctorAvailabilityPage() {
 				}
 				throw e
 			}
-			Toast.show({ type: 'success', text1: 'Special day saved' })
+			Toast.show({ type: 'success', text1: 'Saved' })
 		} catch (e) {
 			showStatusModal({
 				status: 'error',
 				title: "Couldn't update availability",
-				description: e instanceof Error ? e.message : 'Please try again.',
+				description: apiErrorMessage(e) || 'Please try again.',
 				submitText: 'OK',
 			})
 		} finally {
@@ -259,7 +324,7 @@ function DoctorAvailabilityPage() {
 		if (!removing) return
 		try {
 			await deleteRows(removing.ids)
-			Toast.show({ type: 'success', text1: 'Special day removed' })
+			Toast.show({ type: 'success', text1: 'Removed' })
 		} catch (e) {
 			showStatusModal({
 				status: 'error',
@@ -278,6 +343,16 @@ function DoctorAvailabilityPage() {
 	// A special day is unavailable all day, a break (its open time lies inside the usual hours of that weekday) or different hours.
 	const kindOfOverride = (o: DateOverride): OverrideKind =>
 		overrideKind(o, week ? dayRanges(week[parseIsoDate(o.date).getDay()]) : [])
+
+	// every clinic's draft hours (unsaved edits included) for the "week at a glance" row and screen
+	const glanceClinics = draft
+		? places.map((p) => ({
+				id: p.id,
+				name: p.name,
+				week: draft.weeks[p.id]?.clinic ?? emptyWeek(),
+				video: draft.weeks[p.id]?.video ?? emptyWeek(),
+			}))
+		: []
 
 	// "6 days a week · 1 override" under the clinic's name
 	const placeSummary = (() => {
@@ -328,11 +403,45 @@ function DoctorAvailabilityPage() {
 					<AppConfirmSheet
 						visible={!!removing}
 						onClose={() => setRemoving(null)}
-						title="Remove this special day?"
+						title="Remove this change?"
 						message="Your weekly hours will apply on this date again."
 						confirmLabel="Remove"
 						onConfirm={removeOverride}
 					/>
+					<AppConfirmSheet
+						visible={cancelSheetOpen}
+						onClose={() => setCancelSheetOpen(false)}
+						title={
+							cancelsBookings ? 'These bookings will be cancelled' : 'A patient has already checked in'
+						}
+						message={
+							cancelling
+								? cancelsBookings
+									? `You are not available on ${longDate(cancelling.override.date)} at these times. Saving cancels them, and each patient is notified.`
+									: `You are not available on ${longDate(cancelling.override.date)} at these times, but the patient below is already at the clinic. Nothing is cancelled.`
+								: undefined
+						}
+						tone={cancelsBookings ? 'danger' : 'primary'}
+						confirmLabel={cancelsBookings ? 'Cancel bookings and save' : 'Save'}
+						cancelLabel="Go back"
+						onConfirm={async () => {
+							// the sheet stays open, with its spinner, until the save is done
+							try {
+								if (cancelling) {
+									await persistOverride(
+										cancelling.override,
+										[...cancelling.preview.accepted, ...cancelling.preview.requests].map(
+											(i) => i.id
+										)
+									)
+								}
+							} finally {
+								setCancelSheetOpen(false)
+							}
+						}}
+					>
+						{cancelling && <BlockedBookingsList preview={cancelling.preview} />}
+					</AppConfirmSheet>
 				</>
 			}
 		>
@@ -346,12 +455,15 @@ function DoctorAvailabilityPage() {
 				week && (
 					<>
 						<View style={styles.placeCard}>
-							<AppSegmentedControl
-								options={MODE_OPTIONS}
-								value={mode}
-								onChange={setMode}
-								accessibilityLabel="Appointment type"
-							/>
+							{/* video calls are switched off: only clinic hours are edited, saved video hours stay as they are */}
+							{VIDEO_CONSULTATION_ENABLED && (
+								<AppSegmentedControl
+									options={MODE_OPTIONS}
+									value={mode}
+									onChange={setMode}
+									accessibilityLabel="Appointment type"
+								/>
+							)}
 							<Text style={[styles.eyebrow, mode === 'video' && styles.placeOff]}>SCHEDULE FOR</Text>
 							<TouchableOpacity
 								style={[styles.placeRow, mode === 'video' && styles.placeRowOff]}
@@ -377,11 +489,21 @@ function DoctorAvailabilityPage() {
 							<Text style={styles.placeNote}>Each clinic has its own hours and date overrides.</Text>
 						</View>
 
+						<GlanceEntryRow
+							clinics={glanceClinics}
+							onPress={() =>
+								navigation.navigate(ROUTES.STACK.PROFILE_AVAILABILITY_GLANCE, {
+									clinics: glanceClinics,
+									unsaved: form.dirty,
+								})
+							}
+						/>
+
 						<View style={styles.tabs}>
 							<AppSegmentedControl
 								options={[
 									{ value: 'week', label: 'Weekly hours' },
-									{ value: 'dates', label: 'Special days' },
+									{ value: 'dates', label: 'Time off' },
 								]}
 								value={tab}
 								onChange={setTab}
@@ -429,8 +551,8 @@ function DoctorAvailabilityPage() {
 							</AppFormCard>
 						) : (
 							<AppFormCard
-								title="Special days"
-								helper="Holidays, half days or extra hours at this clinic only. Tap a date to add or change it."
+								title="Time off & custom hours"
+								helper="Leave, a break or different hours at this clinic only. Tap a date to add or change it."
 							>
 								<OverrideDateStrip
 									overrides={overrides}
@@ -453,8 +575,8 @@ function DoctorAvailabilityPage() {
 								) : (
 									<Text style={styles.offText}>
 										{overrides.length
-											? 'Tap a coloured date to change it, or any other date to add a special day.'
-											: 'No special days yet. Your weekly hours apply on every date. Tap a date to add one.'}
+											? 'Tap a coloured date to change it, or any other date to add time off or custom hours.'
+											: 'No time off or custom hours yet. Your weekly hours apply on every date. Tap a date to add one.'}
 									</Text>
 								)}
 							</AppFormCard>

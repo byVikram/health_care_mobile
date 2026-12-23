@@ -1,6 +1,6 @@
-// What happens on one special day, shown right under the date strip (no bottom sheet): "Unavailable all day", "Take a break" (the weekly
+// What happens on one date (time off & custom hours), shown right under the date strip (no bottom sheet): "Unavailable all day", "Take a break" (the weekly
 // hours minus a window) or "Change my hours" (Morning / Afternoon / Evening ranges that replace that day's weekly hours), with Save, and
-// "Remove special day" for a date that already has one. Mount it with `key={date}` so each date starts from its own values.
+// "Remove for this date" for a date that already has one. Mount it with `key={date}` so each date starts from its own values.
 
 import React, { useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
@@ -122,6 +122,11 @@ export function OverridePanel({ date, initial, offLabel, weeklyRanges, onSave, o
 					onPress={() => setMode('hours')}
 				/>
 			</View>
+			<Text style={styles.hint}>
+				{mode === 'hours'
+					? 'Bookings and booking requests outside the new hours are cancelled and the patients are notified.'
+					: 'Bookings and booking requests in the time you are off are cancelled and the patients are notified. You will see them before you save.'}
+			</Text>
 
 			{mode === 'break' && (
 				<>
@@ -158,7 +163,7 @@ export function OverridePanel({ date, initial, offLabel, weeklyRanges, onSave, o
 			</AppButton>
 			{initial && onRemove && (
 				<AppButton variant="outline" size="md" icon="trash-can-outline" onPress={onRemove} disabled={saving}>
-					Remove special day
+					Remove for this date
 				</AppButton>
 			)}
 		</View>

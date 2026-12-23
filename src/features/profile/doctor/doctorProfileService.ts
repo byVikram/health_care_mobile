@@ -377,8 +377,32 @@ export const fetchDoctorOverrides = async (): Promise<DoctorOverrideRow[]> => {
 	return res.data.data ?? []
 }
 
+/** The screen shows the server's message itself (e.g. 409: a booking arrived after the preview). */
 export const createDoctorOverride = async (payload: Record<string, unknown>) => {
-	await ApiService.post(API_ENDPOINTS.DOCTORS.OVERRIDES, payload)
+	await ApiService.post(API_ENDPOINTS.DOCTORS.OVERRIDES, payload, { skipGlobalError: true })
+}
+
+export type OverridePreviewItem = {
+	id: string
+	patient_name: string | null
+	start_time: string // 'HH:MM'
+	end_time: string // 'HH:MM'
+	appointment_mode: string
+}
+
+/** Who saving a date would cancel: the accepted appointments and the booking requests still waiting for the doctor. */
+export type OverridePreview = {
+	date: string
+	accepted: OverridePreviewItem[]
+	requests: OverridePreviewItem[]
+	/** Already at the clinic in that time: NOT cancelled. */
+	checked_in: OverridePreviewItem[]
+}
+
+/** Nothing is saved or cancelled: it lists what saving the same payload would cancel. */
+export const previewDoctorOverride = async (payload: Record<string, unknown>): Promise<OverridePreview> => {
+	const res = await ApiService.post<{ data: OverridePreview }>(API_ENDPOINTS.DOCTORS.OVERRIDES_PREVIEW, payload)
+	return res.data.data
 }
 
 export const deleteDoctorOverride = async (id: number) => {

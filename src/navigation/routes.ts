@@ -114,6 +114,7 @@ export const ROUTES = {
 		PROFILE_SETTINGS: 'ProfileSettings',
 		PROFILE_SECURITY: 'ProfileSecurity',
 		PROFILE_AVAILABILITY: 'ProfileAvailability',
+		PROFILE_AVAILABILITY_GLANCE: 'ProfileAvailabilityGlance',
 		GO_ONLINE_PERMISSIONS: 'GoOnlinePermissions',
 		PATIENT_HEALTH: 'PatientHealth',
 		PATIENT_LIFESTYLE: 'PatientLifestyle',
