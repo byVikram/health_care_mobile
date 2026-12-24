@@ -1,13 +1,12 @@
 // src/features/health-feed/ReadArticlePage.tsx
 //
-// Article / blog reader from the Health feeds design: white top bar (the title fades in once you scroll),
+// Article / blog reader from the Health feeds design: white top bar (title always shown),
 // bookmark + share, a reading-progress line, a tone-and-icon hero (or the cover image), tag, headline,
 // author row, the body, a "general information" note, a "Was this helpful?" card, a book-a-doctor card
 // and "Keep reading". Data: GET /api/blogs/{slug} (+ the latest reads for "Keep reading").
 
 import React, { useEffect, useState } from 'react'
 import {
-	Animated,
 	Image,
 	NativeScrollEvent,
 	NativeSyntheticEvent,
@@ -52,7 +51,6 @@ export default function ReadArticlePage() {
 	const [related, setRelated] = useState<HealthRead[]>([])
 	const [vote, setVote] = useState<Vote>(null)
 	const [progress, setProgress] = useState(0)
-	const [barTitle] = useState(() => new Animated.Value(0))
 
 	useEffect(() => {
 		let alive = true
@@ -101,32 +99,53 @@ export default function ReadArticlePage() {
 		const pct = Math.round((100 * contentOffset.y) / Math.max(1, contentSize.height - layoutMeasurement.height))
 		const clamped = Math.max(0, Math.min(100, pct))
 		setProgress((prev) => (prev === clamped ? prev : clamped))
-		Animated.timing(barTitle, { toValue: clamped > 8 ? 1 : 0, duration: 160, useNativeDriver: true }).start()
 	}
 
 	const goBack = () => navigation.goBack()
 
 	if (loading) {
+		// Same order and sizes as the real page: top bar, hero, tag, headline, author row, body.
 		return (
-			<View
-				style={[styles.screen, { paddingTop: insets.top + 12, paddingHorizontal: 16, gap: 12 }]}
-				accessibilityLabel="Loading article"
-			>
-				<AppSkeleton shimmer width={40} height={40} borderRadius={20} />
-				<AppSkeleton shimmer width={90} height={12} borderRadius={4} />
-				<AppSkeleton shimmer width="95%" height={26} borderRadius={6} />
-				<AppSkeleton shimmer width="70%" height={26} borderRadius={6} />
-				<View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 6 }}>
-					<AppSkeleton shimmer width={40} height={40} borderRadius={20} />
-					<View style={{ gap: 6 }}>
-						<AppSkeleton shimmer width={130} height={12} borderRadius={4} />
-						<AppSkeleton shimmer width={90} height={10} borderRadius={4} />
+			<View style={styles.screen} accessibilityLabel="Loading article">
+				<View style={[styles.bar, { paddingTop: insets.top + 8, height: 60 + insets.top }]}>
+					<View style={styles.barBtn}>
+						<AppSkeleton shimmer width={22} height={22} borderRadius={6} />
+					</View>
+					<View style={styles.barTitle}>
+						<AppSkeleton shimmer width="60%" height={14} borderRadius={4} />
+					</View>
+					<View style={styles.barBtn}>
+						<AppSkeleton shimmer width={20} height={20} borderRadius={6} />
+					</View>
+					<View style={styles.barBtn}>
+						<AppSkeleton shimmer width={20} height={20} borderRadius={6} />
 					</View>
 				</View>
-				<AppSkeleton shimmer width="100%" height={180} borderRadius={14} />
-				{[100, 96, 100, 88, 60].map((w, i) => (
-					<AppSkeleton shimmer key={i} width={`${w}%`} height={13} borderRadius={4} />
-				))}
+				<View style={styles.progressTrack} />
+				<View style={styles.content}>
+					<AppSkeleton shimmer width="100%" height={168} borderRadius={0} />
+					<View style={styles.article}>
+						<AppSkeleton shimmer width={90} height={12} borderRadius={4} />
+						<View style={{ gap: 8 }}>
+							<AppSkeleton shimmer width="96%" height={26} borderRadius={6} />
+							<AppSkeleton shimmer width="90%" height={26} borderRadius={6} />
+							<AppSkeleton shimmer width="55%" height={26} borderRadius={6} />
+						</View>
+						<View style={styles.authorRow}>
+							<AppSkeleton shimmer width={40} height={40} borderRadius={20} />
+							<View style={{ gap: 6 }}>
+								<AppSkeleton shimmer width={130} height={14} borderRadius={4} />
+								<AppSkeleton shimmer width={170} height={12} borderRadius={4} />
+							</View>
+						</View>
+						<AppSkeleton shimmer width="62%" height={20} borderRadius={5} />
+						<View style={{ gap: 10 }}>
+							{[100, 96, 100, 92, 100, 70].map((w, i) => (
+								<AppSkeleton shimmer key={i} width={`${w}%`} height={14} borderRadius={4} />
+							))}
+						</View>
+					</View>
+				</View>
 			</View>
 		)
 	}
@@ -165,9 +184,9 @@ export default function ReadArticlePage() {
 				>
 					<AppPathIcon d={FEED_ICONS.back} size={22} strokeWidth={2.2} color={APP_COLORS.ink} />
 				</Pressable>
-				<Animated.Text numberOfLines={1} style={[styles.barTitle, { opacity: barTitle }]}>
+				<Text numberOfLines={1} style={styles.barTitle}>
 					{shortTitle}
-				</Animated.Text>
+				</Text>
 				<Pressable
 					onPress={() => toggle(post.id)}
 					accessibilityRole="button"
@@ -285,7 +304,6 @@ export default function ReadArticlePage() {
 					<View style={styles.related}>
 						<Text style={styles.relatedTitle}>Keep reading</Text>
 						{related.map((r, i) => {
-							const rl = lookForRead(r.category, r.tag, r.title)
 							const meta = [r.author_name, r.read_time_minutes ? `${r.read_time_minutes} min read` : '']
 								.filter(Boolean)
 								.join(' · ')
@@ -297,9 +315,6 @@ export default function ReadArticlePage() {
 									}
 									style={[styles.relatedRow, i < related.length - 1 && styles.relatedRule]}
 								>
-									<View style={[styles.relatedArt, { backgroundColor: rl.tone.bg }]}>
-										<AppPathIcon d={rl.icon} size={24} strokeWidth={1.8} color={rl.tone.ink} />
-									</View>
 									<View style={{ flex: 1, minWidth: 0, gap: 2 }}>
 										<Text style={styles.relatedRowTitle}>{r.title}</Text>
 										<Text style={styles.relatedMeta}>{meta}</Text>

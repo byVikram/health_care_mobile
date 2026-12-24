@@ -636,7 +636,6 @@ export default function PatientAppointmentDetails({ appointmentId }: { appointme
 					title="Need help with this booking?"
 					subtitle="Chat with Karolahealth support"
 					onPress={comingSoon}
-					leading={{ icon: 'message-question-outline', tone: 'lilac', size: 36, iconSize: 18 }}
 					trailing={<MaterialCommunityIcons name="chevron-right" size={18} color={APP_COLORS.border} />}
 					style={styles.helpCard}
 					titleStyle={styles.helpTitle}
@@ -754,11 +753,7 @@ export default function PatientAppointmentDetails({ appointmentId }: { appointme
 				currentDate={appt.appointment_date}
 				currentStart={appt.start_time}
 				title={
-					needsNewTime
-						? 'Choose a new time'
-						: isVideo
-							? 'Reschedule video call'
-							: 'Reschedule appointment'
+					needsNewTime ? 'Choose a new time' : isVideo ? 'Reschedule video call' : 'Reschedule appointment'
 				}
 				subtitle={`${appt.doctor?.name ?? 'Doctor'} · ${isVideo ? 'Video consultation' : (hospital?.name ?? 'In-clinic')}`}
 				note={

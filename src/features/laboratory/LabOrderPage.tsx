@@ -11,17 +11,7 @@
 // a banner with Book again / Contact support.
 
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import {
-	ActivityIndicator,
-	AppState,
-	Linking,
-	RefreshControl,
-	ScrollView,
-	StyleSheet,
-	Text,
-	TouchableOpacity,
-	View,
-} from 'react-native'
+import { AppState, Linking, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
@@ -51,6 +41,7 @@ import { contactSupport, useAppConfig } from '../dashboard/useHomeChromeData'
 import CheckInQrSheet from '../appointment/components/patient-details/CheckInQrSheet'
 import { labBooking, type LabOrder } from './labBookingStore'
 import { LabLogo } from './LabLogo'
+import { LabOrderSkeleton } from './LabSkeletons'
 import { commaDate, inr, longDate, plural, slotStart, stampLabel } from './labFormat'
 import { applyApi, orderFromApi } from './labOrder'
 import { fetchOrder } from './labService'
@@ -138,7 +129,12 @@ function LabOrderContent({ order, onChange, refreshing, onRefresh }: ContentProp
 	const billRows: BillingRow[] = [
 		{ label: `Tests (${order.items.length}, MRP)`, value: inr(order.mrpTotal) },
 		...(savings > 0 ? [{ label: 'Package discount', value: `\u2212${inr(savings)}`, tone: 'free' as const }] : []),
-		{ label: order.method === 'later' ? 'To pay' : 'Paid', value: inr(order.total), tone: 'total', dividerBefore: true },
+		{
+			label: order.method === 'later' ? 'To pay' : 'Paid',
+			value: inr(order.total),
+			tone: 'total',
+			dividerBefore: true,
+		},
 	]
 
 	const whenLabel = current.date ? `${commaDate(current.date)}, ${current.time}` : ''
@@ -219,7 +215,12 @@ function LabOrderContent({ order, onChange, refreshing, onRefresh }: ContentProp
 					<View style={styles.noteBannerWrap}>
 						<View style={[styles.noteBanner, { backgroundColor: APP_COLORS.dangerBg }]}>
 							<AppIconTile size={32} radius={10} backgroundColor="#FFFFFF">
-								<AppPathIcon d={LAB_ICONS.close} size={18} strokeWidth={2.4} color={APP_COLORS.danger} />
+								<AppPathIcon
+									d={LAB_ICONS.close}
+									size={18}
+									strokeWidth={2.4}
+									color={APP_COLORS.danger}
+								/>
 							</AppIconTile>
 							<View style={styles.flex}>
 								<Text style={[styles.noteTitle, { color: APP_COLORS.danger }]}>{attention.title}</Text>
@@ -350,9 +351,16 @@ function LabOrderContent({ order, onChange, refreshing, onRefresh }: ContentProp
 							}
 							action={
 								order.phleboNumber && live
-									? { label: 'Call', icon: 'phone-outline', onPress: () => void Linking.openURL(`tel:${order.phleboNumber}`) }
+									? {
+											label: 'Call',
+											icon: 'phone-outline',
+											onPress: () => void Linking.openURL(`tel:${order.phleboNumber}`),
+										}
 									: order.trackingLink && live
-										? { label: 'Track', onPress: () => void openWebUrl(order.trackingLink).catch(() => {}) }
+										? {
+												label: 'Track',
+												onPress: () => void openWebUrl(order.trackingLink).catch(() => {}),
+											}
 										: undefined
 							}
 						/>
@@ -490,7 +498,13 @@ function LabOrderContent({ order, onChange, refreshing, onRefresh }: ContentProp
 					</>
 				) : needsAttention ? (
 					<>
-						<AppButton variant="outline" size="lg" style={styles.flex} icon="phone-outline" onPress={askSupport}>
+						<AppButton
+							variant="outline"
+							size="lg"
+							style={styles.flex}
+							icon="phone-outline"
+							onPress={askSupport}
+						>
 							Contact support
 						</AppButton>
 						<AppButton size="lg" style={styles.flex} onPress={goCatalog}>
@@ -591,7 +605,7 @@ export default function LabOrderPage() {
 	useFocusEffect(
 		useCallback(() => {
 			if (!settled) void refresh()
-		}, [refresh, settled]),
+		}, [refresh, settled])
 	)
 
 	// Coming back to the app on this screen (it stays focused while the app is in the background) is also a look.
@@ -628,11 +642,7 @@ export default function LabOrderPage() {
 		)
 	}
 	if (!order) {
-		return orderId ? (
-			<View style={styles.loading}>
-				<ActivityIndicator color={APP_COLORS.primary} />
-			</View>
-		) : null
+		return orderId ? <LabOrderSkeleton /> : null
 	}
 	return <LabOrderContent order={order} onChange={change} refreshing={refreshing} onRefresh={pullToRefresh} />
 }
@@ -652,7 +662,14 @@ const styles = StyleSheet.create({
 	labEyebrow: { fontSize: 12, lineHeight: 16, fontWeight: '700', letterSpacing: 0.5, color: APP_COLORS.inkMuted },
 	labName: { fontSize: 15, lineHeight: 20, fontWeight: '700', color: APP_COLORS.ink },
 	labSub: { fontSize: 13, lineHeight: 18, color: APP_COLORS.inkMuted },
-	loading: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24, backgroundColor: APP_COLORS.pageBg },
+	loading: {
+		flex: 1,
+		alignItems: 'center',
+		justifyContent: 'center',
+		gap: 12,
+		padding: 24,
+		backgroundColor: APP_COLORS.pageBg,
+	},
 	loadingText: { fontSize: 14, color: APP_COLORS.inkMuted, textAlign: 'center' },
 	content: { gap: 8, paddingBottom: 16 },
 	flex: { flex: 1, minWidth: 0 },

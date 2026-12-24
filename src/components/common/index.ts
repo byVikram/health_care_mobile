@@ -80,6 +80,8 @@ export {
 export * from './booking/ServiceCatalogCard'
 export * from './booking/ServiceDetailsSheet'
 export { default as NotesInput } from './booking/NotesInput'
+export { AppAddressCheckoutBar } from './booking/AppAddressCheckoutBar'
+export type { AppAddressCheckoutBarProps } from './booking/AppAddressCheckoutBar'
 export { default as PatientDetailsCard } from './booking/PatientDetailsCard'
 export { default as SelectionRowCard } from './booking/SelectionRowCard'
 export { default as BookingProgressStepper } from './booking/BookingProgressStepper'

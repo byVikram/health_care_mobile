@@ -6,7 +6,7 @@
 // availability / price estimate comes from our API (/api/laboratory/availability + /quote); prices are MRP.
 
 import React, { useEffect, useMemo, useState } from 'react'
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
@@ -20,6 +20,7 @@ import {
 	AppSection,
 	AppSegmentedControl,
 	type BillingRow,
+	AppSkeleton,
 } from '../../components/common'
 import { APP_COLORS } from '../../config/theme'
 import { ROUTES } from '../../navigation/routes'
@@ -131,10 +132,16 @@ export default function LabCartPage() {
 	const cheapest = labsForService[0]
 	// Once a lab is picked the cart shows that lab's quote; until then the cheapest lab's.
 	const estimate = picked ? pickedTotal : cheapest ? Number(cheapest.total) : items.reduce((n, i) => n + i.price, 0)
-	const estimateMrp = picked ? pickedMrp : cheapest ? Number(cheapest.total_mrp) : items.reduce((n, i) => n + i.mrp, 0)
+	const estimateMrp = picked
+		? pickedMrp
+		: cheapest
+			? Number(cheapest.total_mrp)
+			: items.reduce((n, i) => n + i.mrp, 0)
 
 	// Why nothing can be booked, in words: items no lab serves here, else "no one lab does all of these".
-	const unservedNames = check ? check.availability.per_item.filter((p) => p.lab_ids.length === 0).map((p) => p.name) : []
+	const unservedNames = check
+		? check.availability.per_item.filter((p) => p.lab_ids.length === 0).map((p) => p.name)
+		: []
 	const status = (() => {
 		if (!booking.addressId) return { kind: 'info' as const, text: 'Choose an address to check availability.' }
 		if (loading) return { kind: 'loading' as const, text: 'Checking availability at your address…' }
@@ -166,7 +173,9 @@ export default function LabCartPage() {
 
 	const billRows: BillingRow[] = [
 		{ label: `Tests (${countLabel}, MRP)`, value: inr(estimateMrp) },
-		...(estimateMrp > estimate ? [{ label: 'Package discount', value: `−${inr(estimateMrp - estimate)}`, tone: 'free' as const }] : []),
+		...(estimateMrp > estimate
+			? [{ label: 'Package discount', value: `−${inr(estimateMrp - estimate)}`, tone: 'free' as const }]
+			: []),
 		{
 			label: 'Total',
 			value: inr(estimate),
@@ -224,15 +233,25 @@ export default function LabCartPage() {
 				{/* Availability at the address */}
 				{items.length > 0 && !!status && (
 					<View
-						style={[styles.status, status.kind === 'warn' || status.kind === 'error' ? styles.statusWarn : styles.statusOk]}
+						style={[
+							styles.status,
+							status.kind === 'warn' || status.kind === 'error' ? styles.statusWarn : styles.statusOk,
+						]}
 						accessibilityRole="text"
 						accessibilityLiveRegion="polite"
 					>
-						{status.kind === 'loading' && <ActivityIndicator size="small" color={APP_COLORS.primary} />}
+						{status.kind === 'loading' && (
+							<AppSkeleton shimmer width={16} height={16} borderRadius={8} color={APP_COLORS.divider} />
+						)}
 						<Text
 							style={[
 								styles.statusText,
-								{ color: status.kind === 'warn' || status.kind === 'error' ? APP_COLORS.warning : APP_COLORS.success },
+								{
+									color:
+										status.kind === 'warn' || status.kind === 'error'
+											? APP_COLORS.warning
+											: APP_COLORS.success,
+								},
 							]}
 						>
 							{status.text}
@@ -261,7 +280,9 @@ export default function LabCartPage() {
 						>
 							<LabLogo uri={picked?.lab.logoUrl} size={48} />
 							<View style={styles.flex}>
-								<Text style={styles.slotEyebrow}>{isHome ? 'LAB AND COLLECTION TIME' : 'LAB AND VISIT TIME'}</Text>
+								<Text style={styles.slotEyebrow}>
+									{isHome ? 'LAB AND COLLECTION TIME' : 'LAB AND VISIT TIME'}
+								</Text>
 								{picked ? (
 									<>
 										<Text style={styles.slotLine1} numberOfLines={1}>
@@ -282,7 +303,9 @@ export default function LabCartPage() {
 
 				{fasting && (
 					<View style={styles.fastNote} accessibilityRole="text">
-						<Text style={styles.fastNoteText}>Fasting is needed for some tests · a morning slot works best</Text>
+						<Text style={styles.fastNoteText}>
+							Fasting is needed for some tests · a morning slot works best
+						</Text>
 					</View>
 				)}
 
@@ -302,14 +325,17 @@ export default function LabCartPage() {
 							const here = cheapest?.items.find((q) => q.item_id === item.id)
 							const price = here ? Number(here.price) : item.price
 							const mrp = here ? Number(here.mrp) : item.mrp
-							const priceText = price > 0 ? `${picked || here ? '' : 'From '}${inr(price)}` : 'Price at checkout'
+							const priceText =
+								price > 0 ? `${picked || here ? '' : 'From '}${inr(price)}` : 'Price at checkout'
 							return (
 								<View key={item.id} style={[styles.itemRow, i > 0 && styles.rowRule]}>
 									<View style={styles.flex}>
 										<Text style={styles.itemName}>{item.name}</Text>
 										<Text style={styles.itemSub}>
 											<Text style={styles.itemPrice}>{priceText}</Text>
-											{mrp > price && price > 0 && <Text style={styles.itemMrp}>{` ${inr(mrp)}`}</Text>}
+											{mrp > price && price > 0 && (
+												<Text style={styles.itemMrp}>{` ${inr(mrp)}`}</Text>
+											)}
 											{` · ${item.report}`}
 										</Text>
 									</View>

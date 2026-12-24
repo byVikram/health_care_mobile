@@ -34,7 +34,7 @@ function LabSuccessContent({ order }: { order: LabOrder }) {
 	const firstTime = first?.time ?? ''
 	const subtitle = isHome
 		? `A phlebotomist will visit your home on ${firstDate} at ${firstTime}.`
-		:`See you at ${order.addressTitle} on ${firstDate} at ${firstTime}.`
+		: `See you at ${order.addressTitle} on ${firstDate} at ${firstTime}.`
 
 	const later = order.method === 'later'
 	const steps = [

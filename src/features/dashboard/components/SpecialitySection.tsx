@@ -199,7 +199,7 @@ function SpecialitySection({ specialities = [], refreshToken }: Props) {
 	const shown = symptoms.filter((s) => symptomMeta(s).label.length <= MAX_LABEL).slice(0, SHOWN)
 
 	return (
-		<AppSection title="Not feeling well?" {...homeSectionProps(12)}>
+		<AppSection title="Book by symptoms" {...homeSectionProps(12)}>
 			<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail}>
 				{loading
 					? Array.from({ length: 5 }, (_, i) => (

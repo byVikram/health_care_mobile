@@ -48,6 +48,7 @@ import { AppointmentModeKey, firstOpenSlot, normalizeAvailabilityByMode } from '
 import { APP_COLORS, SOFT_CARD_SHADOW, formatInr } from '../../../config/theme'
 import { VIDEO_COMING_SOON_LABEL, VIDEO_CONSULTATION_ENABLED } from '../../../config/features'
 import { DOCTOR_PROFILE_GOOD_TO_KNOW_MOCK } from './doctorProfileMockData'
+import { DoctorAchievementCards } from './DoctorAchievementCards'
 import { CollapsingProfileHeader, PROFILE_AVATAR_SIZE } from './CollapsingProfileHeader'
 
 // Design tokens matching the "Doctor profile" HTML design exactly.
@@ -75,12 +76,6 @@ const TREATMENTS_COLLAPSED_COUNT = 4
 
 /** Today's first open slot per hospital, split by mode (null = none left today). */
 type TodaySlots = Record<string, Record<AppointmentModeKey, TimeSlot | null>>
-
-const formatYear = (dateStr?: string | null): string => {
-	if (!dateStr) return ''
-	const parsed = new Date(dateStr)
-	return isNaN(parsed.getTime()) ? dateStr : String(parsed.getFullYear())
-}
 
 // ----------------------------------------------------------------------
 // Main Doctor Detail Page ("3 · Doctor profile")
@@ -703,37 +698,10 @@ export default function DoctorDetailPage() {
 					)}
 				</AppSection>
 
-				{/* Achievements & recognition -- real data, flat list (Awards tab) */}
+				{/* Achievements & recognition -- real data, a swipeable row of cards (Awards tab) */}
 				{achievements.length > 0 && (
-					<AppSection title="Achievements & recognition" gap={8} onLayout={trackSection('awards')}>
-						<View>
-							{achievements.map((item, idx) => {
-								const year = formatYear(item.achievement_date)
-								const sub = [item.organization, year].filter(Boolean).join(' · ')
-								return (
-									<View
-										key={item.id}
-										style={[
-											styles.achievementRow,
-											idx !== achievements.length - 1 && styles.treatmentRowDivider,
-										]}
-									>
-										<AppIconTile
-											icon="medal-outline"
-											backgroundColor={NEUTRAL_BG}
-											iconColor={INK_MUTED}
-											size={36}
-											circle
-											iconSize={18}
-										/>
-										<View style={{ flex: 1 }}>
-											<AppTypography style={styles.achievementTitle}>{item.title}</AppTypography>
-											{!!sub && <AppTypography style={styles.muted13}>{sub}</AppTypography>}
-										</View>
-									</View>
-								)
-							})}
-						</View>
+					<AppSection title="Achievements & recognition" gap={12} flush onLayout={trackSection('awards')}>
+						<DoctorAchievementCards items={achievements} />
 					</AppSection>
 				)}
 
@@ -1042,20 +1010,6 @@ const styles = StyleSheet.create({
 		fontWeight: '600',
 		color: INK,
 		flex: 1,
-	},
-
-	// Achievements
-	achievementRow: {
-		flexDirection: 'row',
-		gap: 12,
-		alignItems: 'center',
-		paddingVertical: 10,
-	},
-	achievementTitle: {
-		fontSize: 14,
-		lineHeight: 20,
-		fontWeight: '600',
-		color: INK,
 	},
 
 	// Education timeline

@@ -6,7 +6,7 @@
 // appointment sheets use too. Both call our API (/api/laboratory/orders/{id}/cancel | reschedule | slots).
 
 import React, { useEffect, useMemo, useState } from 'react'
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { ScrollView, StyleSheet, Text, TouchableOpacity } from 'react-native'
 import {
 	AppCancelSheet,
 	type AppCancelResult,
@@ -19,13 +19,8 @@ import {
 import { APP_COLORS } from '../../config/theme'
 import { addDays, commaDate, dayNum, dowShort, monShort, timeLabel, toIso } from './labFormat'
 import { CANCEL_REASONS } from './labMock'
-import {
-	cancelOrder,
-	fetchOrderSlots,
-	labErrorMessage,
-	rescheduleOrder,
-	type ApiOrder,
-} from './labService'
+import { LabSlotsSkeleton } from './LabSkeletons'
+import { cancelOrder, fetchOrderSlots, labErrorMessage, rescheduleOrder, type ApiOrder } from './labService'
 
 const DAY_COUNT = 14
 
@@ -52,7 +47,15 @@ type CancelProps = {
 	onCancelled: (order: ApiOrder) => void
 }
 
-export function LabCancelSheet({ visible, orderId, subtitle, canReschedule, onClose, onRescheduleInstead, onCancelled }: CancelProps) {
+export function LabCancelSheet({
+	visible,
+	orderId,
+	subtitle,
+	canReschedule,
+	onClose,
+	onRescheduleInstead,
+	onCancelled,
+}: CancelProps) {
 	// The order as the server has it once cancelled travels in the result's `data` and reaches the page through `onDone`.
 	const confirm = async (reason: string | null): Promise<AppCancelResult<ApiOrder>> => {
 		try {
@@ -99,32 +102,29 @@ type RescheduleProps = {
 	onRescheduled: (order: ApiOrder) => void
 }
 
-export function LabRescheduleSheet({ visible, orderId, subtitle, current, onClose, onRescheduled }: RescheduleProps) {
-	const days = useMemo(() => Array.from({ length: DAY_COUNT }, (_, i) => toIso(addDays(new Date(), i))), [visible])
-	const [dayIdx, setDayIdx] = useState(0)
+export function LabRescheduleSheet(props: RescheduleProps) {
+	const key = `${props.visible}-${props.orderId}-${props.current.date}-${props.current.time}`
+	return <LabRescheduleSheetState key={key} {...props} />
+}
+
+function LabRescheduleSheetState({ visible, orderId, subtitle, current, onClose, onRescheduled }: RescheduleProps) {
+	const days = useMemo(() => Array.from({ length: DAY_COUNT }, (_, i) => toIso(addDays(new Date(), i))), [])
+	const [dayIdx, setDayIdx] = useState(() => {
+		const idx = days.indexOf(current.date)
+		return idx >= 0 ? idx : 0
+	})
 	const [time, setTime] = useState<string | null>(null)
 	const [times, setTimes] = useState<string[]>([])
-	const [loading, setLoading] = useState(false)
+	const [loading, setLoading] = useState(true)
 	const [error, setError] = useState<string | null>(null)
 	const [tick, setTick] = useState(0)
-
-	useEffect(() => {
-		if (!visible) return
-		const idx = days.indexOf(current.date)
-		setDayIdx(idx >= 0 ? idx : 0)
-		setTime(null)
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [visible])
 
 	const day = days[dayIdx]
 
 	useEffect(() => {
-		setTimes([])
-		setError(null)
 		if (!visible) return
 		let active = true
 		const load = async () => {
-			setLoading(true)
 			try {
 				const t = await fetchOrderSlots(orderId, day)
 				if (active) setTimes(t)
@@ -183,8 +183,12 @@ export function LabRescheduleSheet({ visible, orderId, subtitle, current, onClos
 								accessibilityState={{ selected: on }}
 								accessibilityLabel={commaDate(d)}
 							>
-								<Text style={[styles.dayDow, { color: on ? '#FFFFFF' : APP_COLORS.ink }]}>{dowShort(d)}</Text>
-								<Text style={[styles.dayNum, { color: on ? '#FFFFFF' : APP_COLORS.ink }]}>{dayNum(d)}</Text>
+								<Text style={[styles.dayDow, { color: on ? '#FFFFFF' : APP_COLORS.ink }]}>
+									{dowShort(d)}
+								</Text>
+								<Text style={[styles.dayNum, { color: on ? '#FFFFFF' : APP_COLORS.ink }]}>
+									{dayNum(d)}
+								</Text>
 							</TouchableOpacity>
 						)
 					})}
@@ -203,7 +207,7 @@ export function LabRescheduleSheet({ visible, orderId, subtitle, current, onClos
 			}}
 			onClose={onClose}
 		>
-			{loading && <ActivityIndicator color={APP_COLORS.primary} />}
+			{loading && <LabSlotsSkeleton />}
 			{!!error && (
 				<Text style={styles.empty} onPress={() => setTick((n) => n + 1)}>
 					{`${error} Tap to try again.`}

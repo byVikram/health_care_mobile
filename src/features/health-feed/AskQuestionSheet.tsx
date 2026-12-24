@@ -395,12 +395,6 @@ export function AskQuestionSheet({ visible, onClose, onPosted, onViewQuestion }:
 								</View>
 
 								<View style={styles.disclaimer}>
-									<AppPathIcon
-										d={FEED_ICONS.info}
-										size={16}
-										strokeWidth={2}
-										color={APP_COLORS.inkMuted}
-									/>
 									<Text style={styles.disclaimerText}>
 										Answers are general advice, not a diagnosis. For an emergency, call 108.
 									</Text>
@@ -559,7 +553,9 @@ export function AskQuestionSheet({ visible, onClose, onPosted, onViewQuestion }:
 								<AppSearchBar
 									placeholder="Search specialities"
 									hints={specialities.slice(0, 4)}
-									value={tagQuery} onChangeText={setTagQuery} />
+									value={tagQuery}
+									onChangeText={setTagQuery}
+								/>
 							</View>
 							<ScrollView
 								contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 4 }}

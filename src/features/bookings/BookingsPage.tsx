@@ -41,7 +41,7 @@ import {
 	type AppBookingCardAction,
 } from '../../components/common'
 import { APP_COLORS, type ToneKey } from '../../config/theme'
-import useFamilyMembers from '../../hooks/useFamilyMembers'
+import { useFamilyMembers } from '../../hooks/useFamilyMembers'
 import BookingsSearchBar from './components/BookingsSearchBar'
 import { ROUTES } from '../../navigation/routes'
 import type { AppStackParamList, BookingsFilterKey, MainTabParamList } from '../../navigation/types'
@@ -219,14 +219,19 @@ export default function BookingsPage() {
 	const reqRef = useRef(0)
 	const rxReqRef = useRef(0)
 	const listRef = useRef<ListState | null>(null)
-	listRef.current = list
+	useEffect(() => {
+		listRef.current = list
+	}, [list])
 
 	// Deep link from the side drawer etc.: pick the category, then clear the param so the same link works again.
 	const filterParam = route.params?.filter
 	useEffect(() => {
 		if (!filterParam) return
-		setCategory(FILTER_TO_CATEGORY[filterParam] ?? 'all')
 		navigation.setParams({ filter: undefined })
+		const timeout = setTimeout(() => {
+			setCategory(FILTER_TO_CATEGORY[filterParam] ?? 'all')
+		}, 0)
+		return () => clearTimeout(timeout)
 	}, [filterParam, navigation])
 
 	// A failed fetch keeps what is shown (or nothing): the section is extra, the bookings below it do not wait for it.
@@ -370,7 +375,6 @@ export default function BookingsPage() {
 		return [...upcoming, ...past]
 	}, [loaded, show])
 	const pastKeys = useMemo(() => new Set(loaded?.past.items.map(bookingKey) ?? []), [loaded])
-	const noUpcoming = show === 'all' && !!loaded && loaded.up.items.length === 0 && loaded.past.items.length > 0
 	const showError = failedKey === key && list?.key !== key
 	const showSkeleton = list?.key !== key && !showError
 
@@ -459,7 +463,6 @@ export default function BookingsPage() {
 					})
 				}
 			/>
-			{noUpcoming && <Text style={styles.noUpcoming}>{`No upcoming${categoryName} bookings`}</Text>}
 		</View>
 	)
 
@@ -659,12 +662,6 @@ const styles = StyleSheet.create({
 		flexDirection: 'row',
 		gap: 6,
 		paddingHorizontal: 16,
-	},
-	noUpcoming: {
-		paddingHorizontal: 16,
-		fontSize: 14,
-		lineHeight: 20,
-		color: APP_COLORS.inkMuted,
 	},
 
 	sectionTitle: {
