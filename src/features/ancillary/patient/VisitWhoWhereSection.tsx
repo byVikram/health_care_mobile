@@ -36,8 +36,6 @@ type Props = {
 	familyTitle?: string
 	/** Show the address but do not let it be changed here (something chosen earlier depends on it). */
 	lockAddress?: boolean
-	/** Show who it is for but do not let it be changed (a prescription is for one person). */
-	lockPatient?: boolean
 }
 
 export function VisitWhoWhereSection({
@@ -50,7 +48,6 @@ export function VisitWhoWhereSection({
 	addressLabel = 'VISIT ADDRESS',
 	familyTitle = 'Who is this visit for?',
 	lockAddress = false,
-	lockPatient = false,
 }: Props) {
 	const { member, address } = who
 	const addressTag = address ? address.label.toUpperCase() : ''
@@ -63,7 +60,7 @@ export function VisitWhoWhereSection({
 						member={member}
 						label={patientLabel}
 						toneIndex={who.memberIndex}
-						onChange={lockPatient ? undefined : () => who.setFamilyOpen(true)}
+						onChange={() => who.setFamilyOpen(true)}
 					/>
 				)}
 				<TouchableOpacity

@@ -1,6 +1,6 @@
 // src/features/laboratory/LabCartPage.tsx
 //
-// "Your cart" from the Lab Tests Ordering design: the Home visit / In-clinic switch, who the
+// "Your cart" from the Lab Tests Ordering design: the order banner, the Home visit / In-clinic switch, who the
 // tests are for and the address (the patient's saved addresses), a live availability check for that address,
 // the tests in the cart with a stepper, the estimated bill and the footer CTA to "Choose a lab & time". The
 // availability / price estimate comes from our API (/api/laboratory/availability + /quote); prices are MRP.
@@ -15,6 +15,8 @@ import {
 	AppBottomSheet,
 	AppButton,
 	AppFooterBar,
+	AppIconTile,
+	AppPathIcon,
 	AppQuantityStepper,
 	AppScreenHeader,
 	AppSection,
@@ -29,6 +31,7 @@ import { VisitWhoWhereSection } from '../ancillary/patient/VisitWhoWhereSection'
 import { addressLine, useVisitPatientAddress } from '../ancillary/patient/useVisitPatientAddress'
 import { labBooking, needsFasting, totalsOf, useLabBooking, type LabWhere } from './labBookingStore'
 import { commaDate, inr, plural, timeLabel } from './labFormat'
+import { LAB_ICONS } from './labMock'
 import { LabLogo } from './LabLogo'
 import { LabSlotPicker } from './LabSlotPicker'
 import {
@@ -45,9 +48,10 @@ type Nav = NativeStackNavigationProp<AppStackParamList>
 const WHERE_OPTIONS: {
 	value: LabWhere
 	label: string
+	icon: React.ComponentProps<typeof MaterialCommunityIcons>['name']
 }[] = [
-	{ value: 'home', label: 'Home Collection' },
-	{ value: 'lab', label: 'Lab Collection' },
+	{ value: 'home', label: 'Home Collection', icon: 'home-outline' },
+	{ value: 'lab', label: 'Lab Collection', icon: 'hospital-building' },
 ]
 
 const SERVICE_OF: Record<LabWhere, LabServiceType> = { home: 'HOME_SAMPLE', lab: 'CENTER_VISIT' }
@@ -207,6 +211,39 @@ export default function LabCartPage() {
 				showsVerticalScrollIndicator={false}
 				keyboardShouldPersistTaps="handled"
 			>
+				{/* Order banner */}
+				<AppSection marginTop={0} accessibilityLabel="Your order" style={styles.bannerSection}>
+					<View style={styles.banner}>
+						<View style={styles.bannerCircle} />
+						<AppIconTile
+							size={48}
+							radius={14}
+							backgroundColor={APP_COLORS.mintAccent}
+							iconColor={APP_COLORS.ink}
+						>
+							<AppPathIcon d={LAB_ICONS.flask} size={24} strokeWidth={2} color={APP_COLORS.ink} />
+						</AppIconTile>
+						<View style={styles.bannerText}>
+							<Text style={styles.bannerEyebrow}>{isHome ? 'HOME COLLECTION' : 'LAB COLLECTION'}</Text>
+							<Text style={styles.bannerTitle} numberOfLines={1}>
+								{picked
+									? `${commaDate(picked.slot.date)} · ${timeLabel(picked.slot.time)}`
+									: 'Choose a lab and time'}
+							</Text>
+							<Text style={styles.bannerSub} numberOfLines={1}>
+								{picked
+									? `${picked.lab.name} · ${countLabel}`
+									: `${countLabel} · for ${member?.name ?? 'Myself'}`}
+							</Text>
+						</View>
+						{(picked || cheapest) && (
+							<View style={styles.bannerPill}>
+								<Text style={styles.bannerPillText}>{`${picked ? '' : 'From '}${inr(estimate)}`}</Text>
+							</View>
+						)}
+					</View>
+				</AppSection>
+
 				{/* Where + who + address */}
 				<AppSection marginTop={0} accessibilityLabel="Visit type" gap={4} style={styles.whereSection}>
 					<AppSegmentedControl<LabWhere>
@@ -414,8 +451,44 @@ const styles = StyleSheet.create({
 	content: { gap: 8, paddingBottom: 8 },
 	flex: { flex: 1, minWidth: 0 },
 
+	bannerSection: { paddingTop: 16, paddingBottom: 4 },
+	banner: {
+		overflow: 'hidden',
+		flexDirection: 'row',
+		alignItems: 'center',
+		gap: 12,
+		padding: 14,
+		borderRadius: 16,
+		backgroundColor: APP_COLORS.ink,
+	},
+	bannerCircle: {
+		position: 'absolute',
+		right: -30,
+		top: -40,
+		width: 120,
+		height: 120,
+		borderRadius: 9999,
+		backgroundColor: APP_COLORS.primary,
+	},
+	bannerText: { flex: 1, minWidth: 0 },
+	bannerEyebrow: {
+		fontSize: 12,
+		lineHeight: 16,
+		fontWeight: '700',
+		letterSpacing: 0.48,
+		color: APP_COLORS.mintAccent,
+	},
+	bannerTitle: { fontSize: 17, lineHeight: 24, fontWeight: '800', color: '#FFFFFF' },
+	bannerSub: { fontSize: 12, lineHeight: 16, color: APP_COLORS.mint },
+	bannerPill: {
+		paddingVertical: 4,
+		paddingHorizontal: 10,
+		borderRadius: 9999,
+		backgroundColor: APP_COLORS.mintAccent,
+	},
+	bannerPillText: { fontSize: 13, fontWeight: '800', color: APP_COLORS.ink },
 
-	whereSection: { paddingTop: 12, paddingBottom: 4 },
+	whereSection: { marginTop: -8, paddingTop: 4, paddingBottom: 4 },
 	whereToggle: { marginTop: 12, marginBottom: 4 },
 	status: {
 		flexDirection: 'row',

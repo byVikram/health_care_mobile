@@ -42,10 +42,6 @@ import LabReviewPage from '../features/laboratory/LabReviewPage'
 import LabSuccessPage from '../features/laboratory/LabSuccessPage'
 import LabOrderPage from '../features/laboratory/LabOrderPage'
 import LabReportPage from '../features/laboratory/LabReportPage'
-import PharmacyCartPage from '../features/pharmacy/PharmacyCartPage'
-import PharmacyReviewPage from '../features/pharmacy/PharmacyReviewPage'
-import PharmacySuccessPage from '../features/pharmacy/PharmacySuccessPage'
-import PharmacyOrderPage from '../features/pharmacy/PharmacyOrderPage'
 
 import HealthReadsPage from '../features/health-feed/HealthReadsPage'
 import ReadArticlePage from '../features/health-feed/ReadArticlePage'
@@ -227,28 +223,6 @@ function AuthenticatedNavigator() {
 				<AppStack.Screen
 					name={ROUTES.STACK.LABORATORY_REPORT as keyof AppStackParamList}
 					component={LabReportPage}
-					options={{ headerShown: false }}
-				/>
-
-				{/* Medicines from a prescription: every screen renders its own header. */}
-				<AppStack.Screen
-					name={ROUTES.STACK.PHARMACY_CART as keyof AppStackParamList}
-					component={PharmacyCartPage}
-					options={{ headerShown: false }}
-				/>
-				<AppStack.Screen
-					name={ROUTES.STACK.PHARMACY_REVIEW as keyof AppStackParamList}
-					component={PharmacyReviewPage}
-					options={{ headerShown: false }}
-				/>
-				<AppStack.Screen
-					name={ROUTES.STACK.PHARMACY_SUCCESS as keyof AppStackParamList}
-					component={PharmacySuccessPage}
-					options={{ headerShown: false, gestureEnabled: false }}
-				/>
-				<AppStack.Screen
-					name={ROUTES.STACK.PHARMACY_ORDER as keyof AppStackParamList}
-					component={PharmacyOrderPage}
 					options={{ headerShown: false }}
 				/>
 				{/* AllSpecialitiesPage is switched off (see the import above).

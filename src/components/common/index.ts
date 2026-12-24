@@ -194,8 +194,6 @@ export type {
 	AppCancelSheetProps,
 	AppCancelSummary,
 } from './booking/AppCancelSheet'
-export { AppPrescriptionCard } from './booking/AppPrescriptionCard'
-export type { AppPrescriptionCardProps } from './booking/AppPrescriptionCard'
 export { AppReasonSheet } from './booking/AppReasonSheet'
 export type { AppReasonSheetProps } from './booking/AppReasonSheet'
 export { AppRescheduleSheet, AppRescheduleGroup } from './booking/AppRescheduleSheet'

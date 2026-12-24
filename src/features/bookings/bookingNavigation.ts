@@ -59,9 +59,6 @@ export function openBookingTarget(navigation: BookingsNavigation, item: BookingI
 		case 'lab_booking':
 			navigation.navigate(ROUTES.STACK.LABORATORY_BOOKING_TRACKING, { orderId: id })
 			return
-		case 'pharmacy_order':
-			navigation.navigate(ROUTES.STACK.PHARMACY_ORDER, { orderId: id })
-			return
 		default:
 			cannotOpen()
 	}
