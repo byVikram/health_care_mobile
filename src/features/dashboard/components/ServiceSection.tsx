@@ -1,30 +1,33 @@
 // src/features/dashboard/components/ServiceSection.tsx
 //
-// Patient Home "Find care" block ("1 · Home — new icons"): four equal columns. The "Find doctors near you" card (teal gradient,
-// avatar row, in-clinic panel, "Book a visit") spans three columns and three rows; Ambulance, Blood bank and ICU care sit in the
-// fourth column beside it, and Lab tests, Pharmacy, Ancillary care and Emergency are the row below. Tiles are white with a hairline
-// border and a soft shadow.
+// Patient Home "Find care" block ("1 · Home — new icons"): four equal columns. The card carousel (HomeHeroCarousel) spans
+// three columns and three rows; Ambulance, Blood bank and ICU care sit in the fourth column beside it, and Lab tests,
+// Pharmacy, Ancillary care and Emergency are the row below. Tiles carry a soft shadow.
 import React, { useEffect, useState } from 'react'
 import { AccessibilityInfo, StyleSheet, TouchableOpacity, View, useWindowDimensions } from 'react-native'
 import Svg, { Path } from 'react-native-svg'
 import { useNavigation, type NavigationProp } from '@react-navigation/native'
 
-import {
-	AppAvatarStack,
-	AppButton,
-	AppHeaderBackdrop,
-	AppIconTile,
-	AppPathIcon,
-	AppTypography,
-} from '../../../components/common'
-import type { AppAvatarStackItem } from '../../../components/common'
-import { APP_COLORS, HEADER_TEAL, TILE_SHADOW } from '../../../config/theme'
+import { AppIconTile, AppTypography } from '../../../components/common'
+import { TILE_SHADOW } from '../../../config/theme'
 import { ROUTES } from '../../../navigation/routes'
 import type { AppStackParamList } from '../../../navigation/types'
 import { showComingSoon, showServiceComingSoon } from '../../../utils/toast'
-import { getDoctors } from '../../doctor/doctorService'
 import { useHomeSheets } from '../HomeSheetsContext'
-import { HOME_ICONS } from '../homeTheme'
+import EmergencyArt from '../../../assets/quick-services/emergency.svg'
+import AmbulanceArt from '../../../assets/quick-services/ambulance.svg'
+import BloodBankArt from '../../../assets/quick-services/blood-bank.svg'
+import IcuArt from '../../../assets/quick-services/icu.svg'
+import PharmacyArt from '../../../assets/quick-services/pharmacy.svg'
+import LabArt from '../../../assets/quick-services/lab.svg'
+import AncillaryArt from '../../../assets/quick-services/ancilary.svg'
+import {
+	HOME_ILLUSTRATION_BG,
+	// eslint-disable-next-line @typescript-eslint/no-unused-vars
+	HomeServiceIllustration,
+	type HomeServiceIllustrationKey,
+} from './HomeServiceIllustrations'
+import HomeHeroCarousel from './HomeHeroCarousel'
 
 type Props = {
 	/** Number of specialities (null while loading or when the list failed to load). */
@@ -59,6 +62,7 @@ const ICONS = {
 /** The three rays of the siren, lit one after the other (design: 1.2s loop, one ray bright at a time). */
 const SOS_RAYS = ['M3.8 5.8l1.8 1.8', 'M12 1.8v2.4', 'M20.2 5.8l-1.8 1.8'] as const
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 function SosIcon({ color }: { color: string }) {
 	const [lit, setLit] = useState(0)
 	useEffect(() => {
@@ -109,13 +113,31 @@ function SosIcon({ color }: { color: string }) {
 	)
 }
 
-type Tile = { key: string; label: string; icon: string; danger?: boolean; hint?: string; onPress: () => void }
+/** The app's own artwork (src/assets/quick-services), by tile. */
+const TILE_ART: Record<HomeServiceIllustrationKey, React.ComponentType<{ width: number; height: number }>> = {
+	emergency: EmergencyArt,
+	ancillary: AncillaryArt,
+	blood: BloodBankArt,
+	lab: LabArt,
+	pharmacy: PharmacyArt,
+	icu: IcuArt,
+	ambulance: AmbulanceArt,
+}
+
+type Tile = {
+	key: string
+	label: string
+	icon: string
+	art: HomeServiceIllustrationKey
+	danger?: boolean
+	hint?: string
+	onPress: () => void
+}
 
 function ServicesSection({ refreshToken }: Props) {
 	const navigation = useNavigation<NavigationProp<AppStackParamList>>()
 	const { open } = useHomeSheets()
 	const { width } = useWindowDimensions()
-	const [doctors, setDoctors] = useState<AppAvatarStackItem[]>([])
 
 	// Small square boxes (the same wide and tall). The card fills the rest of the width and spans three rows, so its gap to the side
 	// boxes and to the row below is the same GAP.
@@ -124,47 +146,58 @@ function ServicesSection({ refreshToken }: Props) {
 	const cardWidth = contentWidth - box - GAP
 	const cardHeight = (box + LABEL_GAP + LABEL_HEIGHT) * 3 + GAP * 2
 
-	useEffect(() => {
-		let active = true
-		const load = async () => {
-			try {
-				const res = await getDoctors({ page: 1, limit: 4 })
-				if (!active || !res?.success || !Array.isArray(res.data)) return
-				setDoctors(res.data.slice(0, 4).map((d) => ({ uri: d.avatar_s3_key, name: d.name, label: d.name })))
-			} catch {
-				// Decorative only: the card simply shows without the avatars.
-			}
-		}
-		void load()
-		return () => {
-			active = false
-		}
-	}, [refreshToken])
-
-	const openSearch = () =>
-		navigation.navigate(ROUTES.MAIN.TABS, { screen: ROUTES.MAIN.SEARCH, params: { mode: 'clinic' } })
-
 	const sideTiles: Tile[] = [
-		{ key: 'ambulance', label: 'Ambulance', icon: ICONS.ambulance, onPress: showServiceComingSoon },
-		{ key: 'blood', label: 'Blood bank', icon: ICONS.bloodBank, onPress: showServiceComingSoon },
-		{ key: 'icu', label: 'ICU care', icon: ICONS.icu, onPress: showServiceComingSoon },
+		{
+			key: 'ambulance',
+
+			label: 'Ambulance',
+			icon: ICONS.ambulance,
+			art: 'ambulance',
+			onPress: showServiceComingSoon,
+		},
+		{
+			key: 'blood',
+
+			label: 'Blood bank',
+			icon: ICONS.bloodBank,
+			art: 'blood',
+			onPress: showServiceComingSoon,
+		},
+		{ key: 'icu', label: 'ICU care', icon: ICONS.icu, art: 'icu', onPress: showServiceComingSoon },
 	]
 	const rowTiles: Tile[] = [
 		{
 			key: 'lab',
 			label: 'Lab tests',
 			icon: ICONS.lab,
+			art: 'lab',
 			onPress: () => navigation.navigate(ROUTES.STACK.LABORATORY_LIST),
 		},
-		{ key: 'pharmacy', label: 'Pharmacy', icon: ICONS.pharmacy, onPress: () => showComingSoon(MEDICINES_SOON) },
+		{
+			key: 'pharmacy',
+
+			label: 'Pharmacy',
+			icon: ICONS.pharmacy,
+			art: 'pharmacy',
+			onPress: () => showComingSoon(MEDICINES_SOON),
+		},
 		{
 			key: 'ancillary',
 			label: 'Ancillary care',
 			icon: ICONS.ancillary,
+			art: 'ancillary',
 			hint: 'Opens ancillary care services',
 			onPress: () => open('ancillary'),
 		},
-		{ key: 'emergency', label: 'Emergency', icon: ICONS.emergency, danger: true, onPress: showServiceComingSoon },
+		{
+			key: 'emergency',
+
+			label: 'Emergency',
+			icon: ICONS.emergency,
+			art: 'emergency',
+			danger: true,
+			onPress: showServiceComingSoon,
+		},
 	]
 
 	const renderTile = (t: Tile) => (
@@ -178,6 +211,7 @@ function ServicesSection({ refreshToken }: Props) {
 			accessibilityLabel={t.label}
 			accessibilityHint={t.hint}
 		>
+			{/* Previous look (white tile + stroke icon, animated SOS), kept for reference:
 			<AppIconTile
 				size={box}
 				radius={16}
@@ -196,6 +230,19 @@ function ServicesSection({ refreshToken }: Props) {
 					/>
 				)}
 			</AppIconTile>
+			*/}
+			<AppIconTile
+				size={box}
+				radius={16}
+				backgroundColor={HOME_ILLUSTRATION_BG[t.art].bg}
+				borderColor={HOME_ILLUSTRATION_BG[t.art].border}
+				style={[TILE_SHADOW, { height: box }]}
+			>
+				{/* Hand-drawn SVG set, replaced by the app's own artwork below:
+				<HomeServiceIllustration name={t.art} size={44} />
+				*/}
+				{React.createElement(TILE_ART[t.art], { width: 44, height: 44 })}
+			</AppIconTile>
 			<AppTypography
 				style={[styles.tileLabel, { width: '100%' }]}
 				numberOfLines={1}
@@ -210,49 +257,7 @@ function ServicesSection({ refreshToken }: Props) {
 	return (
 		<View style={styles.grid} accessibilityLabel="Find care">
 			<View style={styles.topRow}>
-				<View style={[styles.primaryCard, { width: cardWidth, height: cardHeight }]}>
-					<AppHeaderBackdrop variant="teal" />
-					<View style={styles.watermark} importantForAccessibility="no-hide-descendants" pointerEvents="none">
-						<AppPathIcon
-							d={HOME_ICONS.stethoscope}
-							size={150}
-							strokeWidth={1.2}
-							color="rgba(255,255,255,0.1)"
-						/>
-					</View>
-					<View style={styles.primaryHead}>
-						<AppTypography style={styles.eyebrow}>CONSULT A DOCTOR</AppTypography>
-						<AppTypography style={styles.primaryTitle}>{'Find doctors\nnear you'}</AppTypography>
-						<AppTypography style={styles.verifiedSub}>Verified doctors · Slots open today</AppTypography>
-					</View>
-					{doctors.length > 0 ? (
-						<View style={styles.avatars}>
-							<AppAvatarStack
-								items={doctors}
-								size={50}
-								overlap={12}
-								max={4}
-								borderColor={HEADER_TEAL.mid}
-							/>
-						</View>
-					) : (
-						<View style={styles.avatarGap} />
-					)}
-					<AppButton
-						size="md"
-						radius={12}
-						buttonColor={APP_COLORS.surface}
-						textColor="#0F5F60"
-						trailingIcon="chevron-right"
-						style={styles.bookButton}
-						contentStyle={styles.bookButtonContent}
-						labelStyle={styles.bookButtonLabel}
-						onPress={openSearch}
-						accessibilityLabel="Book a visit"
-					>
-						Book a visit
-					</AppButton>
-				</View>
+				<HomeHeroCarousel width={cardWidth} height={cardHeight} refreshToken={refreshToken} />
 				<View style={[styles.sideCol, { width: box, height: cardHeight }]}>
 					{sideTiles.map((t) => renderTile(t))}
 				</View>
@@ -272,58 +277,6 @@ const styles = StyleSheet.create({
 	topRow: {
 		flexDirection: 'row',
 		justifyContent: 'space-between',
-	},
-	primaryCard: {
-		paddingTop: 18,
-		paddingHorizontal: 16,
-		paddingBottom: 16,
-		borderRadius: 18,
-		overflow: 'hidden',
-		justifyContent: 'center',
-		gap: 14,
-	},
-	primaryHead: {
-		gap: 4,
-	},
-	eyebrow: {
-		fontSize: 11,
-		lineHeight: 14,
-		fontWeight: '800',
-		letterSpacing: 0.88,
-		color: APP_COLORS.mintAccent,
-	},
-	primaryTitle: {
-		fontSize: 22,
-		lineHeight: 27,
-		fontWeight: '800',
-		color: APP_COLORS.surface,
-	},
-	verifiedSub: {
-		fontSize: 12,
-		lineHeight: 16,
-		color: '#CFE7E6',
-	},
-	avatars: {
-		flexDirection: 'row',
-		alignItems: 'center',
-	},
-	avatarGap: {
-		height: 50,
-	},
-	watermark: {
-		position: 'absolute',
-		right: -28,
-		bottom: 44,
-	},
-	bookButton: {
-		marginTop: 2,
-	},
-	bookButtonContent: {
-		height: 42,
-	},
-	bookButtonLabel: {
-		fontSize: 14,
-		fontWeight: '800',
 	},
 	sideCol: {
 		justifyContent: 'space-between',
