@@ -1,6 +1,9 @@
 import React from "react";
 import {
+  KeyboardAvoidingView,
   Modal,
+  Platform,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -55,7 +58,15 @@ export default function PreIntakeModal({
       animationType="fade"
       onRequestClose={onSkip}
     >
-      <View style={styles.modalOverlay}>
+      <KeyboardAvoidingView
+        style={styles.modalOverlay}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+      >
+        <ScrollView
+          contentContainerStyle={styles.modalScroll}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
         <View style={[styles.symptomsCard, isTablet && styles.symptomsCardTablet]}>
           <View style={styles.symptomsHeader}>
             <Text style={styles.symptomsTitle}>{title}</Text>
@@ -151,7 +162,8 @@ export default function PreIntakeModal({
             </View>
           </View>
         </View>
-      </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -160,6 +172,9 @@ const styles = StyleSheet.create({
   modalOverlay: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.4)",
+  },
+  modalScroll: {
+    flexGrow: 1,
     justifyContent: "center",
     alignItems: "center",
     padding: 16,

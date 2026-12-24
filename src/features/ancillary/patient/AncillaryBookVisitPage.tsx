@@ -13,7 +13,6 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useNavigation, useRoute } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import type { RouteProp } from '@react-navigation/native'
-import { MaterialCommunityIcons } from '@expo/vector-icons'
 import Toast from 'react-native-toast-message'
 import { APP_COLORS } from '../../../config/theme'
 import { ROUTES } from '../../../navigation/routes'
@@ -302,7 +301,6 @@ export default function AncillaryBookVisitPage() {
 				)}
 
 				<View style={styles.note}>
-					<MaterialCommunityIcons name="clock-outline" size={18} color={APP_COLORS.primary} />
 					<Text style={styles.noteText}>
 						{`A verified ${noun} is assigned `}
 						<Text style={styles.bold}>{`${leadText(leadMinutes)} before each visit`}</Text>

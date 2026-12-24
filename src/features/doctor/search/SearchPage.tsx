@@ -41,7 +41,8 @@ const GRID_COL_GAP = 8
 const GRID_ROW_GAP = 16
 const SIDE_PADDING = 16
 /** Placeholder cards shown while the specialities load (3 rows of 3). */
-const SKELETON_COUNT = 9
+// Three tiles per row: twelve placeholders draw four rows.
+const SKELETON_COUNT = 12
 /** Doctors shown under the search box before "See all". */
 const DOCTOR_PREVIEW = 3
 /** Symptom matches shown while searching. */
