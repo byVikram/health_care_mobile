@@ -302,9 +302,9 @@ export default function BookingsPage() {
 			const opened =
 				kind === 'lab'
 					? await orderPrescribedLabTests(navigation, action.appointment_id)
-					: orderPrescribedMedicines()
+					: await orderPrescribedMedicines(navigation, action.appointment_id)
 			// Nothing left to order (it was booked since): drop the row.
-			if (!opened && kind === 'lab') void refreshRxActions()
+			if (!opened) void refreshRxActions()
 		} finally {
 			setRxBusyKey(null)
 		}

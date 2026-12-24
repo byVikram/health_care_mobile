@@ -76,6 +76,12 @@ export const ROUTES = {
 		LABORATORY_BOOKING_SUMMARY: 'LaboratoryBookingSummaryPage',
 		LABORATORY_PAYMENT_SUCCESS: 'LaboratoryPaymentSuccessPage',
 		LABORATORY_REPORT: 'LaboratoryReportPage',
+
+		// Medicines ordered from a doctor's prescription (Bookings > Needs your action); the cart lives in medicineBookingStore.
+		PHARMACY_CART: 'PharmacyCartPage',
+		PHARMACY_REVIEW: 'PharmacyReviewPage',
+		PHARMACY_SUCCESS: 'PharmacySuccessPage',
+		PHARMACY_ORDER: 'PharmacyOrderPage',
 		LABORATORY_BOOKING_TRACKING: 'LaboratoryBookingTrackingPage',
 
 		ALL_EVENTS: 'AllEvents',
