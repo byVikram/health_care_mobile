@@ -144,7 +144,7 @@ function HomeCareCatalog({ serviceKey, serviceLabel }: { serviceKey: string; ser
 	const introHeight = useSharedValue(-1)
 	const [introPx, setIntroPx] = useState(HEADER_COLLAPSE_Y)
 	// Height of the expanded header: it floats over the list (so collapsing it never resizes the list) and the list starts below it.
-	 
+
 	const [headerH, setHeaderH] = useState(0)
 
 	// ---- data ----
@@ -374,9 +374,6 @@ function HomeCareCatalog({ serviceKey, serviceLabel }: { serviceKey: string; ser
 			tone: 'lilac',
 			eyebrow: 'CARE PLAN',
 			title: featuredPackage.label,
-			subtitle: featuredPackage.visits_count
-				? plural(featuredPackage.visits_count, 'visit', 'visits')
-				: undefined,
 			priceLabel: rupees(featuredPackage.packagePrice),
 			mrpLabel:
 				featuredPackage.mrp && featuredPackage.mrp > featuredPackage.packagePrice
@@ -515,11 +512,7 @@ function HomeCareCatalog({ serviceKey, serviceLabel }: { serviceKey: string; ser
 
 				{showPackages && (
 					<View>
-						<AppCatalogSection
-							title={copy.packagesTitle}
-							count={loading ? '' : plural(filteredPackages.length, 'package', 'packages')}
-							subtitle={copy.packagesSubtitle}
-						>
+						<AppCatalogSection title={copy.packagesTitle} subtitle={copy.packagesSubtitle}>
 							{loading ? (
 								<RowSkeletons />
 							) : (
@@ -530,13 +523,6 @@ function HomeCareCatalog({ serviceKey, serviceLabel }: { serviceKey: string; ser
 										name={p.label}
 										priceLabel={rupees(p.packagePrice)}
 										mrpLabel={p.mrp && p.mrp > p.packagePrice ? rupees(p.mrp) : undefined}
-										metaLabel={
-											p.visits_count
-												? plural(p.visits_count, 'visit', 'visits')
-												: p.procedureCount
-													? plural(p.procedureCount, 'service', 'services')
-													: undefined
-										}
 										badgeLabel={offLabel(p.mrp, p.packagePrice)}
 										imageSource={p.imageUrl ? getAncillaryImageSource(p.imageUrl) : undefined}
 										iconPath={CATALOG_ICONS.elder}
@@ -553,11 +539,7 @@ function HomeCareCatalog({ serviceKey, serviceLabel }: { serviceKey: string; ser
 
 				{showProcedures && (
 					<View>
-						<AppCatalogSection
-							title={copy.servicesTitle}
-							count={loading ? '' : plural(filteredProcedures.length, 'service', 'services')}
-							subtitle={copy.servicesSubtitle}
-						>
+						<AppCatalogSection title={copy.servicesTitle} subtitle={copy.servicesSubtitle}>
 							{loading ? (
 								<RowSkeletons />
 							) : (

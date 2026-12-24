@@ -7,17 +7,10 @@
 // AppCartFooter. Data is the real LabStack catalogue through our API (labService.ts / labCatalogue.ts);
 // prices are the lab's MRP ("from": the lowest across the labs that offer the item).
 
-import React, { useEffect, useMemo, useRef, useState } from 'react'
-import {
-	ActivityIndicator,
-	LayoutAnimation,
-	ScrollView,
-	StyleSheet,
-	Text,
-	View,
-	type NativeScrollEvent,
-	type NativeSyntheticEvent,
-} from 'react-native'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { StyleSheet, Text, View } from 'react-native'
+import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated'
+import { scheduleOnRN } from 'react-native-worklets'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { useNavigation } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
@@ -45,6 +38,7 @@ import type { AppStackParamList } from '../../navigation/types'
 import { labItemById, useLabCatalogue, useLabItemDetail } from './labCatalogue'
 import { cartItems, labBooking, totalsOf, useLabBooking } from './labBookingStore'
 import { inr, plural } from './labFormat'
+import { LabRowsSkeleton } from './LabSkeletons'
 import { LAB_CONCERNS, LAB_ICONS, LAB_TYPES, type LabItem, type LabTypeId } from './labMock'
 import type { ApiCatalogueDetail } from './labService'
 
@@ -139,9 +133,7 @@ const sheetContentFor = (
 		includesLoading: isPkg && loading && !item.includedTests?.length,
 		prepTitle: 'Before your test',
 		prepSteps: prep,
-		trustLine: unavailable
-			? 'Not available at your address'
-			: 'The price can differ by lab · report in the app',
+		trustLine: unavailable ? 'Not available at your address' : 'The price can differ by lab · report in the app',
 		hideTrustIcon: true,
 	}
 }
@@ -159,8 +151,11 @@ export default function LabCatalogPage() {
 	const [debounced, setDebounced] = useState('')
 	const [detailId, setDetailId] = useState<string | null>(null)
 	const [concernsOpen, setConcernsOpen] = useState(false)
-	const [compact, setCompact] = useState(false)
-	const compactRef = useRef(false)
+	// The header collapses continuously with the scroll offset (as on the home-care catalogue): the scroll offset is a
+	// shared value read by AppCatalogHeader, the header floats over the list and the list starts below it.
+	const scrollY = useSharedValue(0)
+	const introHeight = useSharedValue(-1)
+	const [headerH, setHeaderH] = useState(0)
 
 	useEffect(() => {
 		const t = setTimeout(() => setDebounced(query.trim()), SEARCH_DEBOUNCE_MS)
@@ -208,16 +203,19 @@ export default function LabCatalogPage() {
 	}
 
 	// ---- header collapse + load more near the end ----
-	const handleScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-		const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent
-		const y = contentOffset.y
-		if (contentSize.height - (y + layoutMeasurement.height) < LOAD_MORE_DISTANCE) void catalogue.loadMore()
-		const next = compactRef.current ? y > 4 : y > 24
-		if (next === compactRef.current) return
-		compactRef.current = next
-		LayoutAnimation.configureNext(LayoutAnimation.create(200, 'easeInEaseOut', 'opacity'))
-		setCompact(next)
-	}
+	const loadMoreRef = useRef(catalogue.loadMore)
+	useEffect(() => {
+		loadMoreRef.current = catalogue.loadMore
+	})
+	const loadMoreNow = useCallback(() => {
+		void loadMoreRef.current()
+	}, [])
+	const handleScroll = useAnimatedScrollHandler((e) => {
+		scrollY.value = e.contentOffset.y
+		if (e.contentSize.height - (e.contentOffset.y + e.layoutMeasurement.height) < LOAD_MORE_DISTANCE) {
+			scheduleOnRN(loadMoreNow)
+		}
+	})
 
 	const concernTiles = useMemo(
 		() => LAB_CONCERNS.map((c) => ({ id: c.id, label: c.label, iconPath: c.icon, bg: c.bg, ink: c.ink })),
@@ -225,10 +223,12 @@ export default function LabCatalogPage() {
 	)
 
 	const listed = detailId ? labItemById(detailId) : undefined
-	const { detail, item: detailItem, loading: detailLoading, ready: detailReady } = useLabItemDetail(
-		listed,
-		booking.addressId
-	)
+	const {
+		detail,
+		item: detailItem,
+		loading: detailLoading,
+		ready: detailReady,
+	} = useLabItemDetail(listed, booking.addressId)
 	const detailContent = useMemo(
 		() => (detailItem ? sheetContentFor(detailItem, detail, detailLoading, !!booking.addressId) : null),
 		[detailItem, detail, detailLoading, booking.addressId]
@@ -277,35 +277,41 @@ export default function LabCatalogPage() {
 
 	return (
 		<View style={styles.container}>
-			<AppCatalogHeader
-				title="Lab tests at home"
-				eyebrow={firstName ? `HI ${firstName.toUpperCase()}` : undefined}
-				subtitle={homeAvailable ? 'Home collection · reports in the app' : 'Visit a lab · reports in the app'}
-				compact={compact}
-				showBack={navigation.canGoBack()}
-				onBack={() => navigation.goBack()}
-				cartCount={items.length}
-				onCartPress={goCart}
-				cartLabel={`Cart, ${items.length === 0 ? 'no items added' : countLabel}`}
-				renderLocation={(isCompact) => (
-					<LocationSelector
-						color={APP_COLORS.mint}
-						iconSize={isCompact ? 14 : 16}
-						textStyle={isCompact ? styles.headerLocationCompact : styles.headerLocation}
-					/>
-				)}
-				search={{
-					value: query,
-					onChange: onSearch,
-					placeholder: 'Search lab tests or packages, e.g. HbA1c',
-					hints: ['HbA1c', 'thyroid profile', 'vitamin D', 'full body checkup'],
-					accessibilityLabel: 'Search tests and packages',
-				}}
-			/>
+			<View style={styles.headerOverlay} onLayout={(e) => setHeaderH((h) => h || e.nativeEvent.layout.height)}>
+				<AppCatalogHeader
+					title="Lab tests at home"
+					eyebrow={firstName ? `HI ${firstName.toUpperCase()}` : undefined}
+					subtitle={
+						homeAvailable ? 'Home collection · reports in the app' : 'Visit a lab · reports in the app'
+					}
+					compact={false}
+					scrollY={scrollY}
+					introHeight={introHeight}
+					showBack={navigation.canGoBack()}
+					onBack={() => navigation.goBack()}
+					cartCount={items.length}
+					onCartPress={goCart}
+					cartLabel={`Cart, ${items.length === 0 ? 'no items added' : countLabel}`}
+					renderLocation={(isCompact) => (
+						<LocationSelector
+							color={APP_COLORS.mint}
+							iconSize={isCompact ? 14 : 16}
+							textStyle={isCompact ? styles.headerLocationCompact : styles.headerLocation}
+						/>
+					)}
+					search={{
+						value: query,
+						onChange: onSearch,
+						placeholder: 'Search lab tests or packages, e.g. HbA1c',
+						hints: ['HbA1c', 'thyroid profile', 'vitamin D', 'full body checkup'],
+						accessibilityLabel: 'Search tests and packages',
+					}}
+				/>
+			</View>
 
-			<ScrollView
+			<Animated.ScrollView
 				style={styles.scroll}
-				contentContainerStyle={styles.scrollContent}
+				contentContainerStyle={[styles.scrollContent, { paddingTop: headerH + 16 }]}
 				showsVerticalScrollIndicator={false}
 				keyboardShouldPersistTaps="handled"
 				onScroll={handleScroll}
@@ -332,9 +338,7 @@ export default function LabCatalogPage() {
 					/>
 				</View>
 
-				{catalogue.loading && packages.length === 0 && tests.length === 0 && (
-					<ActivityIndicator style={styles.spinner} color={APP_COLORS.primary} />
-				)}
+				{catalogue.loading && packages.length === 0 && tests.length === 0 && <LabRowsSkeleton count={5} />}
 
 				{!!catalogue.error && (
 					<AppCatalogEmpty
@@ -355,11 +359,7 @@ export default function LabCatalogPage() {
 				)}
 
 				{packages.length > 0 && (
-					<AppCatalogSection
-						title="Health packages"
-						count={plural(packages.length, 'package', 'packages')}
-						subtitle="Bundled checkups, sample collected at home"
-					>
+					<AppCatalogSection title="Health packages" subtitle="Bundled checkups, sample collected at home">
 						{packages.map(row)}
 					</AppCatalogSection>
 				)}
@@ -367,16 +367,12 @@ export default function LabCatalogPage() {
 				<AppTrustStrip chips={homeAvailable ? TRUST_CHIPS : TRUST_CHIPS.filter((c) => c.key !== 'home')} />
 
 				{tests.length > 0 && (
-					<AppCatalogSection
-						title="Lab tests"
-						count={catalogue.hasMore ? `${tests.length}+ tests` : plural(tests.length, 'test', 'tests')}
-						subtitle="Sample collected at your home by the lab"
-					>
+					<AppCatalogSection title="Lab tests" subtitle="Sample collected at your home by the lab">
 						{tests.map(row)}
 					</AppCatalogSection>
 				)}
 
-				{catalogue.loadingMore && <ActivityIndicator style={styles.spinner} color={APP_COLORS.primary} />}
+				{catalogue.loadingMore && <LabRowsSkeleton count={2} label="Loading more tests" />}
 
 				{noResults && (
 					<AppCatalogEmpty
@@ -386,16 +382,17 @@ export default function LabCatalogPage() {
 						onAction={resetFilters}
 					/>
 				)}
-			</ScrollView>
+			</Animated.ScrollView>
 
-			<AppCartFooter
-				empty={items.length === 0}
-				countLabel={countLabel}
-				totalLabel={`From ${inr(total)}`}
-				ctaLabel="View cart"
-				onCtaPress={goCart}
-				emptyHint="Add a test or package to continue"
-			/>
+			{items.length > 0 && (
+				<AppCartFooter
+					empty={false}
+					countLabel={countLabel}
+					totalLabel={`From ${inr(total)}`}
+					ctaLabel="View cart"
+					onCtaPress={goCart}
+				/>
+			)}
 
 			<AppBottomSheet
 				visible={concernsOpen}
@@ -437,10 +434,10 @@ export default function LabCatalogPage() {
 
 const styles = StyleSheet.create({
 	container: { flex: 1, backgroundColor: APP_COLORS.pageBg },
+	headerOverlay: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 2 },
 	scroll: { flex: 1 },
 	scrollContent: { paddingVertical: 16, gap: 16 },
 	filters: { paddingHorizontal: 16, gap: 12 },
-	spinner: { marginVertical: 24 },
 	locationRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16 },
 	locationText: { flex: 1, fontSize: 13, lineHeight: 18, color: APP_COLORS.ink },
 	headerLocation: { fontSize: 13, fontWeight: '600' },

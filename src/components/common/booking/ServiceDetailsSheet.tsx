@@ -1,7 +1,7 @@
 ﻿import React from 'react'
 import { ImageSourcePropType, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons'
-import AppBottomSheet from '../layout/AppBottomSheet'
+import { AppBottomSheet } from '../layout/AppBottomSheet'
 import { AppTypography } from '../display/AppTypography'
 import { AppFallbackImage } from '../display/AppFallbackImage'
 import { AppButton } from '../buttons/AppButton'
@@ -89,6 +89,8 @@ export type ServiceDetailsContent = {
 	trustLine?: string
 	/** Shows the trust line as text only, without the home icon (for lines that are not about a visit at home). */
 	hideTrustIcon?: boolean
+	/** Hides the person icon before "Good for". */
+	hideGoodForIcon?: boolean
 }
 
 export interface ModernServiceDetailsSheetProps {
@@ -273,7 +275,14 @@ function ModernServiceDetailsSheet({
 						)}
 						{!!goodFor && (
 							<View style={styles.goodFor}>
-								<AppPathIcon d={PERSON_ICON} size={16} strokeWidth={2.2} color={APP_COLORS.primary} />
+								{!content.hideGoodForIcon && (
+									<AppPathIcon
+										d={PERSON_ICON}
+										size={16}
+										strokeWidth={2.2}
+										color={APP_COLORS.primary}
+									/>
+								)}
 								<Text style={styles.goodForText}>
 									<Text style={styles.goodForLabel}>Good for: </Text>
 									{goodFor}
@@ -287,7 +296,7 @@ function ModernServiceDetailsSheet({
 				{(includes.length > 0 || content.includesLoading) && (
 					<View style={styles.blockTight}>
 						<Text style={styles.h3} accessibilityRole="header">
-							What's included
+							What&apos;s included
 						</Text>
 						{content.includesLoading && includes.length === 0 ? (
 							<View style={styles.includesSkeleton}>
@@ -301,7 +310,12 @@ function ModernServiceDetailsSheet({
 										key={item.key ?? `${i}-${item.label}`}
 										style={[styles.includeRow, i > 0 && styles.includeDivider]}
 									>
-										<AppPathIcon d={TICK_ICON} size={18} strokeWidth={2.4} color={APP_COLORS.success} />
+										<AppPathIcon
+											d={TICK_ICON}
+											size={18}
+											strokeWidth={2.4}
+											color={APP_COLORS.success}
+										/>
 										<Text style={styles.includeText}>{item.label}</Text>
 										{!!item.meta && <AppTag label={item.meta} tone="lilac" shape="pill" />}
 									</View>
@@ -438,7 +452,7 @@ function LegacyServiceDetailsSheet({
 				{includedList.length > 0 ? (
 					<View style={styles.section}>
 						<AppTypography variant="h4" style={styles.sectionHeading}>
-							What's Included
+							What&apos;s Included
 						</AppTypography>
 						<View style={styles.inclusionList}>
 							{includedList.map((item, index) => (

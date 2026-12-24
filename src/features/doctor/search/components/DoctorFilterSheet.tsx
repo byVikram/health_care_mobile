@@ -29,6 +29,7 @@ export function DoctorFilterSheet({ visible, filters, onChange, onClearAll, onCl
 			onSelect={(key, value) => onChange(withOption(filters, key as FilterGroupKey, value))}
 			onClearAll={onClearAll}
 			onClose={onClose}
+			applyLabel="Filters"
 		/>
 	)
 }

@@ -178,9 +178,7 @@ export default function QuestionThreadPage() {
 
 					<View style={styles.answersHead}>
 						<Text style={styles.answersTitle}>
-							{answers.length
-								? `${answers.length} ${answers.length === 1 ? 'doctor' : 'doctors'} answered`
-								: 'No answers yet'}
+							{answers.length ? 'Doctors’ answers' : 'No answers yet'}
 						</Text>
 						{answers.length > 1 && <Text style={styles.answersSort}>Most helpful first</Text>}
 					</View>
@@ -209,7 +207,6 @@ export default function QuestionThreadPage() {
 					)}
 
 					<View style={styles.note}>
-						<AppPathIcon d={FEED_ICONS.info} size={16} strokeWidth={2} color={APP_COLORS.inkMuted} />
 						<Text style={styles.noteText}>
 							Answers are general advice, not a diagnosis. For anything urgent, see a doctor or call 108.
 						</Text>
@@ -235,9 +232,7 @@ export default function QuestionThreadPage() {
 											{s.question}
 										</Text>
 										<Text style={styles.similarMeta}>
-											{s.answers.length
-												? `${s.answers.length} ${s.answers.length === 1 ? 'doctor' : 'doctors'} answered`
-												: 'Waiting for an answer'}
+											{s.answers.length ? 'Answered' : 'Waiting for an answer'}
 										</Text>
 									</View>
 									<AppPathIcon

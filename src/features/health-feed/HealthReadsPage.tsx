@@ -1,7 +1,7 @@
 // src/features/health-feed/HealthReadsPage.tsx
 //
 // "Health reads" from the Health feeds design: dark search header with a saved-reads button, sticky
-// Articles / Blogs tabs, topic chips, an "Editor's pick" card (articles, all topics), a "For you" strip
+// Articles / Blogs tabs, topic chips, a "For you" strip
 // picked from the patient's health profile, the list (cover or tone tile, tag, title, author · read time,
 // bookmark), and a "Didn't find your answer? Ask a verified doctor" banner. Podcasts are not part of
 // this feed. Data: GET /api/blogs?content_type=article|blog.
@@ -24,13 +24,14 @@ import {
 import { useNavigation } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { AppPathIcon, AppSkeleton, AppSlidingTabs } from '../../components/common'
-import { APP_COLORS } from '../../config/theme'
+import { APP_COLORS, TONES } from '../../config/theme'
 import { ROUTES } from '../../navigation/routes'
 import type { AppStackParamList } from '../../navigation/types'
 import { getAllHealthReads, type HealthRead, type HealthReadType } from '../../services/homeService'
 import { getPatientDetails } from '../profile/patient/PatientProfileService'
 import { FeedHeader } from './FeedHeader'
-import { FEED_ICONS, initialsOf, lookForRead } from './feedTheme'
+import HomeOffersSection from '../dashboard/components/HomeOffersSection'
+import { FEED_ICONS, lookForRead } from './feedTheme'
 import { useSavedReads } from './savedReads'
 
 type Nav = NativeStackNavigationProp<AppStackParamList>
@@ -78,6 +79,7 @@ export default function HealthReadsPage() {
 	const [reads, setReads] = useState<Record<FeedType, HealthRead[]>>({ article: [], blog: [] })
 	const [loading, setLoading] = useState(true)
 	const [refreshing, setRefreshing] = useState(false)
+	const [refreshToken, setRefreshToken] = useState(0)
 	const [error, setError] = useState(false)
 	const [conditions, setConditions] = useState<string[]>([])
 	// Articles and Blogs are two pages of a horizontal pager (as on the doctor search): swipe, or drag / tap the tabs.
@@ -86,9 +88,9 @@ export default function HealthReadsPage() {
 	const [scrollX] = useState(() => new Animated.Value(0))
 
 	const load = useCallback(async () => {
-		setError(false)
 		try {
 			const [articles, blogs] = await Promise.all([getAllHealthReads('article'), getAllHealthReads('blog')])
+			setError(false)
 			setReads({ article: articles, blog: blogs })
 		} catch {
 			setError(true)
@@ -99,7 +101,9 @@ export default function HealthReadsPage() {
 
 	useEffect(() => {
 		let alive = true
-		void load()
+		const initialLoadTimer = setTimeout(() => {
+			void load()
+		}, 0)
 		const loadConditions = async () => {
 			try {
 				const res = await getPatientDetails()
@@ -113,14 +117,11 @@ export default function HealthReadsPage() {
 		void loadConditions()
 		return () => {
 			alive = false
+			clearTimeout(initialLoadTimer)
 		}
 	}, [load])
 
 	const all = useMemo(() => [...reads.article, ...reads.blog], [reads])
-	const topics = useMemo(() => ['All', ...Array.from(new Set(reads[tab].map(tagOf).filter(Boolean)))], [reads, tab])
-	useEffect(() => {
-		if (!topics.includes(topic)) setTopic('All')
-	}, [topics, topic])
 
 	const q = query.trim().toLowerCase()
 
@@ -136,11 +137,6 @@ export default function HealthReadsPage() {
 					(!q || `${r.title} ${tagOf(r)} ${authorOf(r)}`.toLowerCase().includes(q))
 			)
 			const pageTopics = ['All', ...Array.from(new Set(current.map(tagOf).filter(Boolean)))]
-			const featured =
-				!savedOnly && t === 'article' && pageTopic === 'All' && !q
-					? reads.article.find((r) => r.is_featured)
-					: undefined
-
 			// "For you": reads that match a chronic condition on the patient's health profile.
 			let forYou = { items: [] as HealthRead[], label: '' }
 			if (!savedOnly && pageTopic === 'All' && !q) {
@@ -169,7 +165,7 @@ export default function HealthReadsPage() {
 				: pageTopic === 'All'
 					? `Latest ${label.toLowerCase()}`
 					: `${label} · ${pageTopic}`
-			return { pageTopic, list, pageTopics, featured, forYou, listTitle }
+			return { pageTopic, list, pageTopics, forYou, listTitle }
 		}
 		return { article: build('article'), blog: build('blog') }
 	}, [reads, all, saved, savedOnly, tab, topic, q, conditions])
@@ -210,36 +206,35 @@ export default function HealthReadsPage() {
 
 	const open = (r: HealthRead) => r.slug && navigation.navigate(ROUTES.STACK.BLOG_ARTICLE, { slug: r.slug })
 
-	// One page of the pager: topic chips, editor's pick, "For you", the list and the ask banner.
-	const renderPage = (t: FeedType) => {
-		const { featured, forYou, list, listTitle, pageTopic, pageTopics } = views[t]
-		// Every page that slides in draws skeletons first, then its content fades in (as on the doctor search).
-		const pending = loading || (!savedOnly && !(t === tab && readyTab === t))
-		return (
-			<View style={styles.body}>
-				{!savedOnly && pending && (
-					<View style={styles.chips} accessibilityLabel="Loading topics">
-						{[64, 92, 80, 104, 72].map((w, i) => (
-							<AppSkeleton
-								shimmer
-								key={i}
-								width={w}
-								height={36}
-								borderRadius={18}
-								color={APP_COLORS.divider}
-							/>
-						))}
-					</View>
-				)}
-				{!savedOnly && !pending && (
+	// The topic chips sit above the offers, outside the pager (they belong to the open tab).
+	const chipsPending = loading || readyTab !== tab
+	const renderChips = () => (
+		<>
+			{chipsPending && (
+				<View style={[styles.chips, styles.chipsSkeleton]} accessibilityLabel="Loading topics">
+					{[64, 92, 80, 104, 72].map((w, i) => (
+						<AppSkeleton
+							shimmer
+							key={i}
+							width={w}
+							height={36}
+							borderRadius={18}
+							color={APP_COLORS.divider}
+						/>
+					))}
+				</View>
+			)}
+			{!chipsPending && (
+				<View>
 					<ScrollView
 						horizontal
+						nestedScrollEnabled
 						showsHorizontalScrollIndicator={false}
 						contentContainerStyle={styles.chips}
 						accessibilityRole="radiogroup"
 					>
-						{pageTopics.map((c) => {
-							const on = c === pageTopic
+						{views[tab].pageTopics.map((c) => {
+							const on = c === views[tab].pageTopic
 							return (
 								<Pressable
 									key={c}
@@ -257,18 +252,26 @@ export default function HealthReadsPage() {
 							)
 						})}
 					</ScrollView>
-				)}
+				</View>
+			)}
+		</>
+	)
 
+	// One page of the pager: topic chips, "For you", the list and the ask banner.
+	const renderPage = (t: FeedType) => {
+		const { forYou, list, listTitle, pageTopic } = views[t]
+		// Every page that slides in draws skeletons first, then its content fades in (as on the doctor search).
+		const pending = loading || (!savedOnly && !(t === tab && readyTab === t))
+		return (
+			<View style={styles.body}>
 				{pending ? (
-					<ReadsSkeleton />
+					<ReadsSkeleton strip={!savedOnly && pageTopic === 'All' && !q && conditions.length > 0} />
 				) : error && all.length === 0 ? (
 					<Pressable onPress={() => void load()} accessibilityRole="button" style={styles.errorBox}>
 						<Text style={styles.empty}>Couldn’t load reads. Tap to try again.</Text>
 					</Pressable>
 				) : (
 					<FadeIn>
-						{!!featured && <FeaturedCard read={featured} onPress={() => open(featured)} />}
-
 						{forYou.items.length > 0 && (
 							<View style={styles.forYou}>
 								<View style={styles.sectionHead}>
@@ -279,38 +282,47 @@ export default function HealthReadsPage() {
 										Picked from your health profile · {forYou.label}
 									</Text>
 								</View>
-								<ScrollView
-									horizontal
-									showsHorizontalScrollIndicator={false}
-									contentContainerStyle={styles.forYouRow}
-								>
-									{forYou.items.map((r) => {
-										const look = lookForRead(r.category, r.tag, r.title)
-										return (
-											<Pressable
-												key={r.id}
-												onPress={() => open(r)}
-												style={({ pressed }) => [styles.forYouCard, pressed && styles.pressed]}
-											>
-												<View style={[styles.forYouArt, { backgroundColor: look.tone.bg }]}>
-													<AppPathIcon
-														d={look.icon}
-														size={30}
-														strokeWidth={1.8}
-														color={look.tone.ink}
-													/>
-												</View>
-												<Text numberOfLines={1} style={[styles.tag, { color: look.tone.ink }]}>
-													{tagOf(r).toUpperCase()}
-												</Text>
-												<Text style={styles.forYouTitle}>{r.title}</Text>
-												<Text numberOfLines={1} style={styles.meta}>
-													{metaOf(r)}
-												</Text>
-											</Pressable>
-										)
-									})}
-								</ScrollView>
+								<View>
+									<ScrollView
+										horizontal
+										nestedScrollEnabled
+										showsHorizontalScrollIndicator={false}
+										contentContainerStyle={styles.forYouRow}
+									>
+										{forYou.items.map((r) => {
+											const look = lookForRead(r.category, r.tag, r.title)
+											return (
+												<Pressable
+													key={r.id}
+													onPress={() => open(r)}
+													style={({ pressed }) => [
+														styles.forYouCard,
+														pressed && styles.pressed,
+													]}
+												>
+													<View style={[styles.forYouArt, { backgroundColor: look.tone.bg }]}>
+														<AppPathIcon
+															d={look.icon}
+															size={30}
+															strokeWidth={1.8}
+															color={look.tone.ink}
+														/>
+													</View>
+													<Text
+														numberOfLines={1}
+														style={[styles.tag, { color: look.tone.ink }]}
+													>
+														{tagOf(r).toUpperCase()}
+													</Text>
+													<Text style={styles.forYouTitle}>{r.title}</Text>
+													<Text numberOfLines={1} style={styles.meta}>
+														{metaOf(r)}
+													</Text>
+												</Pressable>
+											)
+										})}
+									</ScrollView>
+								</View>
 							</View>
 						)}
 
@@ -318,9 +330,6 @@ export default function HealthReadsPage() {
 							<View style={styles.listHead}>
 								<Text numberOfLines={1} style={styles.h2}>
 									{listTitle}
-								</Text>
-								<Text numberOfLines={1} style={styles.count}>
-									{list.length} {list.length === 1 ? 'item' : 'items'}
 								</Text>
 							</View>
 							{list.map((r, i) => {
@@ -382,14 +391,6 @@ export default function HealthReadsPage() {
 							onPress={() => navigation.navigate(ROUTES.STACK.PATIENT_QUESTIONS_LIST)}
 							style={({ pressed }) => [styles.askBanner, pressed && styles.pressed]}
 						>
-							<View style={styles.askIcon}>
-								<AppPathIcon
-									d={FEED_ICONS.question}
-									size={22}
-									strokeWidth={2}
-									color={APP_COLORS.primary}
-								/>
-							</View>
 							<View style={{ flex: 1 }}>
 								<Text style={styles.askTitle}>Didn’t find your answer?</Text>
 								<Text style={styles.askSub}>Ask a verified doctor, free</Text>
@@ -433,6 +434,7 @@ export default function HealthReadsPage() {
 						refreshing={refreshing}
 						onRefresh={async () => {
 							setRefreshing(true)
+							setRefreshToken((n) => n + 1)
 							await load()
 							setRefreshing(false)
 						}}
@@ -458,6 +460,23 @@ export default function HealthReadsPage() {
 						variant="underline"
 					/>
 				</View>
+
+				{!savedOnly && <View style={styles.chipsWrap}>{renderChips()}</View>}
+
+				{/* Outside the Articles / Blogs pager: a horizontal list may not sit inside another horizontal scroller. */}
+				{!savedOnly && (
+					<View style={styles.offers}>
+						{/* Kept mounted (no reload) but hidden while the page slides in: its placeholder shows instead. */}
+						{chipsPending && (
+							<View style={styles.offersSkeleton}>
+								<AppSkeleton shimmer height={124} borderRadius={12} color={APP_COLORS.divider} />
+							</View>
+						)}
+						<View style={chipsPending ? styles.hidden : undefined}>
+							<HomeOffersSection refreshToken={refreshToken} />
+						</View>
+					</View>
+				)}
 
 				{savedOnly ? (
 					renderPage(tab)
@@ -499,24 +518,26 @@ function FadeIn({ children }: { children: React.ReactNode }) {
 	return <Animated.View style={{ opacity, gap: 18 }}>{children}</Animated.View>
 }
 
-function ReadsSkeleton() {
+function ReadsSkeleton({ strip }: { strip: boolean }) {
 	return (
 		<View accessibilityLabel="Loading reads">
-			<View style={styles.skelFeatured}>
-				<AppSkeleton shimmer width={90} height={14} borderRadius={4} color={APP_COLORS.divider} />
-				<AppSkeleton shimmer width="80%" height={22} borderRadius={6} color={APP_COLORS.divider} />
-				<AppSkeleton shimmer width="55%" height={22} borderRadius={6} color={APP_COLORS.divider} />
-				<AppSkeleton shimmer width={110} height={32} borderRadius={8} color={APP_COLORS.divider} />
-			</View>
-			<View style={styles.skelStrip}>
-				{[0, 1].map((i) => (
-					<View key={i} style={styles.skelCard}>
-						<AppSkeleton shimmer width="100%" height={84} borderRadius={10} color={APP_COLORS.divider} />
-						<AppSkeleton shimmer width="40%" height={10} color={APP_COLORS.divider} />
-						<AppSkeleton shimmer width="90%" height={14} color={APP_COLORS.divider} />
-					</View>
-				))}
-			</View>
+			{strip && (
+				<View style={styles.skelStrip}>
+					{[0, 1].map((i) => (
+						<View key={i} style={styles.skelCard}>
+							<AppSkeleton
+								shimmer
+								width="100%"
+								height={84}
+								borderRadius={10}
+								color={APP_COLORS.divider}
+							/>
+							<AppSkeleton shimmer width="40%" height={10} color={APP_COLORS.divider} />
+							<AppSkeleton shimmer width="90%" height={14} color={APP_COLORS.divider} />
+						</View>
+					))}
+				</View>
+			)}
 			<View style={styles.listSection}>
 				<AppSkeleton shimmer width={140} height={20} borderRadius={6} color={APP_COLORS.divider} />
 				{[0, 1, 2, 3].map((i) => (
@@ -534,37 +555,6 @@ function ReadsSkeleton() {
 	)
 }
 
-function FeaturedCard({ read, onPress }: { read: HealthRead; onPress: () => void }) {
-	const look = lookForRead(read.category, read.tag, read.title)
-	const author = authorOf(read)
-	return (
-		<Pressable onPress={onPress} style={({ pressed }) => [styles.featured, pressed && styles.pressed]}>
-			<View pointerEvents="none" style={styles.featuredBlob} />
-			<View style={styles.featuredIcon}>
-				<AppPathIcon d={look.icon} size={30} strokeWidth={1.8} color={APP_COLORS.ink} />
-			</View>
-			<View style={styles.pick}>
-				<Text style={styles.pickText}>EDITOR’S PICK</Text>
-			</View>
-			<Text style={styles.featuredTitle}>{read.title}</Text>
-			<View style={styles.featuredMeta}>
-				<View style={styles.featuredAvatar}>
-					<Text style={styles.featuredAvatarText}>{initialsOf(author)}</Text>
-				</View>
-				<Text numberOfLines={1} style={styles.featuredMetaText}>
-					{[author, read.read_time_minutes ? `${read.read_time_minutes} min read` : '']
-						.filter(Boolean)
-						.join(' · ')}
-				</Text>
-			</View>
-			<View style={styles.readNow}>
-				<Text style={styles.readNowText}>Read now</Text>
-				<AppPathIcon d={FEED_ICONS.chevronRight} size={14} strokeWidth={2.6} color={APP_COLORS.ink} />
-			</View>
-		</Pressable>
-	)
-}
-
 const styles = StyleSheet.create({
 	screen: { flex: 1, backgroundColor: APP_COLORS.pageBg },
 	content: { paddingTop: 8, paddingBottom: 32 },
@@ -573,6 +563,7 @@ const styles = StyleSheet.create({
 	body: { gap: 18, paddingTop: 18 },
 	errorBox: { paddingVertical: 32 },
 	chips: { gap: 8, paddingHorizontal: 16 },
+	chipsSkeleton: { flexDirection: 'row', overflow: 'hidden' },
 	chip: {
 		height: 36,
 		paddingHorizontal: 14,
@@ -587,75 +578,10 @@ const styles = StyleSheet.create({
 	chipText: { fontSize: 13, fontWeight: '700' },
 	pressed: { opacity: 0.92 },
 
-	featured: {
-		marginHorizontal: 16,
-		padding: 16,
-		borderRadius: 14,
-		overflow: 'hidden',
-		backgroundColor: APP_COLORS.ink,
-		gap: 8,
-	},
-	featuredBlob: {
-		position: 'absolute',
-		right: -50,
-		top: -50,
-		width: 170,
-		height: 170,
-		borderRadius: 9999,
-		backgroundColor: APP_COLORS.primary,
-	},
-	featuredIcon: {
-		position: 'absolute',
-		right: 18,
-		top: 18,
-		width: 64,
-		height: 64,
-		borderRadius: 9999,
-		backgroundColor: APP_COLORS.mintAccent,
-		alignItems: 'center',
-		justifyContent: 'center',
-	},
-	pick: {
-		alignSelf: 'flex-start',
-		paddingHorizontal: 6,
-		paddingVertical: 1,
-		borderRadius: 4,
-		backgroundColor: '#C2410C',
-	},
-	pickText: { fontSize: 10, lineHeight: 14, fontWeight: '800', letterSpacing: 0.4, color: '#FFFFFF' },
-	featuredTitle: { maxWidth: 240, fontSize: 19, lineHeight: 25, fontWeight: '800', color: '#FFFFFF' },
-	featuredMeta: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-	featuredAvatar: {
-		width: 24,
-		height: 24,
-		borderRadius: 9999,
-		backgroundColor: APP_COLORS.mint,
-		alignItems: 'center',
-		justifyContent: 'center',
-	},
-	featuredAvatarText: { fontSize: 10, fontWeight: '800', color: APP_COLORS.primary },
-	featuredMetaText: { flexShrink: 1, fontSize: 12, lineHeight: 16, color: APP_COLORS.mintAccent },
-	readNow: {
-		alignSelf: 'flex-start',
-		marginTop: 4,
-		height: 32,
-		paddingHorizontal: 12,
-		borderRadius: 8,
-		backgroundColor: '#FFFFFF',
-		flexDirection: 'row',
-		alignItems: 'center',
-		gap: 2,
-	},
-	readNowText: { fontSize: 13, fontWeight: '700', color: APP_COLORS.ink },
-
-	skelFeatured: {
-		marginHorizontal: 16,
-		marginBottom: 18,
-		padding: 16,
-		borderRadius: 14,
-		gap: 10,
-		backgroundColor: '#FFFFFF',
-	},
+	chipsWrap: { paddingTop: 18 },
+	offers: { paddingTop: 18 },
+	offersSkeleton: { paddingHorizontal: 16 },
+	hidden: { display: 'none' },
 	skelStrip: { flexDirection: 'row', gap: 10, paddingHorizontal: 16, marginBottom: 18 },
 	skelCard: { width: 200, padding: 12, borderRadius: 12, backgroundColor: '#FFFFFF', gap: 8 },
 	forYou: { gap: 10 },

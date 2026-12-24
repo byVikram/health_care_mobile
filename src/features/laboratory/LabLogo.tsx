@@ -20,12 +20,7 @@ export function LabLogo({ uri, size = 44 }: Props) {
 	if (!uri) return icon
 	return (
 		<View style={[styles.frame, { width: size, height: size }]}>
-			<AppFallbackImage
-				source={{ uri }}
-				style={styles.image}
-				resizeMode="contain"
-				fallback={icon}
-			/>
+			<AppFallbackImage source={{ uri }} style={styles.image} resizeMode="contain" fallback={icon} />
 		</View>
 	)
 }

@@ -54,7 +54,6 @@ export default function HealthQuestionsPage() {
 	const insets = useSafeAreaInsets()
 
 	const [rows, setRows] = useState<PatientQuestion[]>([])
-	const [total, setTotal] = useState(0)
 	const [page, setPage] = useState(1)
 	const [pages, setPages] = useState(1)
 	const [topics, setTopics] = useState<string[]>([])
@@ -108,7 +107,6 @@ export default function HealthQuestionsPage() {
 				})
 				setPage(pageNo)
 				setPages(res.meta?.pages ?? 1)
-				setTotal(res.meta?.total ?? res.data.length)
 				if (mode === 'replace') {
 					setError(false)
 					setLoading(false)
@@ -118,7 +116,6 @@ export default function HealthQuestionsPage() {
 				// A page that fails to append is simply asked for again on the next scroll; only a fresh list shows the error.
 				if (mode === 'replace') {
 					setRows([])
-					setTotal(0)
 					setPage(1)
 					setPages(1)
 					setError(true)
@@ -209,8 +206,10 @@ export default function HealthQuestionsPage() {
 				onEndReachedThreshold={0.4}
 				ListHeaderComponent={
 					<View>
-						<MyQuestionsLink onPress={() => navigation.navigate(ROUTES.STACK.PATIENT_MY_QUESTIONS)} />
-							{chipTopics.length > 0 && (
+						<View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4 }}>
+							<MyQuestionsLink onPress={() => navigation.navigate(ROUTES.STACK.PATIENT_MY_QUESTIONS)} />
+						</View>
+						{chipTopics.length > 0 && (
 							<ScrollView
 								horizontal
 								showsHorizontalScrollIndicator={false}
@@ -239,9 +238,6 @@ export default function HealthQuestionsPage() {
 							</ScrollView>
 						)}
 						<View style={styles.countRow}>
-							<Text style={styles.count}>
-								{loading ? ' ' : `${total} ${total === 1 ? 'question' : 'questions'}`}
-							</Text>
 							<Pressable
 								onPress={() => setSort(sort === 'newest' ? 'most_answered' : 'newest')}
 								accessibilityRole="button"
@@ -318,7 +314,7 @@ const styles = StyleSheet.create({
 	countRow: {
 		flexDirection: 'row',
 		alignItems: 'center',
-		justifyContent: 'space-between',
+		justifyContent: 'flex-end',
 		paddingHorizontal: 16,
 		paddingTop: 12,
 		paddingBottom: 10,

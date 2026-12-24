@@ -161,11 +161,7 @@ export default function CommunitiesPage() {
 				) : (
 					<>
 						{/* YOUR COMMUNITIES */}
-						<AppSection
-							title="Your communities"
-							right={!loading ? <Text style={styles.countText}>{mine.length} joined</Text> : undefined}
-							{...homeSectionProps(10)}
-						>
+						<AppSection title="Your communities" {...homeSectionProps(10)}>
 							{loading ? (
 								<View style={styles.mineRow}>
 									{[0, 1].map((i) => (
@@ -323,6 +319,7 @@ export default function CommunitiesPage() {
 						{/* NOTE */}
 						<AppInfoBanner
 							title="Posts are shared with members only."
+							icon={null}
 							subtitle="Doctors moderate every group, but advice here doesn’t replace a consultation."
 							style={styles.note}
 						/>
