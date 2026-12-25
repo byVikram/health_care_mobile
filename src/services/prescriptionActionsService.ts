@@ -32,6 +32,8 @@ export interface PrescriptionAction {
 	doctor_name: string | null
 	/** Follows "Prescribed by Dr. X ": "today" | "yesterday" | "on 5 Sep". */
 	prescribed_label: string
+	/** False when the doctor saved no page image: the medicines cannot be ordered from the visit (nothing to attach). */
+	has_prescription_page: boolean
 	/** Set only for a family member's visit. */
 	patient: { public_id: string; name: string; relation?: string | null } | null
 	/** What is NOT ordered yet and can go in the cart; `not_available` are names that cannot (typed by the doctor, or no longer listed). */

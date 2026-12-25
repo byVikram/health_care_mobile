@@ -250,6 +250,12 @@ export type AppStackParamList = {
 	// orderId: opened from the Bookings tab (a placed order is otherwise read from labBookingStore)
 	[ROUTES.STACK.LABORATORY_BOOKING_TRACKING]: { orderId?: string } | undefined
 	[ROUTES.STACK.LABORATORY_REPORT]: undefined
+	// The medicine order keeps its cart in medicineBookingStore (features/pharmacy), not in route params.
+	[ROUTES.STACK.PHARMACY_CART]: undefined
+	[ROUTES.STACK.PHARMACY_REVIEW]: undefined
+	[ROUTES.STACK.PHARMACY_SUCCESS]: undefined
+	// orderId: opened from the Bookings tab (a just-placed order is otherwise read from the store)
+	[ROUTES.STACK.PHARMACY_ORDER]: { orderId?: string } | undefined
 	//  Updated: now receives booking data
 	[ROUTES.STACK.PATIENT_PAYMENT]: PatientPaymentParams | undefined
 	[ROUTES.STACK.PATIENT_QUESTIONS_LIST]: { openAskModal?: boolean } | undefined
