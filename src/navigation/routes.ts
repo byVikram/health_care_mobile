@@ -51,8 +51,6 @@ export const ROUTES = {
 		PATIENT_PAYMENT: 'PatientPayment',
 
 		COMMUNITIES: 'Communities',
-		COMMUNITY_FORUM: 'CommunityForum',
-		COMMUNITY_THREAD: 'CommunityThread',
 		BLOG_LIST: 'BlogList',
 		BLOG_ARTICLE: 'BlogArticle',
 

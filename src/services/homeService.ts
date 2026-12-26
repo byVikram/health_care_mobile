@@ -1,6 +1,6 @@
 // src/services/homeService.ts
 //
-// API layer for the patient Home redesign (header bell, offers carousel, health reads, communities,
+// API layer for the patient Home redesign (header bell, offers carousel, health reads,
 // drawer / QR summary, SOS numbers, home-care starting prices). Contract: see the phase-3 notes —
 // every endpoint returns the backend's `{ success, message, data }` envelope.
 import ApiService from './apiService'
@@ -106,23 +106,6 @@ export const getAllHealthReads = async (contentType: HealthReadType, maxPages = 
 		if (page >= (res.data?.meta?.pages ?? 1)) break
 	}
 	return rows
-}
-
-// ---- Communities join / leave ----
-
-export interface CommunityMembership {
-	is_joined: boolean
-	member_count: number
-}
-
-export const joinCommunity = async (groupId: string): Promise<CommunityMembership> => {
-	const res = await ApiService.post<Envelope<CommunityMembership>>(API_ENDPOINTS.COMMUNITIES.JOIN(groupId), {})
-	return res.data.data
-}
-
-export const leaveCommunity = async (groupId: string): Promise<CommunityMembership> => {
-	const res = await ApiService.delete<Envelope<CommunityMembership>>(API_ENDPOINTS.COMMUNITIES.JOIN(groupId))
-	return res.data.data
 }
 
 // ---- Patient summary (header, drawer profile card, My health QR) ----

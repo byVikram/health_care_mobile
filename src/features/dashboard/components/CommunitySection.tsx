@@ -8,6 +8,7 @@ import { listCommunityGroups, CommunityGroup } from '../../../services/community
 import { AppSkeleton } from '../../../components/common'
 import { ROUTES } from '../../../navigation/routes'
 import type { AppStackParamList } from '../../../navigation/types'
+import { openCommunity } from '../../portal/openCommunity'
 
 function CommunitySection() {
 	const navigation = useNavigation<NativeStackNavigationProp<AppStackParamList>>()
@@ -20,7 +21,7 @@ function CommunitySection() {
 		const fetchGroups = async () => {
 			setLoading(true)
 			try {
-				const res = await listCommunityGroups(true)
+				const res = await listCommunityGroups()
 				if (isMounted && res.success && res.data) {
 					setGroups(res.data.slice(0, 3))
 				}
@@ -63,14 +64,14 @@ function CommunitySection() {
 				</View>
 			) : groups.length === 0 ? (
 				<View style={styles.emptyBox}>
-					<Text style={styles.emptyText}>No featured communities available.</Text>
+					<Text style={styles.emptyText}>No communities to show yet.</Text>
 				</View>
 			) : (
 				groups.map((c) => (
 					<TouchableOpacity
 						key={c.id}
 						activeOpacity={0.8}
-						onPress={() => navigation.navigate(ROUTES.STACK.COMMUNITY_FORUM as any)}
+						onPress={() => navigation.navigate(ROUTES.STACK.COMMUNITIES)}
 						style={styles.card}
 					>
 						<View style={styles.avatar}>
@@ -84,8 +85,8 @@ function CommunitySection() {
 
 						<View style={styles.info}>
 							<Text variant="titleSmall">{c.name}</Text>
-							<Text variant="labelSmall" style={styles.location}>
-								{c.category} • Support Group
+							<Text variant="labelSmall" style={styles.location} numberOfLines={1}>
+								{c.description}
 							</Text>
 						</View>
 
@@ -94,9 +95,9 @@ function CommunitySection() {
 							compact
 							textColor="#0c7c7c"
 							style={{ borderColor: '#0c7c7c' }}
-							onPress={() => navigation.navigate(ROUTES.STACK.COMMUNITY_FORUM as any)}
+							onPress={() => void openCommunity(c.link)}
 						>
-							View
+							Join
 						</Button>
 					</TouchableOpacity>
 				))

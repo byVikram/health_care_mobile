@@ -257,10 +257,8 @@ export type AppStackParamList = {
 	[ROUTES.STACK.PATIENT_MY_QUESTION_DETAIL]: { questionId: string; question?: any }
 	[ROUTES.STACK.DOCTOR_MY_ANSWERS]: undefined
 	[ROUTES.STACK.DOCTOR_MY_ANSWER_DETAIL]: { questionId: string; question?: any }
-	/** "6 · Communities": your groups, then every group to discover and join (Home → Communities → Explore). */
+	/** "6 · Communities": every community and its Join link (Home → Communities → Explore). */
 	[ROUTES.STACK.COMMUNITIES]: undefined
-	[ROUTES.STACK.COMMUNITY_FORUM]: undefined
-	[ROUTES.STACK.COMMUNITY_THREAD]: { threadId: string }
 	[ROUTES.STACK.BLOG_LIST]: undefined
 	[ROUTES.STACK.BLOG_ARTICLE]: { slug: string }
 	[ROUTES.STACK.ALL_EVENTS]: undefined

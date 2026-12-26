@@ -16,13 +16,16 @@ const OFFER_ROUTES: ReadonlySet<string> = new Set<string>([
 	ROUTES.STACK.CAREGIVER_SERVICES,
 	ROUTES.STACK.ALL_EVENTS,
 	ROUTES.STACK.BLOG_LIST,
-	ROUTES.STACK.COMMUNITY_FORUM,
+	ROUTES.STACK.COMMUNITIES,
 	ROUTES.STACK.PATIENT_QUESTIONS_LIST,
 	ROUTES.STACK.CARE_AI,
 ])
 
 // Route names an offer in the ads CMS may still carry, mapped to the screen that replaced them.
-const LEGACY_OFFER_ROUTES: Record<string, string> = { AllSpecialitiesPage: ROUTES.MAIN.SEARCH }
+const LEGACY_OFFER_ROUTES: Record<string, string> = {
+	AllSpecialitiesPage: ROUTES.MAIN.SEARCH,
+	CommunityForum: ROUTES.STACK.COMMUNITIES,
+}
 
 const PARAM_KEY = /^[A-Za-z_][A-Za-z0-9_]{0,40}$/
 const MAX_PARAM_TEXT = 200

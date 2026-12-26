@@ -1,8 +1,7 @@
 // src/features/portal/communityVisuals.ts
 //
 // How a community group (GET /api/communities) is drawn on the Communities screen ("6 · Communities"): a 24x24 stroke glyph and a soft
-// tone pair, both worked out from the group's name, category and icon_name (the API sends neither a glyph path nor a colour), plus the
-// small text helpers.
+// tone pair, both worked out from the community's name and description (the API sends neither a glyph nor a colour), plus the search text.
 import { APP_COLORS, TONES } from '../../config/theme'
 import type { CommunityGroup } from '../../services/communityService'
 
@@ -33,16 +32,16 @@ const TONE_OF: Record<IconKey, { bg: string; ink: string }> = {
 const RULES: [IconKey, RegExp][] = [
 	['drop', /diabet|sugar|insulin|thyroid|endocrin|bloodtype/],
 	['ribbon', /cancer|onco|tumou?r|ribbon/],
-	['heart', /heart|cardi|blood pressure|\bbp\b|cholesterol|favorite/],
+	['heart', /heart|cardi|blood pressure|\bbp\b|cholesterol/],
 	['baby', /parent|baby|infant|child|pregnan|mother|maternity|newborn|paed|pedia/],
 	['mind', /anxiety|stress|mind|mental|depress|psych|sleep/],
 ]
 
 const match = (text: string): IconKey | undefined => RULES.find(([, re]) => re.test(text))?.[0]
 
-/** Which glyph fits a group: by its name and category first, then its icon_name; anything else (e.g. caring for the elderly) gets the people glyph. */
+/** Which glyph fits a community, by its name and description; anything else (e.g. caring for the elderly) gets the people glyph. */
 export function communityIconKey(g: CommunityGroup): IconKey {
-	return match(`${g.name} ${g.category}`.toLowerCase()) ?? match((g.icon_name ?? '').toLowerCase()) ?? 'people'
+	return match(`${g.name} ${g.description}`.toLowerCase()) ?? 'people'
 }
 
 export function communityVisual(g: CommunityGroup) {
@@ -50,9 +49,5 @@ export function communityVisual(g: CommunityGroup) {
 	return { icon: COMMUNITY_ICONS[key], ...TONE_OF[key] }
 }
 
-export const kindOf = (g: CommunityGroup) => (g.group_type === 'forum' ? 'Forum' : 'Support group')
-
-export const membersText = (n: number | undefined) => `${(n ?? 0).toLocaleString('en-IN')} member${n === 1 ? '' : 's'}`
-
-/** Everything the search box looks at for one group, lower-cased. */
-export const communitySearchText = (g: CommunityGroup) => `${g.name} ${g.description ?? ''} ${g.category}`.toLowerCase()
+/** Everything the search box looks at for one community, lower-cased. */
+export const communitySearchText = (g: CommunityGroup) => `${g.name} ${g.description}`.toLowerCase()

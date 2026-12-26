@@ -212,10 +212,6 @@ export const API_ENDPOINTS = {
 	},
 	COMMUNITIES: {
 		LIST: `${BASE_URL}/api/communities`,
-		POSTS: (groupId: string) => `${BASE_URL}/api/communities/${groupId}/posts`,
-		POST_DETAIL: (postId: string) => `${BASE_URL}/api/communities/threads/${postId}`,
-		COMMENTS: (postId: string) => `${BASE_URL}/api/communities/threads/${postId}/comments`,
-		JOIN: (groupId: string) => `${BASE_URL}/api/communities/${groupId}/join`,
 	},
 	BLOGS: {
 		LIST: `${BASE_URL}/api/blogs`,
