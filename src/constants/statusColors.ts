@@ -65,8 +65,6 @@ const STATUS_MAPPING: Record<string, keyof typeof SEMANTIC_STATUS_COLORS> = {
 	completed: 'success',
 	sample_collected: 'success',
 	'sample collected': 'success',
-	scan_completed: 'success',
-	'scan completed': 'success',
 	accepted: 'success',
 	delivered: 'success',
 
@@ -94,10 +92,6 @@ const STATUS_MAPPING: Record<string, keyof typeof SEMANTIC_STATUS_COLORS> = {
 	outfordelivery: 'info',
 	out_for_delivery: 'info',
 	'out for delivery': 'info',
-
-	// primary / teal states
-	pending_quote: 'primary',
-	'pending quote': 'primary',
 
 	// purple/rescheduled states
 	rescheduled: 'purple',

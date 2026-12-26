@@ -5,7 +5,7 @@ import AppSearchBar from '../../../components/common/inputs/AppSearchBar'
 import { SearchContextKey } from '../../../config/searchContexts'
 
 // The single reusable search bar for the Bookings flow: the shared AppSearchBar pill plus the filter button.
-// Every booking category (Doctor Appointments, Ancillary, Lab, Medicine, Radiology) renders this, and says
+// Every booking category (Doctor Appointments, Ancillary, Lab, Medicine) renders this, and says
 // what it searches through `context` (config/searchContexts.ts) so the prompt follows the screen and viewer.
 interface BookingsSearchBarProps {
 	value: string

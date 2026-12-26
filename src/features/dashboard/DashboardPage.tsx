@@ -1,6 +1,6 @@
 // src/features/dashboard/DashboardPage.tsx
 //
-// The Home of the staff roles that have no screen of their own (radiology): quick services and promotions,
+// The Home of the roles that have no screen of their own: quick services and promotions,
 // then the shared community / content sections. The doctor, patient and ancillary-provider Homes are separate screens
 // (DoctorHomeScreen, PatientHomeScreen, ProviderTodayScreen), picked by role in MainTabNavigator.
 

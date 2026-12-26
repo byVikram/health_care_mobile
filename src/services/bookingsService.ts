@@ -2,7 +2,7 @@
 //
 // The patient's combined bookings list (Bookings tab): doctor appointments, ancillary orders, lab
 // bookings and pharmacy orders -- the signed-in patient's and their family members', merged, sorted and paged by the
-// backend. Radiology is not part of this list.
+// backend.
 import ApiService from './apiService'
 import { API_ENDPOINTS } from '../constants/apiUrls'
 

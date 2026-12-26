@@ -12,7 +12,7 @@ Branch: `feature/doctor-consultation-redesign`. Only the screen was done. The vi
 | Referral | Doctor picked with the existing refer sheet (`DoctorActionSheet`, `pickDoctor`), kept on the screen, sent as a line of the notes | No referral record, the patient gets no doctor profile and cannot book from it. The existing `createReferral` was **not** used: it closes the appointment as Referred |
 | Follow-up | 2 weeks / 1 month / 3 months / none, sent as `follow_up_date` | Real (already supported) |
 | Clinical notes | Type or Scribble on the prescription page, submitted once and locked (`submitNotes`, 409 on a second edit) | Real. No draft: nothing is saved until Sign & send (the old "Auto-saved" label was removed) |
-| Past records | Treatment history, lab / radiology / patient files, and a vitals history built from five per-type calls grouped by day on the phone | Works, but see 5 and 6 below |
+| Past records | Treatment history, lab / patient files, and a vitals history built from five per-type calls grouped by day on the phone | Works, but see 5 and 6 below |
 | Header | Name, age, sex, blood group, weight, BMI, visit count, allergy chip | Real, from the patient record and the vitals |
 
 ## To build, in the order the screen needs it

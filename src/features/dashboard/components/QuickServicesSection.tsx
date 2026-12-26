@@ -33,7 +33,7 @@ import TherapeuticSelector from './TherapeuticSelector'
 // Medicines are ordered through LabStack now and no pincode is served yet: the tile stays and says so.
 const MEDICINES_SOON = 'Medicine delivery is coming soon in your area.'
 
-type Role = 'doctor' | 'patient' | 'radiology' | 'ancillary' | 'nurse' | null
+type Role = 'doctor' | 'patient' | 'ancillary' | 'nurse' | null
 type PopupSvgIconItem = {
 	title: string
 	type: 'svg'
@@ -53,7 +53,7 @@ export default function QuickServicesSection({ role }: { role: Role }) {
 
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Staff roles (doctor / radiology): original quick services row + "Others" popup. Unchanged.
+// Staff roles: original quick services row + "Others" popup. Unchanged.
 // ─────────────────────────────────────────────────────────────────────────────
 
 function StaffQuickServices({ role }: { role: Role }) {

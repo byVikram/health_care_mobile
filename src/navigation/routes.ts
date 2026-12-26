@@ -63,12 +63,6 @@ export const ROUTES = {
 		DOCTOR_MY_ANSWERS: 'DoctorMyAnswers',
 		DOCTOR_MY_ANSWER_DETAIL: 'DoctorMyAnswerDetail',
 
-		RADIOLOGY_LIST: 'RadiologySearchPage',
-		RADIOLOGY_ORDERS: 'OrderListRadiologyPage',
-		PLACE_RADIOLOGY_ORDER: 'PlaceRadiologyOrder',
-		RADIOLOGY_ORDER_DETAIL: 'BookingDetailsRadiologyPage',
-		RADIOLOGY_SCAN_TYPES: 'Scantypeselectormodal',
-
 		LABORATORY_LIST: 'LaboratorySearchPage',
 		LABORATORY_SAMPLE_COLLECTION: 'LaboratorySampleCollectionPage',
 		// Lab selection + date/time slot selection are one merged screen (see

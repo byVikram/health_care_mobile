@@ -41,7 +41,7 @@ import ErrorBoundary from '../components/common/feedback/ErrorBoundary'
 
 const Tab = createBottomTabNavigator<MainTabParamList>()
 
-// Each persona has its own Home: patient, ancillary provider, and (pharmacy, radiology, anything else) the staff page.
+// Each persona has its own Home: patient, ancillary provider, and (any other role) the staff page.
 // The doctor's Home is DoctorHomeScreen, chosen where the tab is declared.
 function HomeWithSidebar() {
 	const { role } = useAuth()
@@ -460,7 +460,7 @@ function MainTabs() {
 	const { bottomTabs } = useNavigationConfig()
 	const menuRole = menuRoleFor(role)
 	// A server list the app cannot map at all (a newer backend) falls back to the role's built-in tabs; only roles with no
-	// tabs of their own (pharmacy, radiology) get the docked bar.
+	// tabs of their own get the docked bar.
 	const floatingTabs = useMemo(() => {
 		const fromServer = toFloatingTabs(bottomTabs)
 		return fromServer.length ? fromServer : toFloatingTabs(DEFAULT_MENU[menuRole].bottomTabs)

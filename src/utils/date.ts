@@ -46,14 +46,6 @@ export const formatShortDateDisplay = (date: DateInput): string =>
 		year: 'numeric',
 	})
 
-export const formatGroupDateDisplay = (date: DateInput): string =>
-	parseDateInput(date).toLocaleDateString('en-IN', {
-		weekday: 'long',
-		day: '2-digit',
-		month: 'short',
-		year: 'numeric',
-	})
-
 export const formatDateDisplay = (date: Date): string => {
 	return date.toLocaleDateString('en-US', {
 		year: 'numeric',

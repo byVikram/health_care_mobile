@@ -14,7 +14,7 @@ A NEW account sees one screen right after its OTP is verified, from the "Welcome
 | `patient` | Welcome, {first}! | Personal details, Health details, Family members | about 2 minutes · you can do it later | yes |
 | `doctor` | Welcome, Dr. {first}! (a leading "Dr." in the name is dropped first) | Personal details, Professional details, Clinics & hours | about 5 minutes | no |
 | `ancillary` (and the older `nurse`) | Welcome, {first}! | Personal details, Work & documents, Availability | about 5 minutes | no |
-| any other role (radiology) | Welcome, {first}! | none (no design yet): the intro and the button only | none | no |
+| any other role | Welcome, {first}! | none (no design yet): the intro and the button only | none | no |
 
 The steps are information only (no chevron, nothing to tap); the Profile tab is where each is actually filled in.
 

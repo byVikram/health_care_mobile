@@ -22,7 +22,6 @@ const PATHS: Record<string, string> = {
 	appointments: HOME_CHROME_PATHS.appointments,
 	medicine: HOME_CHROME_PATHS.medicine,
 	lab: HOME_CHROME_PATHS.lab,
-	radiology: HOME_CHROME_PATHS.radiology,
 	'home-care': HOME_CHROME_PATHS.homeCare,
 	'care-ai': CARE_AI_ICONS.sparkle,
 	treatment: HOME_CHROME_PATHS.treatment,

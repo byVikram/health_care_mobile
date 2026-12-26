@@ -163,18 +163,6 @@ export interface LaboratoryReportRecord {
   uploaded_at: string;
 }
 
-export interface RadiologyReportRecord {
-  id: number;
-  public_id: string;
-  booking_id: number;
-  patient_id: number;
-  report_pdf_s3_key: string;
-  dicom_images_s3_keys?: string[] | null;
-  scan_images_s3_keys?: string[] | null;
-  summary_findings?: string | null;
-  uploaded_at: string;
-}
-
 export const patientService = {
   getPatientDetails: async (
     patientPublicId: string,
@@ -221,19 +209,6 @@ export const patientService = {
     }
   },
 
-  getPatientRadiologyReports: async (
-    patientPublicId: string,
-  ): Promise<RadiologyReportRecord[]> => {
-    try {
-      const response = await ApiService.get<{ success: boolean; data: RadiologyReportRecord[] }>(
-        API_ENDPOINTS.PATIENT.RADIOLOGY_REPORTS(patientPublicId)
-      );
-      return response.data?.data ?? [];
-    } catch (err: any) {
-      console.error("[patientService.getPatientRadiologyReports] error:", err);
-      throw err;
-    }
-  },
 };
 
 export interface TreatmentSavePayload {

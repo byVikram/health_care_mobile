@@ -24,7 +24,7 @@ export type AuthStackParamList = {
 	[ROUTES.AUTH.LEGAL]: LegalParams
 }
 
-export type BookingsFilterKey = 'doctor' | 'ancillary' | 'lab' | 'medicine' | 'radiology'
+export type BookingsFilterKey = 'doctor' | 'ancillary' | 'lab' | 'medicine'
 
 export type MainTabParamList = {
 	[ROUTES.MAIN.HOME]: undefined
@@ -234,13 +234,6 @@ export type AppStackParamList = {
 	}
 	[ROUTES.STACK.CONSENT_FORM]: { paymentParams: Omit<PatientPaymentParams, 'consentVersionId'> }
 	[ROUTES.STACK.VERIFY_ACCESS]: VerifyAccessParams | undefined
-	[ROUTES.STACK.PLACE_RADIOLOGY_ORDER]: {
-		radiologyId: string
-		centerName?: string
-		centerAddress?: string
-		centerCity?: string
-		centerPhone?: string
-	}
 	// The Lab Tests Ordering flow keeps its booking in labBookingStore (features/laboratory), not in route params.
 	[ROUTES.STACK.LABORATORY_LIST]: undefined
 	// fromPrescription: opened by a "Needs your action" row on Bookings, so "Add more" must open the catalogue, not go back to Bookings.
@@ -264,10 +257,6 @@ export type AppStackParamList = {
 	[ROUTES.STACK.PATIENT_MY_QUESTION_DETAIL]: { questionId: string; question?: any }
 	[ROUTES.STACK.DOCTOR_MY_ANSWERS]: undefined
 	[ROUTES.STACK.DOCTOR_MY_ANSWER_DETAIL]: { questionId: string; question?: any }
-	[ROUTES.STACK.RADIOLOGY_LIST]: { scanTypeId?: number; scanTypeName?: string } | undefined
-	[ROUTES.STACK.RADIOLOGY_ORDERS]: undefined
-	[ROUTES.STACK.RADIOLOGY_ORDER_DETAIL]: { publicId: string; booking?: any }
-	[ROUTES.STACK.RADIOLOGY_SCAN_TYPES]: undefined
 	/** "6 · Communities": your groups, then every group to discover and join (Home → Communities → Explore). */
 	[ROUTES.STACK.COMMUNITIES]: undefined
 	[ROUTES.STACK.COMMUNITY_FORUM]: undefined

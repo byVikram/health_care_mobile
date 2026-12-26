@@ -127,7 +127,6 @@ export const API_ENDPOINTS = {
 		SENT: `${BASE_URL}/api/referrals/sent`,
 		RECEIVED: `${BASE_URL}/api/referrals/received`,
 		DETAIL: (id: string) => `${BASE_URL}/api/referrals/${id}`,
-		SHARE: `${BASE_URL}/api/referrals/share`,
 	},
 	NOTIFICATIONS: {
 		LIST: `${BASE_URL}/api/notifications`,
@@ -161,7 +160,6 @@ export const API_ENDPOINTS = {
 		VITAL_RANGES: `${BASE_URL}/api/patients/vitals/ranges`,
 		REPORTS: (id: string) => `${BASE_URL}/api/patients/${id}/reports`,
 		LABORATORY_REPORTS: (id: string) => `${BASE_URL}/api/patients/${id}/laboratory-reports`,
-		RADIOLOGY_REPORTS: (id: string) => `${BASE_URL}/api/patients/${id}/radiology-reports`,
 		REPORTS_CREATE: `${BASE_URL}/api/patients/reports`,
 		RECORDS: `${BASE_URL}/api/patients/records`,
 		RECORD_BY_ID: (id: string) => `${BASE_URL}/api/patients/records/${id}`,
@@ -193,18 +191,6 @@ export const API_ENDPOINTS = {
 		SUBMIT_NOTES: (appointmentId: string) => `${BASE_URL}/api/treatments/appointment/${appointmentId}/notes`,
 		/** A fresh signed link (about 5 minutes) to the handwritten prescription; 404 until one is submitted. */
 		PRESCRIPTION: (appointmentId: string) => `${BASE_URL}/api/treatments/appointment/${appointmentId}/prescription`,
-	},
-	RADIOLOGY_PROFILE: {
-		SEARCH: `${BASE_URL}/api/radiology/search`, // Add this line
-		DETAILS: `${BASE_URL}/api/radiology/profile`,
-		UPDATE: `${BASE_URL}/api/radiology/profile`,
-		SCAN_TYPES: `${BASE_URL}/api/radiology/scan-types`,
-		SCANS: `${BASE_URL}/api/radiology/scans`,
-		BOOKINGS: `${BASE_URL}/api/radiology/bookings`,
-		BOOKING_DETAIL: (id: string) => `${BASE_URL}/api/radiology/bookings/${id}`,
-		SUBMIT_QUOTE: (id: string) => `${BASE_URL}/api/radiology/bookings/${id}/quote`,
-		VERIFY_PRESCRIPTION: (id: string) => `${BASE_URL}/api/radiology/bookings/${id}/verify`,
-		UPLOAD_REPORT: (id: string) => `${BASE_URL}/api/radiology/bookings/${id}/report`,
 	},
 	// Add inside API_ENDPOINTS in apiUrls.ts
 	LOCATIONS: {
