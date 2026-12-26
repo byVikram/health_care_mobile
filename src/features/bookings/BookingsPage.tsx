@@ -1,9 +1,12 @@
 // src/features/bookings/BookingsPage.tsx
 //
-// Patient "My bookings" tab (design "3 · Bookings"): ink hero with "My bookings" + "{n} upcoming · {n} today"
-// and an Upcoming / Past toggle, a row of category tiles (All / Doctor / Ancillary / Lab / Pharmacy, counts from
-// the API), then the combined list from GET /api/patients/me/bookings grouped by day (upcoming) or month (past),
-// each rendered with the shared AppBookingCard. Pull to refresh, paged load-more, refetch on focus.
+// Patient "My bookings" tab (design "3 · Bookings"): the shared solid app bar (AppScreenHeader) with "My bookings" and
+// "{n} upcoming · {n} today", a row of category tiles (All / Doctor / Ancillary / Lab / Pharmacy, with the totals from the API),
+// then ONE list from GET /api/patients/me/bookings: what is coming up first, grouped by day (Today / Tomorrow / ...), then the past
+// ones grouped by month (the month titles are the only separator), each rendered with the shared AppBookingCard. There is no
+// Upcoming / Past toggle: the upcoming pages load first, the past ones follow when the upcoming are done (two cursors, the API's
+// `when=upcoming|past`).
+// Pull to refresh, paged load-more, refetch on focus.
 // Taps and card actions go through bookingNavigation.ts (-> each vertical's existing detail screens).
 // Other screens deep-link here with `{ filter }` (side drawer): doctor -> Doctor, ancillary -> Ancillary,
 // lab -> Lab, medicine -> Pharmacy, radiology -> All (radiology isn't part of this list).
@@ -11,16 +14,7 @@
 // stack screens. (The old doctor-appointments list screen is gone: a notification, like a tap here, opens AppointmentDetails.)
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {
-	ActivityIndicator,
-	Pressable,
-	RefreshControl,
-	SectionList,
-	StatusBar,
-	StyleSheet,
-	Text,
-	View,
-} from 'react-native'
+import { ActivityIndicator, RefreshControl, SectionList, StatusBar, StyleSheet, Text, View } from 'react-native'
 import {
 	useFocusEffect,
 	useIsFocused,
@@ -31,21 +25,24 @@ import {
 } from '@react-navigation/native'
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Toast from 'react-native-toast-message'
 
 import {
 	AppBookingCard,
 	AppButton,
-	AppHeaderBackdrop,
+	AppFilterSheet,
+	type AppFilterGroup,
 	AppCategoryTile,
 	AppIcon,
 	AppIconTile,
 	AppInfoBanner,
 	AppSkeleton,
+	AppScreenHeader,
 	type AppBookingCardAction,
 } from '../../components/common'
 import { APP_COLORS, type ToneKey } from '../../config/theme'
+import { useFamilyMembers } from '../../hooks/useFamilyMembers'
+import BookingsSearchBar from './components/BookingsSearchBar'
 import { ROUTES } from '../../navigation/routes'
 import type { AppStackParamList, BookingsFilterKey, MainTabParamList } from '../../navigation/types'
 import { useTabBarClearance } from '../../navigation/tabBar'
@@ -55,12 +52,16 @@ import {
 	type BookingItem,
 	type BookingsCategoryFilter,
 	type BookingsPage as BookingsPageData,
-	type BookingsWhen,
 } from '../../services/bookingsService'
+import { getPrescriptionActions, type PrescriptionAction } from '../../services/prescriptionActionsService'
+import { getPendingReferrals, type PendingReferral } from '../referrals/referralService'
 import { buildS3Url } from '../../utils/s3Utils'
 import CancelAppointmentSheet from '../appointment/components/patient-details/CancelAppointmentSheet'
+import CancelCareBookingSheet from './CancelCareBookingSheet'
 import NoShowReplySheet from '../appointment/components/NoShowReplySheet'
+import { NeedsYourAction, type NeedsActionKind } from './components/NeedsYourAction'
 import { actionBusyKey, bookingKey, goHome, openBookingTarget, runBookingAction } from './bookingNavigation'
+import { orderPrescribedLabTests, orderPrescribedMedicines } from './prescriptionOrders'
 import {
 	CATEGORY_KIND,
 	statusChipTone,
@@ -116,12 +117,9 @@ const CATEGORIES: { id: BookingsCategoryFilter; label: string; tone: ToneKey; ic
 	},
 ]
 
-const WHEN_TABS: { id: BookingsWhen; label: string }[] = [
-	{ id: 'upcoming', label: 'Upcoming' },
-	{ id: 'past', label: 'Past' },
-]
-
-type ListState = { key: string; items: BookingItem[]; page: number; pages: number }
+/** One of the two cursors (upcoming, past): the items loaded so far and the page reached. */
+type Part = { items: BookingItem[]; page: number; pages: number }
+type ListState = { key: string; up: Part; past: Part }
 
 const dedupe = (items: BookingItem[]) => {
 	const seen = new Set<string>()
@@ -133,60 +131,160 @@ const dedupe = (items: BookingItem[]) => {
 	})
 }
 
+const toPart = (res: BookingsPageData): Part => ({
+	items: dedupe(res.items ?? []),
+	page: res.page || 1,
+	pages: res.pages || 1,
+})
+const isDone = (part: Part) => part.page >= part.pages
+
 export default function BookingsPage() {
 	const navigation = useNavigation<PortalNavigation>()
 	const route = useRoute<PortalRoute>()
-	const insets = useSafeAreaInsets()
 	const clearance = useTabBarClearance()
 	const isFocused = useIsFocused()
 
-	const [when, setWhen] = useState<BookingsWhen>('upcoming')
 	const [category, setCategory] = useState<BookingsCategoryFilter>(() =>
 		route.params?.filter ? FILTER_TO_CATEGORY[route.params.filter] : 'all'
 	)
-	const key = `${when}:${category}`
+	// Search (the server's `q`, after a short pause in typing) and the filter sheet: which bookings (all / upcoming / past) and whose.
+	const [search, setSearch] = useState('')
+	const [query, setQuery] = useState('')
+	const [show, setShow] = useState<'all' | 'upcoming' | 'past'>('all')
+	const [forId, setForId] = useState<string | undefined>(undefined)
+	const [filterOpen, setFilterOpen] = useState(false)
+	const { members } = useFamilyMembers()
+	const filterGroups = useMemo<AppFilterGroup[]>(
+		() => [
+			{
+				key: 'show',
+				label: 'Show',
+				title: 'Show',
+				multi: false,
+				options: [
+					{ value: 'all', label: 'All bookings' },
+					{ value: 'upcoming', label: 'Upcoming' },
+					{ value: 'past', label: 'Past' },
+				],
+			},
+			...(members.length > 1
+				? [
+						{
+							key: 'for',
+							label: 'For',
+							title: 'For',
+							hint: 'Whose bookings',
+							multi: false,
+							options: [
+								{ value: 'everyone', label: 'Everyone' },
+								...members.map((m) => ({
+									value: String(m.publicId ?? m.id),
+									label: m.relation === 'Self' ? 'Me' : m.name,
+								})),
+							],
+						},
+					]
+				: []),
+		],
+		[members]
+	)
+	useEffect(() => {
+		const id = setTimeout(() => setQuery(search.trim()), 350)
+		return () => clearTimeout(id)
+	}, [search])
+	const key = `${category}|${query}|${forId ?? ''}`
 
 	const [list, setList] = useState<ListState | null>(null)
-	const [countsFor, setCountsFor] = useState<{ when: BookingsWhen; counts: BookingsPageData['counts'] } | null>(null)
+	// The tiles' counts of the upcoming and of the past bookings: a tile shows their total.
+	const [counts, setCounts] = useState<{
+		up: BookingsPageData['counts']
+		past: BookingsPageData['counts']
+	} | null>(null)
 	const [summary, setSummary] = useState<BookingsPageData['summary'] | null>(null)
-	/** when:category key whose first page failed to load (and nothing is cached for it). */
+	/** The category whose first page failed to load (and nothing is cached for it). */
 	const [failedKey, setFailedKey] = useState<string | null>(null)
 	const [refreshing, setRefreshing] = useState(false)
 	const [loadingMore, setLoadingMore] = useState(false)
 	const [busyKey, setBusyKey] = useState<string | null>(null)
 	const [cancelItem, setCancelItem] = useState<BookingItem | null>(null)
+	const [cancelCareItem, setCancelCareItem] = useState<BookingItem | null>(null)
 	// A doctor appointment marked as a no-show whose "What happened?" sheet is open.
 	const [noShowItem, setNoShowItem] = useState<BookingItem | null>(null)
+	// "Needs your action": what the doctor prescribed and is not ordered yet, and the row (`appointmentId:kind`) being turned into a cart.
+	const [rxActions, setRxActions] = useState<PrescriptionAction[]>([])
+	const [rxBusyKey, setRxBusyKey] = useState<string | null>(null)
+	// ...and the doctors who referred the patient (or a family member) to another doctor and are not booked yet.
+	const [referrals, setReferrals] = useState<PendingReferral[]>([])
 
 	const reqRef = useRef(0)
+	const rxReqRef = useRef(0)
 	const listRef = useRef<ListState | null>(null)
-	listRef.current = list
+	useEffect(() => {
+		listRef.current = list
+	}, [list])
 
 	// Deep link from the side drawer etc.: pick the category, then clear the param so the same link works again.
 	const filterParam = route.params?.filter
 	useEffect(() => {
 		if (!filterParam) return
-		setCategory(FILTER_TO_CATEGORY[filterParam] ?? 'all')
 		navigation.setParams({ filter: undefined })
+		const timeout = setTimeout(() => {
+			setCategory(FILTER_TO_CATEGORY[filterParam] ?? 'all')
+		}, 0)
+		return () => clearTimeout(timeout)
 	}, [filterParam, navigation])
 
-	const applyPage = (res: BookingsPageData, forWhen: BookingsWhen) => {
-		if (res.counts) setCountsFor({ when: forWhen, counts: res.counts })
-		if (res.summary) setSummary(res.summary)
-	}
+	// A failed fetch keeps what is shown (or nothing): the section is extra, the bookings below it do not wait for it.
+	const refreshRxActions = useCallback(async () => {
+		const req = ++rxReqRef.current
+		try {
+			const items = await getPrescriptionActions()
+			// Only the newest request writes (a slow older one must not bring back a row that was just ordered).
+			if (req === rxReqRef.current) setRxActions(items)
+		} catch (err: any) {
+			// No section and no error dialog; the reason is in the Metro log (warn: an expected failure must not raise the dev red box).
+			console.warn(
+				'[Bookings] prescription actions failed:',
+				err?.response?.status,
+				err?.response?.data?.message ?? err?.message
+			)
+		}
+	}, [])
 
-	/** First page for the current when + category. 'refresh' = pull to refresh; otherwise silent when cached. */
+	// The referral rows load on their own: a failure shows no rows (and no error dialog).
+	const refreshReferrals = useCallback(async () => {
+		try {
+			setReferrals(await getPendingReferrals())
+		} catch {
+			// The section is extra.
+		}
+	}, [])
+
+	/** First page of the upcoming and of the past bookings of the category, together. 'refresh' = pull to refresh; otherwise silent when cached. */
 	const load = useCallback(
 		async (mode: 'focus' | 'refresh' | 'retry') => {
 			const req = ++reqRef.current
 			const cached = listRef.current?.key === key
 			if (mode === 'refresh') setRefreshing(true)
 			setFailedKey(null)
+			void refreshRxActions()
+			void refreshReferrals()
 			try {
-				const res = await getMyBookings({ when, category, page: 1, limit: PAGE_SIZE })
+				const [upcoming, past] = await Promise.all([
+					getMyBookings({
+						when: 'upcoming',
+						category,
+						page: 1,
+						limit: PAGE_SIZE,
+						q: query,
+						patientId: forId,
+					}),
+					getMyBookings({ when: 'past', category, page: 1, limit: PAGE_SIZE, q: query, patientId: forId }),
+				])
 				if (req !== reqRef.current) return
-				setList({ key, items: dedupe(res.items ?? []), page: res.page || 1, pages: res.pages || 1 })
-				applyPage(res, when)
+				setList({ key, up: toPart(upcoming), past: toPart(past) })
+				if (upcoming.counts && past.counts) setCounts({ up: upcoming.counts, past: past.counts })
+				if (upcoming.summary) setSummary(upcoming.summary)
 			} catch {
 				if (req !== reqRef.current) return
 				if (cached && mode === 'refresh') {
@@ -198,8 +296,24 @@ export default function BookingsPage() {
 				if (req === reqRef.current) setRefreshing(false)
 			}
 		},
-		[key, when, category]
+		[key, category, query, forId, refreshRxActions, refreshReferrals]
 	)
+
+	// A tap on a "Needs your action" row: this booking's prescription goes into the existing cart and the cart opens.
+	const orderFromPrescription = async (action: PrescriptionAction, kind: NeedsActionKind) => {
+		if (rxBusyKey) return
+		setRxBusyKey(`${action.appointment_id}:${kind}`)
+		try {
+			const opened =
+				kind === 'lab'
+					? await orderPrescribedLabTests(navigation, action.appointment_id)
+					: await orderPrescribedMedicines(navigation, action.appointment_id)
+			// Nothing left to order (it was booked since): drop the row.
+			if (!opened) void refreshRxActions()
+		} finally {
+			setRxBusyKey(null)
+		}
+	}
 
 	// Runs on focus and whenever when / category change while focused.
 	useFocusEffect(
@@ -208,26 +322,37 @@ export default function BookingsPage() {
 		}, [load])
 	)
 
+	// The next page: of the upcoming bookings while there are more, then of the past ones.
 	const loadMore = async () => {
 		const current = listRef.current
 		if (!current || current.key !== key || refreshing || loadingMore) return
-		if (current.page >= current.pages) return
+		const which = show === 'past' ? 'past' : show === 'upcoming' ? 'up' : isDone(current.up) ? 'past' : 'up'
+		const part = current[which]
+		if (isDone(part)) return
 		const req = reqRef.current
 		setLoadingMore(true)
 		try {
-			const res = await getMyBookings({ when, category, page: current.page + 1, limit: PAGE_SIZE })
+			const res = await getMyBookings({
+				when: which === 'up' ? 'upcoming' : 'past',
+				category,
+				page: part.page + 1,
+				limit: PAGE_SIZE,
+				q: query,
+				patientId: forId,
+			})
 			if (req !== reqRef.current) return
 			setList((prev) =>
 				prev && prev.key === key
 					? {
-							key,
-							items: dedupe([...prev.items, ...(res.items ?? [])]),
-							page: res.page || prev.page + 1,
-							pages: res.pages || prev.pages,
+							...prev,
+							[which]: {
+								items: dedupe([...prev[which].items, ...(res.items ?? [])]),
+								page: res.page || prev[which].page + 1,
+								pages: res.pages || prev[which].pages,
+							},
 						}
 					: prev
 			)
-			applyPage(res, when)
 		} catch {
 			if (req === reqRef.current) Toast.show({ type: 'error', text1: "Couldn't load more bookings" })
 		} finally {
@@ -235,15 +360,28 @@ export default function BookingsPage() {
 		}
 	}
 
-	const items = list?.key === key ? list.items : []
-	const sections = useMemo(() => groupBookings(items, when), [items, when])
-	const counts = countsFor?.when === when ? countsFor.counts : null
+	const loaded = list?.key === key ? list : null
+	// Upcoming first; the past ones only once every upcoming page is in, so a past booking never lands above an upcoming one.
+	const sections = useMemo<BookingSection[]>(() => {
+		if (!loaded) return []
+		const upcoming = show === 'past' ? [] : groupBookings(loaded.up.items, 'upcoming')
+		if (show === 'upcoming') return upcoming
+		if (show !== 'past' && !isDone(loaded.up)) return upcoming
+		const upKeys = new Set(loaded.up.items.map(bookingKey))
+		const past = groupBookings(
+			loaded.past.items.filter((i) => !upKeys.has(bookingKey(i))),
+			'past'
+		)
+		return [...upcoming, ...past]
+	}, [loaded, show])
+	const pastKeys = useMemo(() => new Set(loaded?.past.items.map(bookingKey) ?? []), [loaded])
 	const showError = failedKey === key && list?.key !== key
 	const showSkeleton = list?.key !== key && !showError
 
 	const handlers = useMemo(
 		() => ({
 			requestAppointmentCancel: (item: BookingItem) => setCancelItem(item),
+			requestCareCancel: (item: BookingItem) => setCancelCareItem(item),
 			setBusy: setBusyKey,
 			onChanged: () => void load('focus'),
 		}),
@@ -269,15 +407,11 @@ export default function BookingsPage() {
 
 	const renderItem = ({ item }: { item: BookingItem }) => (
 		<AppBookingCard
-			style={styles.card}
+			style={[styles.card, pastKeys.has(bookingKey(item)) && styles.pastCard]}
 			kind={CATEGORY_KIND[item.category] ?? 'doctor'}
 			kindLabel={item.kind_label || undefined}
 			imageUri={buildS3Url(item.avatar_url)}
-			status={
-				item.status
-					? { label: item.status.label, tone: statusChipTone(item.status) }
-					: undefined
-			}
+			status={item.status ? { label: item.status.label, tone: statusChipTone(item.status) } : undefined}
 			title={item.title}
 			sub={item.subtitle ?? undefined}
 			patientLabel={patientLabel(item)}
@@ -294,21 +428,41 @@ export default function BookingsPage() {
 	)
 
 	const categoryName = category === 'all' ? '' : ` ${CATEGORIES.find((c) => c.id === category)?.label.toLowerCase()}`
-	const emptyTitle = `No ${when === 'upcoming' ? 'upcoming' : 'past'}${categoryName} bookings`
+	const searching = !!query || show !== 'all' || !!forId
+	const emptyTitle = searching ? 'No bookings match' : `No${categoryName} bookings yet`
 
 	const listHeader = (
-		<View style={styles.tiles} accessibilityLabel="Booking type">
-			{CATEGORIES.map((c) => (
-				<AppCategoryTile
-					key={c.id}
-					label={c.label}
-					iconPath={c.icon}
-					tone={c.tone}
-					active={category === c.id}
-					count={c.id === 'all' ? null : counts?.[c.id]}
-					onPress={() => setCategory(c.id)}
-				/>
-			))}
+		<View style={styles.headerWrap}>
+			<View style={styles.tiles} accessibilityLabel="Booking type">
+				{CATEGORIES.map((c) => (
+					<AppCategoryTile
+						key={c.id}
+						label={c.label}
+						iconPath={c.icon}
+						tone={c.tone}
+						active={category === c.id}
+						count={c.id === 'all' || !counts ? null : (counts.up[c.id] ?? 0) + (counts.past[c.id] ?? 0)}
+						onPress={() => setCategory(c.id)}
+					/>
+				))}
+			</View>
+			<NeedsYourAction
+				actions={rxActions}
+				category={category}
+				busyKey={rxBusyKey}
+				onOrder={(action, kind) => void orderFromPrescription(action, kind)}
+				onViewRx={(action) =>
+					navigation.navigate(ROUTES.STACK.VISIT_SUMMARY, { appointmentId: action.appointment_id })
+				}
+				referrals={referrals}
+				onOpenReferral={(r) =>
+					navigation.navigate(ROUTES.STACK.DOCTOR_DETAIL, {
+						id: r.referred_doctor.id,
+						referralId: r.id,
+						bookNow: true,
+					})
+				}
+			/>
 		</View>
 	)
 
@@ -346,51 +500,51 @@ export default function BookingsPage() {
 			<Text style={styles.emptyTitle} accessibilityRole="header">
 				{emptyTitle}
 			</Text>
-			<Text style={styles.emptyBody}>Book a doctor, lab test, ancillary service or medicines from Home.</Text>
-			<AppButton size="md" style={styles.emptyButton} onPress={() => goHome(navigation)}>
-				Go to Home
-			</AppButton>
+			<Text style={styles.emptyBody}>
+				{searching
+					? 'Try another search, or clear the filters.'
+					: 'Book a doctor, lab test, ancillary service or medicines from Home.'}
+			</Text>
+			{searching ? (
+				<AppButton
+					size="md"
+					style={styles.emptyButton}
+					onPress={() => {
+						setSearch('')
+						setShow('all')
+						setForId(undefined)
+					}}
+				>
+					Clear search and filters
+				</AppButton>
+			) : (
+				<AppButton size="md" style={styles.emptyButton} onPress={() => goHome(navigation)}>
+					Go to Home
+				</AppButton>
+			)}
 		</View>
 	)
 
 	return (
 		<View style={styles.container}>
-			{isFocused && <StatusBar barStyle="light-content" backgroundColor={APP_COLORS.ink} />}
+			{isFocused && <StatusBar barStyle="light-content" />}
 
-			<View style={[styles.hero, { paddingTop: insets.top + 8 }]}>
-				<AppHeaderBackdrop />
-				<View style={styles.heroRow}>
-					<Text style={styles.heroTitle} accessibilityRole="header">
-						My bookings
-					</Text>
-					{summary ? (
-						<Text
-							style={styles.heroSummary}
-						>{`${summary.upcoming} upcoming · ${summary.today} today`}</Text>
-					) : (
-						<View style={styles.heroSummarySkeleton}>
-							<AppSkeleton width={140} height={14} borderRadius={7} color={APP_COLORS.primary} />
-						</View>
-					)}
-				</View>
-				<View style={styles.whenTrack} accessibilityRole="tablist" accessibilityLabel="When">
-					<View style={styles.whenTrackFill} />
-					{WHEN_TABS.map((w) => {
-						const on = when === w.id
-						return (
-							<Pressable
-								key={w.id}
-								accessibilityRole="tab"
-								accessibilityState={{ selected: on }}
-								onPress={() => setWhen(w.id)}
-								style={[styles.whenTab, on && styles.whenTabOn]}
-							>
-								<Text style={[styles.whenText, on && styles.whenTextOn]}>{w.label}</Text>
-							</Pressable>
-						)
-					})}
-				</View>
-			</View>
+			<AppScreenHeader
+				variant="bar"
+				solid
+				showBack={false}
+				title="My bookings"
+				subtitle={summary ? `${summary.upcoming} upcoming · ${summary.today} today` : undefined}
+			/>
+
+			<BookingsSearchBar
+				value={search}
+				onChangeText={setSearch}
+				context="patientBookings"
+				onFilterPress={() => setFilterOpen(true)}
+				filterActive={show !== 'all' || !!forId}
+				accessibilityLabel="Filter bookings"
+			/>
 
 			<SectionList<BookingItem, BookingSection>
 				sections={showSkeleton || showError ? [] : sections}
@@ -401,7 +555,9 @@ export default function BookingsPage() {
 				ListHeaderComponent={listHeader}
 				ListEmptyComponent={listEmpty}
 				ListFooterComponent={
-					loadingMore ? <ActivityIndicator style={styles.footerSpinner} color={APP_COLORS.primary} /> : null
+					loadingMore ? (
+						<ActivityIndicator style={styles.footerSpinner} color={APP_COLORS.primary} />
+					) : undefined
 				}
 				onEndReached={() => void loadMore()}
 				onEndReachedThreshold={0.4}
@@ -441,91 +597,73 @@ export default function BookingsPage() {
 					}}
 					onCancelled={() => {
 						setCancelItem(null)
-						Toast.show({ type: 'success', text1: 'Appointment cancelled' })
 						void load('focus')
 					}}
 				/>
 			)}
+
+			{!!cancelCareItem && (
+				<CancelCareBookingSheet
+					visible
+					orderId={cancelCareItem.target.id}
+					title={cancelCareItem.title}
+					line={whenLabel(cancelCareItem)}
+					onClose={() => setCancelCareItem(null)}
+					onCancelled={() => {
+						setCancelCareItem(null)
+						void load('focus')
+					}}
+				/>
+			)}
+
+			{/* the same Filters sheet as Medical records and Find a doctor */}
+			<AppFilterSheet
+				visible={filterOpen}
+				groups={filterGroups}
+				selected={(k) => [k === 'show' ? show : (forId ?? 'everyone')]}
+				count={(k) => (k === 'show' ? (show !== 'all' ? 1 : 0) : forId ? 1 : 0)}
+				onSelect={(k, value) => {
+					if (k === 'show') setShow(value as 'all' | 'upcoming' | 'past')
+					else setForId(value === 'everyone' ? undefined : value)
+				}}
+				onClearAll={() => {
+					setShow('all')
+					setForId(undefined)
+				}}
+				onClose={() => setFilterOpen(false)}
+			/>
 		</View>
 	)
 }
 
 const styles = StyleSheet.create({
+	filterHeading: {
+		fontSize: 14,
+		lineHeight: 20,
+		fontWeight: '700',
+		color: APP_COLORS.ink,
+		marginTop: 8,
+		marginBottom: 8,
+	},
+	filterChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+	filterActions: { flexDirection: 'row', gap: 12, marginTop: 20, marginBottom: 8 },
 	container: {
 		flex: 1,
 		backgroundColor: APP_COLORS.pageBg,
 	},
-	hero: {
-		zIndex: 2,
-		overflow: 'hidden',
-		backgroundColor: APP_COLORS.ink,
-		paddingHorizontal: 16,
-		paddingBottom: 16,
-		gap: 12,
-		borderBottomLeftRadius: 24,
-		borderBottomRightRadius: 24,
-	},
-	heroRow: {
-		minHeight: 52,
-		justifyContent: 'center',
-	},
-	heroTitle: {
-		fontSize: 22,
-		lineHeight: 28,
-		fontWeight: '800',
-		color: APP_COLORS.surface,
-	},
-	heroSummary: {
-		fontSize: 13,
-		lineHeight: 18,
-		fontWeight: '600',
-		color: APP_COLORS.mintAccent,
-	},
-	heroSummarySkeleton: {
-		height: 18,
-		justifyContent: 'center',
-	},
-	whenTrack: {
-		flexDirection: 'row',
-		gap: 4,
-		padding: 4,
-		borderRadius: 12,
-		overflow: 'hidden',
-	},
-	// Translucent white track (design: #FFFFFF1F) built from the surface token.
-	whenTrackFill: {
-		...StyleSheet.absoluteFill,
-		backgroundColor: APP_COLORS.surface,
-		opacity: 0.12,
-	},
-	whenTab: {
-		flex: 1,
-		height: 38,
-		borderRadius: 9,
-		alignItems: 'center',
-		justifyContent: 'center',
-	},
-	whenTabOn: {
-		backgroundColor: APP_COLORS.surface,
-	},
-	whenText: {
-		fontSize: 14,
-		lineHeight: 20,
-		fontWeight: '700',
-		color: APP_COLORS.mint,
-	},
-	whenTextOn: {
-		color: APP_COLORS.ink,
-	},
 	listContent: {
 		paddingTop: 16,
 		flexGrow: 1,
+	},
+	headerWrap: {
+		gap: 12,
 	},
 	tiles: {
 		flexDirection: 'row',
 		gap: 6,
 		paddingHorizontal: 16,
 	},
+
 	sectionTitle: {
 		marginTop: 18,
 		paddingHorizontal: 16,
@@ -538,6 +676,10 @@ const styles = StyleSheet.create({
 	card: {
 		marginHorizontal: 16,
 		marginTop: 10,
+	},
+	// A past booking reads quieter than one still to come.
+	pastCard: {
+		opacity: 0.88,
 	},
 	footerSpinner: {
 		marginVertical: 16,

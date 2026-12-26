@@ -85,6 +85,8 @@ export const buildProcedureSheetContent = (
 		prepTitle: copy.prepTitle,
 		prepSteps: s.prep_steps ?? [],
 		trustLine: copy.trustLine,
+		hideTrustIcon: true,
+		hideGoodForIcon: true,
 	}
 }
 
@@ -112,14 +114,6 @@ export const buildPackageSheetContent = (
 	}
 	const duration = formatDurationMinutes(src.duration_minutes)
 	const facts: ServiceDetailsFact[] = []
-	if (src.visits_count)
-		facts.push({
-			key: 'visits',
-			label: 'Visits',
-			value: plural(src.visits_count, 'visit', 'visits'),
-			icon: CATALOG_ICONS.calendar,
-			tone: 'sand',
-		})
 	if (duration)
 		facts.push({ key: 'duration', label: 'Per visit', value: duration, icon: CATALOG_ICONS.clock, tone: 'sky' })
 	if (src.validity_days)
@@ -152,6 +146,8 @@ export const buildPackageSheetContent = (
 		prepTitle: copy.prepTitle,
 		prepSteps: src.prep_steps ?? [],
 		trustLine: copy.trustLine,
+		hideTrustIcon: true,
+		hideGoodForIcon: true,
 	}
 }
 
@@ -169,6 +165,7 @@ export const packageCartItem = (p: AncillaryPackageListItem): AncillaryCartItem 
 	kind: 'package',
 	name: p.label,
 	price: p.packagePrice,
+	visitCount: p.visits_count ?? null,
 	mrp: p.mrp ?? null,
 	durationMinutes: p.duration_minutes ?? null,
 })

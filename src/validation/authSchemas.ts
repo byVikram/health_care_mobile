@@ -7,9 +7,7 @@
 
 import { z } from 'zod'
 
-// 10-digit Indian mobile number starting with 6-9 (unchanged from the
-// regex previously inlined in RegisterForm.tsx).
-const MOBILE_REGEX = /^[6-9]\d{9}$/
+import { INDIAN_MOBILE_STRICT_REGEX } from '../utils/regex'
 
 export const registrationSchema = z.object({
 	name: z.string().trim().min(1, 'Name is required'),
@@ -21,7 +19,7 @@ export const registrationSchema = z.object({
 	mobile: z
 		.string()
 		.trim()
-		.regex(MOBILE_REGEX, 'Enter valid 10-digit mobile number'),
+		.regex(INDIAN_MOBILE_STRICT_REGEX, 'Enter valid 10-digit mobile number'),
 })
 
 export type RegistrationForm = z.infer<typeof registrationSchema>

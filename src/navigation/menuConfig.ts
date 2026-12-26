@@ -33,7 +33,7 @@ export interface NavigationConfig {
 export const lookupKey = <T>(map: Record<string, T>, key: string): T | undefined =>
 	Object.prototype.hasOwnProperty.call(map, key) ? map[key] : undefined
 
-/** The role a user gets a menu for: the backend's three menus, plus 'other' (pharmacy, radiology). */
+/** The role a user gets a menu for: the backend's three menus, plus 'other' (radiology). */
 export type MenuRole = 'patient' | 'doctor' | 'ancillary' | 'other'
 
 export const menuRoleFor = (role?: string | null): MenuRole => {
@@ -68,7 +68,10 @@ export const CLIENT_SIDEBAR_ADDITIONS: Partial<Record<MenuRole, { after: string;
 
 /** The sidebar with the app's own rows added where the list lacks them. */
 export function withClientSidebarRows(sidebar: NavSidebarItem[], role: MenuRole): NavSidebarItem[] {
-	const result = [...sidebar]
+	// The patient's "appointments" row opens My bookings (every kind of booking), so it says so; the doctor's keeps its server label.
+	const result = sidebar.map((item) =>
+		role === 'patient' && item.key === 'appointments' ? { ...item, label: 'My Bookings' } : item
+	)
 	for (const { after, item } of CLIENT_SIDEBAR_ADDITIONS[role] ?? []) {
 		if (result.some((existing) => existing.key === item.key)) continue
 		const index = result.findIndex((existing) => existing.key === after)
@@ -86,10 +89,9 @@ export const DEFAULT_MENU: Record<MenuRole, NavigationConfig> = {
 			tab('more', 'More', 'more'),
 		],
 		sidebar: [
-			row('appointments', 'Appointments', 'appointments', 'BOOKINGS & ORDERS'),
+			row('appointments', 'My Bookings', 'appointments', 'BOOKINGS & ORDERS'),
 			row('medicine_orders', 'Medicine Orders', 'medicine', 'BOOKINGS & ORDERS'),
 			row('lab_bookings', 'Lab Bookings', 'lab', 'BOOKINGS & ORDERS'),
-			row('radiology_bookings', 'Radiology Bookings', 'radiology', 'BOOKINGS & ORDERS'),
 			row('home_care_orders', 'Home Care Orders', 'home-care', 'BOOKINGS & ORDERS'),
 			row('care_ai', 'Care AI', 'care-ai', 'HEALTH'),
 			row('treatment_history', 'Treatment History', 'treatment', 'HEALTH'),
@@ -134,11 +136,9 @@ export const DEFAULT_MENU: Record<MenuRole, NavigationConfig> = {
 			row('appointments', 'Appointments', 'appointments'),
 			row('medicine_orders', 'Medicine Orders', 'medicine'),
 			row('lab_bookings', 'Lab Bookings', 'lab'),
-			row('radiology_bookings', 'Radiology Bookings', 'radiology'),
 			row('home_care_orders', 'Home Care Orders', 'home-care'),
 			row('treatment_history', 'Treatment History', 'treatment'),
 			row('reminders', 'Reminders', 'reminders'),
-			row('wallet', 'My Wallet', 'wallet'),
 			row('payments', 'Payments', 'payments'),
 			HELP,
 			SETTINGS,

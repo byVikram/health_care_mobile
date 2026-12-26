@@ -13,7 +13,7 @@ import { useNavigation, useRoute, type RouteProp } from '@react-navigation/nativ
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import Toast from 'react-native-toast-message'
 import { AppHeaderBackdrop, AppOtpInput, AppPathIcon, AppSoftCard } from '../../../components/common'
-import { APP_COLORS } from '../../../config/theme'
+import { APP_COLORS, HEADER_TEAL } from '../../../config/theme'
 import { ROUTES } from '../../../navigation/routes'
 import type { RootStackParamList } from '../../../navigation/types'
 import { startConsultation, verifyPatientAccessOtp } from '../doctorService'
@@ -140,9 +140,6 @@ export function VerifyAccessPage() {
 					<Text style={styles.headerTitle}>Verify access</Text>
 				</View>
 				<View style={styles.centerCol}>
-					<View style={styles.shield}>
-						<MaterialCommunityIcons name="shield-lock-outline" size={32} color="#FFFFFF" />
-					</View>
 					<Text style={styles.title}>Patient consent needed</Text>
 					<Text style={styles.subtitle}>
 						To protect health records, enter the code sent to the patient before opening the file.
@@ -194,7 +191,10 @@ export function VerifyAccessPage() {
 					/>
 					{error && (
 						<Text style={styles.errorText} accessibilityRole="alert">
-							{errorReason} {tries > 0 ? `${tries} ${tries === 1 ? 'try' : 'tries'} left.` : 'Please resend a new code.'}
+							{errorReason}{' '}
+							{tries > 0
+								? `${tries} ${tries === 1 ? 'try' : 'tries'} left.`
+								: 'Please resend a new code.'}
 						</Text>
 					)}
 					<View style={styles.resendRow}>
@@ -213,7 +213,9 @@ export function VerifyAccessPage() {
 						{verifying ? (
 							<ActivityIndicator size="small" color="#FFFFFF" />
 						) : (
-							<Text style={styles.verifyBtnText}>{full ? 'Verify & continue' : 'Enter all 6 digits'}</Text>
+							<Text style={styles.verifyBtnText}>
+								{full ? 'Verify & continue' : 'Enter all 6 digits'}
+							</Text>
 						)}
 					</TouchableOpacity>
 				</AppSoftCard>
@@ -245,7 +247,9 @@ export function VerifyAccessPage() {
 								<MaterialCommunityIcons name="alert-outline" size={20} color={APP_COLORS.danger} />
 								<View style={{ flex: 1 }}>
 									<Text style={styles.altOptionTitle}>Emergency access</Text>
-									<Text style={styles.altOptionSub}>Give a reason. The patient and clinic admin are told.</Text>
+									<Text style={styles.altOptionSub}>
+										Give a reason. The patient and clinic admin are told.
+									</Text>
 								</View>
 							</View>
 						</View>
@@ -255,8 +259,8 @@ export function VerifyAccessPage() {
 				<View style={styles.footerNote}>
 					<MaterialCommunityIcons name="shield-outline" size={18} color={APP_COLORS.inkMuted} />
 					<Text style={styles.footerNoteText}>
-						Health records open only with the patient&apos;s consent. Ask {patientName.split(' ')[0]} to read out the
-						code they just received.
+						Health records open only with the patient&apos;s consent. Ask {patientName.split(' ')[0]} to
+						read out the code they just received.
 					</Text>
 				</View>
 			</ScrollView>
@@ -271,27 +275,26 @@ const styles = StyleSheet.create({
 	header: {
 		position: 'relative',
 		overflow: 'hidden',
-		backgroundColor: APP_COLORS.ink,
-		// paddingTop is set inline (insets.top + 8) so it clears the status bar/notch -- see AppHeader.
+		backgroundColor: HEADER_TEAL.mid,
 		paddingHorizontal: 16,
-		paddingBottom: 28,
-		borderBottomLeftRadius: 24,
-		borderBottomRightRadius: 24,
-		gap: 16,
-	},	topRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
-	backButton: { width: 44, height: 44, marginLeft: -8, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-	headerTitle: { fontSize: 16, lineHeight: 22, fontWeight: '800', color: '#FFFFFF' },
-	centerCol: { alignItems: 'center', gap: 10 },
-	shield: {
-		width: 64,
-		height: 64,
-		borderRadius: 20,
-		backgroundColor: '#FFFFFF1F',
+		paddingBottom: 16,
+		borderBottomLeftRadius: 20,
+		borderBottomRightRadius: 20,
+		gap: 4,
+	},
+	topRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
+	backButton: {
+		width: 44,
+		height: 44,
+		marginLeft: -8,
+		borderRadius: 12,
 		alignItems: 'center',
 		justifyContent: 'center',
 	},
-	title: { fontSize: 22, lineHeight: 28, fontWeight: '800', color: '#FFFFFF', textAlign: 'center' },
-	subtitle: { fontSize: 14, lineHeight: 20, color: '#E3EFEF', textAlign: 'center', maxWidth: 300 },
+	headerTitle: { fontSize: 16, lineHeight: 22, fontWeight: '800', color: '#FFFFFF' },
+	centerCol: { alignItems: 'center', gap: 4 },
+	title: { fontSize: 18, lineHeight: 24, fontWeight: '800', color: '#FFFFFF', textAlign: 'center' },
+	subtitle: { fontSize: 13, lineHeight: 18, color: '#E3EFEF', textAlign: 'center', maxWidth: 300 },
 	body: { padding: 16, gap: 16 },
 	patientRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
 	patientName: { fontSize: 16, lineHeight: 22, fontWeight: '800', color: APP_COLORS.ink },

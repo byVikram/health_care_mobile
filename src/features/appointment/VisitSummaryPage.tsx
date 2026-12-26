@@ -31,11 +31,16 @@ import {
 	AppTextLink,
 	PrescriptionPreview,
 } from '../../components/common'
-import AppRatingStars from '../../components/common/display/AppRatingStars'
+import { AppRatingStars } from '../../components/common/display/AppRatingStars'
 import { showComingSoon } from '../../utils/toast'
 import { getAppointmentById } from '../../services/appointmentService'
 import { getReviewForAppointment, createReview, DoctorReview } from '../../services/reviewService'
-import { patientService, treatmentService, PrescriptionLink, TreatmentRecord } from '../consultation/ConsultationService'
+import {
+	patientService,
+	treatmentService,
+	PrescriptionLink,
+	TreatmentRecord,
+} from '../consultation/ConsultationService'
 import { Appointment, AppointmentDoctor } from '../../types/appointment'
 import { ROUTES } from '../../navigation/routes'
 import { formatTimeSlot, capitaliseWords, bookingRef } from '../../utils/formatters'
@@ -85,7 +90,19 @@ export default function VisitSummaryPage() {
 		const fetchAppointment = async () => {
 			try {
 				const data = await getAppointmentById(appointmentId)
-				if (!cancelled) setAppt(data)
+				if (!cancelled) {
+					setAppt(data)
+					const patientId = data.patient?.id
+					if (patientId) {
+						try {
+							const records = await patientService.getPatientTreatmentHistory(patientId)
+							const match = records.find((r) => r.appointment_public_id === data.id) ?? null
+							if (!cancelled) setTreatment(match)
+						} catch {
+							// No treatment record is a valid state (for example, notes have not been added yet).
+						}
+					}
+				}
 			} catch {
 				if (!cancelled) setLoadError(true)
 			} finally {
@@ -158,7 +175,8 @@ export default function VisitSummaryPage() {
 
 	const goBack = () => {
 		if (navigation.canGoBack()) navigation.goBack()
-		else navigation.navigate(ROUTES.MAIN.TABS, { screen: ROUTES.MAIN.PORTAL, params: { filter: 'doctor' } } as never) // the Bookings tab
+		else
+			navigation.navigate(ROUTES.MAIN.TABS, { screen: ROUTES.MAIN.PORTAL, params: { filter: 'doctor' } } as never) // the Bookings tab
 	}
 
 	if (loading) {
@@ -232,7 +250,10 @@ export default function VisitSummaryPage() {
 				try {
 					fresh = await treatmentService.getPrescription(appt.id)
 				} catch {
-					Toast.show({ type: 'error', text1: 'Couldn’t get your prescription. Check your connection and try again.' })
+					Toast.show({
+						type: 'error',
+						text1: 'Couldn’t get your prescription. Check your connection and try again.',
+					})
 					return
 				}
 			}
@@ -335,9 +356,21 @@ export default function VisitSummaryPage() {
 						{treatment?.notes_image_url ? (
 							<PrescriptionPreview
 								uri={treatment.notes_image_url}
-								title={prescriptionDate ? `Prescription · ${formatFullDate(prescriptionDate)}` : 'Prescription'}
-								subtitle={[appt.doctor?.name, appt.hospital?.name].filter(Boolean).join(' · ') || 'Your doctor'}
-								viewerSubtitle={[prescriptionDate ? formatFullDate(prescriptionDate) : null, appt.doctor?.name].filter(Boolean).join(' · ')}
+								title={
+									prescriptionDate
+										? `Prescription · ${formatFullDate(prescriptionDate)}`
+										: 'Prescription'
+								}
+								subtitle={
+									[appt.doctor?.name, appt.hospital?.name].filter(Boolean).join(' · ') ||
+									'Your doctor'
+								}
+								viewerSubtitle={[
+									prescriptionDate ? formatFullDate(prescriptionDate) : null,
+									appt.doctor?.name,
+								]
+									.filter(Boolean)
+									.join(' · ')}
 								onExpired={loadTreatment}
 								onSave={handleDownload}
 								saving={downloading}
@@ -349,7 +382,9 @@ export default function VisitSummaryPage() {
 									<View style={styles.flexCol}>
 										<Text style={styles.rxName}>{appt.doctor?.name ?? 'Your doctor'}</Text>
 										<Text style={styles.rxMeta}>
-											{prescriptionDate ? `Issued ${formatFullDate(prescriptionDate)}` : 'Issued after your visit'}
+											{prescriptionDate
+												? `Issued ${formatFullDate(prescriptionDate)}`
+												: 'Issued after your visit'}
 										</Text>
 									</View>
 									<AppActionChip
@@ -380,7 +415,10 @@ export default function VisitSummaryPage() {
 									<Text style={styles.rxName}>Lab test</Text>
 									<Text style={styles.rxMeta}>Book any test your doctor advised</Text>
 								</View>
-								<AppActionChip label="Book test" onPress={() => navigation.navigate(ROUTES.STACK.LABORATORY_LIST)} />
+								<AppActionChip
+									label="Book test"
+									onPress={() => navigation.navigate(ROUTES.STACK.LABORATORY_LIST)}
+								/>
 							</View>
 						</View>
 					</AppSection>
@@ -426,6 +464,13 @@ export default function VisitSummaryPage() {
 								style={styles.receiptLink}
 								textStyle={styles.receiptText}
 							/>
+						</View>
+					</AppSection>
+				) : appt.is_free_followup ? (
+					<AppSection title="Payment" titleSize="sm" marginTop={0}>
+						<View style={styles.payRow}>
+							<Text style={styles.payText}>Free follow-up</Text>
+							<Text style={[styles.payText, styles.payFree]}>Free</Text>
 						</View>
 					</AppSection>
 				) : null}
@@ -475,7 +520,6 @@ export default function VisitSummaryPage() {
 					title="Need help with this booking?"
 					subtitle="Chat with Karolahealth support"
 					onPress={comingSoon}
-					leading={{ icon: 'chat-question-outline', tone: 'lilac', size: 36, iconSize: 18 }}
 					trailing={<MaterialCommunityIcons name="chevron-right" size={18} color={APP_COLORS.border} />}
 					style={styles.helpCard}
 					titleStyle={styles.helpTitle}

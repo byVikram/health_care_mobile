@@ -15,9 +15,9 @@ import { APP_COLORS } from '../../../config/theme'
 import { ROUTES } from '../../../navigation/routes'
 import type { AppStackParamList } from '../../../navigation/types'
 import {
+	AppAddressCheckoutBar,
 	AppBillSummary,
 	AppButton,
-	AppFooterBar,
 	AppIconTile,
 	AppInfoBanner,
 	AppScreenHeader,
@@ -31,7 +31,7 @@ import { fetchPatientActiveRequestBackend } from '../ancillaryService'
 import { capitalize, inr, itemsFee, plural, providerNoun, selectionFromItems } from './ancillaryBookingCopy'
 import { AncillaryPayAfterVisitSection, AncillaryServiceSection } from './AncillaryReviewSections'
 import { VisitWhoWhereSection } from './VisitWhoWhereSection'
-import { apiErrorMessage, useVisitPatientAddress } from './useVisitPatientAddress'
+import { addressLine, apiErrorMessage, useVisitPatientAddress } from './useVisitPatientAddress'
 import { showStatusModal } from '../../../services/apiService'
 
 type Nav = NativeStackNavigationProp<AppStackParamList>
@@ -193,20 +193,24 @@ export default function AncillaryBookNowReviewPage() {
 				</ScrollView>
 			</KeyboardAvoidingView>
 
-			<AppFooterBar>
+			<AppAddressCheckoutBar
+				address={who.address ? addressLine(who.address) : undefined}
+				onChangeAddress={() => who.setAddrOpen(true)}
+				total={inr(total)}
+				disabled={sending || who.addrLoading || restricted}
+			>
 				<AppButton
 					size="lg"
-					icon="flash-outline"
-					style={styles.flex}
+					trailingIcon="chevron-right"
+					style={styles.confirmBtn}
 					onPress={() => void onConfirm()}
 					loading={sending}
 					disabled={sending || who.addrLoading || restricted}
-					softDisabled
 					accessibilityLabel={`Confirm and find a ${noun}`}
 				>
 					{`Confirm & find a ${noun}`}
 				</AppButton>
-			</AppFooterBar>
+			</AppAddressCheckoutBar>
 		</View>
 	)
 }
@@ -218,5 +222,6 @@ const styles = StyleSheet.create({
 	bannerWrap: { marginTop: 16, marginHorizontal: 16, marginBottom: 0 },
 	whenRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
 	whenTitle: { fontSize: 15, lineHeight: 20, fontWeight: '700', color: APP_COLORS.ink },
+	confirmBtn: { backgroundColor: 'transparent', alignSelf: 'flex-end' },
 	muted: { fontSize: 12, lineHeight: 16, color: APP_COLORS.inkMuted },
 })

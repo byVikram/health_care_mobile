@@ -1,13 +1,13 @@
 // src/features/laboratory/LabCartPage.tsx
 //
-// "Your cart" from the Lab Tests Ordering design: the order banner, the Home visit / In-clinic switch, who the
+// "Your cart" from the Lab Tests Ordering design: the Home visit / In-clinic switch, who the
 // tests are for and the address (the patient's saved addresses), a live availability check for that address,
 // the tests in the cart with a stepper, the estimated bill and the footer CTA to "Choose a lab & time". The
 // availability / price estimate comes from our API (/api/laboratory/availability + /quote); prices are MRP.
 
 import React, { useEffect, useMemo, useState } from 'react'
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
-import { useNavigation } from '@react-navigation/native'
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import {
@@ -15,14 +15,12 @@ import {
 	AppBottomSheet,
 	AppButton,
 	AppFooterBar,
-	AppIconTile,
-	AppNavRow,
-	AppPathIcon,
 	AppQuantityStepper,
 	AppScreenHeader,
 	AppSection,
 	AppSegmentedControl,
 	type BillingRow,
+	AppSkeleton,
 } from '../../components/common'
 import { APP_COLORS } from '../../config/theme'
 import { ROUTES } from '../../navigation/routes'
@@ -31,7 +29,6 @@ import { VisitWhoWhereSection } from '../ancillary/patient/VisitWhoWhereSection'
 import { addressLine, useVisitPatientAddress } from '../ancillary/patient/useVisitPatientAddress'
 import { labBooking, needsFasting, totalsOf, useLabBooking, type LabWhere } from './labBookingStore'
 import { commaDate, inr, plural, timeLabel } from './labFormat'
-import { LAB_ICONS } from './labMock'
 import { LabLogo } from './LabLogo'
 import { LabSlotPicker } from './LabSlotPicker'
 import {
@@ -48,10 +45,9 @@ type Nav = NativeStackNavigationProp<AppStackParamList>
 const WHERE_OPTIONS: {
 	value: LabWhere
 	label: string
-	icon: React.ComponentProps<typeof MaterialCommunityIcons>['name']
 }[] = [
-	{ value: 'home', label: 'Home visit', icon: 'home-outline' },
-	{ value: 'lab', label: 'In-clinic', icon: 'hospital-building' },
+	{ value: 'home', label: 'Home Collection' },
+	{ value: 'lab', label: 'Lab Collection' },
 ]
 
 const SERVICE_OF: Record<LabWhere, LabServiceType> = { home: 'HOME_SAMPLE', lab: 'CENTER_VISIT' }
@@ -67,6 +63,7 @@ function useCartCheck(addressId: string | null, cart: string[]) {
 	const cartKey = cart.join(',')
 
 	useEffect(() => {
+		// eslint-disable-next-line react-hooks/set-state-in-effect
 		setCheck(null)
 		setError(null)
 		if (!addressId || !cartKey) {
@@ -100,6 +97,7 @@ function useCartCheck(addressId: string | null, cart: string[]) {
 
 export default function LabCartPage() {
 	const navigation = useNavigation<Nav>()
+	const route = useRoute<RouteProp<AppStackParamList, typeof ROUTES.STACK.LABORATORY_SAMPLE_COLLECTION>>()
 	const booking = useLabBooking()
 	const [slotsOpen, setSlotsOpen] = useState(false)
 	const who = useVisitPatientAddress(booking.patientKey, booking.addressId)
@@ -117,7 +115,7 @@ export default function LabCartPage() {
 			// Until the saved addresses have loaded `address` is null: keep what the store already holds.
 			...(address ? { addressId: address.id, addressTag: address.label, addressLine: addressLine(address) } : {}),
 		})
-	}, [who.patientKey, member?.name, member?.relation, address?.id])
+	}, [who.patientKey, member?.name, member?.relation, address])
 
 	const { items, total: pickedTotal, mrp: pickedMrp } = totalsOf(booking)
 	const picked = booking.lab && booking.slot ? { lab: booking.lab, slot: booking.slot } : null
@@ -134,10 +132,16 @@ export default function LabCartPage() {
 	const cheapest = labsForService[0]
 	// Once a lab is picked the cart shows that lab's quote; until then the cheapest lab's.
 	const estimate = picked ? pickedTotal : cheapest ? Number(cheapest.total) : items.reduce((n, i) => n + i.price, 0)
-	const estimateMrp = picked ? pickedMrp : cheapest ? Number(cheapest.total_mrp) : items.reduce((n, i) => n + i.mrp, 0)
+	const estimateMrp = picked
+		? pickedMrp
+		: cheapest
+			? Number(cheapest.total_mrp)
+			: items.reduce((n, i) => n + i.mrp, 0)
 
 	// Why nothing can be booked, in words: items no lab serves here, else "no one lab does all of these".
-	const unservedNames = check ? check.availability.per_item.filter((p) => p.lab_ids.length === 0).map((p) => p.name) : []
+	const unservedNames = check
+		? check.availability.per_item.filter((p) => p.lab_ids.length === 0).map((p) => p.name)
+		: []
 	const status = (() => {
 		if (!booking.addressId) return { kind: 'info' as const, text: 'Choose an address to check availability.' }
 		if (loading) return { kind: 'loading' as const, text: 'Checking availability at your address…' }
@@ -155,8 +159,8 @@ export default function LabCartPage() {
 			return {
 				kind: 'warn' as const,
 				text: isHome
-					? 'No lab offers home collection for these tests at your address. Try an in-clinic visit.'
-					: 'No lab offers an in-clinic visit for these tests near your address. Try a home visit.',
+					? 'No lab offers home collection for these tests at your address. Try Lab Collection.'
+					: 'No lab offers lab collection for these tests near your address. Try Home Collection.',
 			}
 		}
 		return {
@@ -169,7 +173,9 @@ export default function LabCartPage() {
 
 	const billRows: BillingRow[] = [
 		{ label: `Tests (${countLabel}, MRP)`, value: inr(estimateMrp) },
-		...(estimateMrp > estimate ? [{ label: 'Package discount', value: `−${inr(estimateMrp - estimate)}`, tone: 'free' as const }] : []),
+		...(estimateMrp > estimate
+			? [{ label: 'Package discount', value: `−${inr(estimateMrp - estimate)}`, tone: 'free' as const }]
+			: []),
 		{
 			label: 'Total',
 			value: inr(estimate),
@@ -179,8 +185,11 @@ export default function LabCartPage() {
 	]
 
 	const goNext = () => navigation.navigate(ROUTES.STACK.LABORATORY_BOOKING_SUMMARY)
+	// Opened from a prescription on Bookings, "Add more" goes to the tests / packages catalogue (going back would land on Bookings).
 	const browse = () =>
-		navigation.canGoBack() ? navigation.goBack() : navigation.navigate(ROUTES.STACK.LABORATORY_LIST)
+		route.params?.fromPrescription || !navigation.canGoBack()
+			? navigation.navigate(ROUTES.STACK.LABORATORY_LIST)
+			: navigation.goBack()
 
 	return (
 		<View style={styles.screen}>
@@ -198,32 +207,6 @@ export default function LabCartPage() {
 				showsVerticalScrollIndicator={false}
 				keyboardShouldPersistTaps="handled"
 			>
-				{/* Order banner */}
-				<AppSection marginTop={0} accessibilityLabel="Your order" style={styles.bannerSection}>
-					<View style={styles.banner}>
-						<View style={styles.bannerCircle} />
-						<AppIconTile size={48} radius={14} backgroundColor={APP_COLORS.mintAccent} iconColor={APP_COLORS.ink}>
-							<AppPathIcon d={LAB_ICONS.flask} size={24} strokeWidth={2} color={APP_COLORS.ink} />
-						</AppIconTile>
-						<View style={styles.bannerText}>
-							<Text style={styles.bannerEyebrow}>{isHome ? 'HOME COLLECTION' : 'IN-CLINIC VISIT'}</Text>
-							<Text style={styles.bannerTitle} numberOfLines={1}>
-								{picked ? `${commaDate(picked.slot.date)} · ${timeLabel(picked.slot.time)}` : 'Choose a lab and time'}
-							</Text>
-							<Text style={styles.bannerSub} numberOfLines={1}>
-								{picked
-									? `${picked.lab.name} · ${countLabel}`
-									: `${countLabel} · for ${member?.name ?? 'Myself'}`}
-							</Text>
-						</View>
-						{(picked || cheapest) && (
-							<View style={styles.bannerPill}>
-								<Text style={styles.bannerPillText}>{`${picked ? '' : 'From '}${inr(estimate)}`}</Text>
-							</View>
-						)}
-					</View>
-				</AppSection>
-
 				{/* Where + who + address */}
 				<AppSection marginTop={0} accessibilityLabel="Visit type" gap={4} style={styles.whereSection}>
 					<AppSegmentedControl<LabWhere>
@@ -245,21 +228,30 @@ export default function LabCartPage() {
 					patientLabel="TESTS FOR"
 					addressLabel={isHome ? 'COLLECTION ADDRESS' : 'YOUR ADDRESS'}
 					familyTitle="Who are these tests for?"
-					currentLocation
 				/>
 
 				{/* Availability at the address */}
 				{items.length > 0 && !!status && (
 					<View
-						style={[styles.status, status.kind === 'warn' || status.kind === 'error' ? styles.statusWarn : styles.statusOk]}
+						style={[
+							styles.status,
+							status.kind === 'warn' || status.kind === 'error' ? styles.statusWarn : styles.statusOk,
+						]}
 						accessibilityRole="text"
 						accessibilityLiveRegion="polite"
 					>
-						{status.kind === 'loading' && <ActivityIndicator size="small" color={APP_COLORS.primary} />}
+						{status.kind === 'loading' && (
+							<AppSkeleton shimmer width={16} height={16} borderRadius={8} color={APP_COLORS.divider} />
+						)}
 						<Text
 							style={[
 								styles.statusText,
-								{ color: status.kind === 'warn' || status.kind === 'error' ? APP_COLORS.warning : APP_COLORS.success },
+								{
+									color:
+										status.kind === 'warn' || status.kind === 'error'
+											? APP_COLORS.warning
+											: APP_COLORS.success,
+								},
 							]}
 						>
 							{status.text}
@@ -288,7 +280,9 @@ export default function LabCartPage() {
 						>
 							<LabLogo uri={picked?.lab.logoUrl} size={48} />
 							<View style={styles.flex}>
-								<Text style={styles.slotEyebrow}>{isHome ? 'LAB AND COLLECTION TIME' : 'LAB AND VISIT TIME'}</Text>
+								<Text style={styles.slotEyebrow}>
+									{isHome ? 'LAB AND COLLECTION TIME' : 'LAB AND VISIT TIME'}
+								</Text>
 								{picked ? (
 									<>
 										<Text style={styles.slotLine1} numberOfLines={1}>
@@ -309,7 +303,9 @@ export default function LabCartPage() {
 
 				{fasting && (
 					<View style={styles.fastNote} accessibilityRole="text">
-						<Text style={styles.fastNoteText}>Fasting is needed for some tests · a morning slot works best</Text>
+						<Text style={styles.fastNoteText}>
+							Fasting is needed for some tests · a morning slot works best
+						</Text>
 					</View>
 				)}
 
@@ -329,14 +325,17 @@ export default function LabCartPage() {
 							const here = cheapest?.items.find((q) => q.item_id === item.id)
 							const price = here ? Number(here.price) : item.price
 							const mrp = here ? Number(here.mrp) : item.mrp
-							const priceText = price > 0 ? `${picked || here ? '' : 'From '}${inr(price)}` : 'Price at checkout'
+							const priceText =
+								price > 0 ? `${picked || here ? '' : 'From '}${inr(price)}` : 'Price at checkout'
 							return (
 								<View key={item.id} style={[styles.itemRow, i > 0 && styles.rowRule]}>
 									<View style={styles.flex}>
 										<Text style={styles.itemName}>{item.name}</Text>
 										<Text style={styles.itemSub}>
 											<Text style={styles.itemPrice}>{priceText}</Text>
-											{mrp > price && price > 0 && <Text style={styles.itemMrp}>{` ${inr(mrp)}`}</Text>}
+											{mrp > price && price > 0 && (
+												<Text style={styles.itemMrp}>{` ${inr(mrp)}`}</Text>
+											)}
 											{` · ${item.report}`}
 										</Text>
 									</View>
@@ -393,7 +392,7 @@ export default function LabCartPage() {
 			<AppBottomSheet
 				visible={slotsOpen}
 				title="Pick a lab and time"
-				subtitle={isHome ? 'Home collection' : 'In-clinic visit'}
+				subtitle={isHome ? 'Home collection' : 'Lab collection'}
 				onClose={() => setSlotsOpen(false)}
 				appearance="modern"
 				showHeaderDivider={false}
@@ -415,44 +414,8 @@ const styles = StyleSheet.create({
 	content: { gap: 8, paddingBottom: 8 },
 	flex: { flex: 1, minWidth: 0 },
 
-	bannerSection: { paddingTop: 16, paddingBottom: 4 },
-	banner: {
-		overflow: 'hidden',
-		flexDirection: 'row',
-		alignItems: 'center',
-		gap: 12,
-		padding: 14,
-		borderRadius: 16,
-		backgroundColor: APP_COLORS.ink,
-	},
-	bannerCircle: {
-		position: 'absolute',
-		right: -30,
-		top: -40,
-		width: 120,
-		height: 120,
-		borderRadius: 9999,
-		backgroundColor: APP_COLORS.primary,
-	},
-	bannerText: { flex: 1, minWidth: 0 },
-	bannerEyebrow: {
-		fontSize: 12,
-		lineHeight: 16,
-		fontWeight: '700',
-		letterSpacing: 0.48,
-		color: APP_COLORS.mintAccent,
-	},
-	bannerTitle: { fontSize: 17, lineHeight: 24, fontWeight: '800', color: '#FFFFFF' },
-	bannerSub: { fontSize: 12, lineHeight: 16, color: APP_COLORS.mint },
-	bannerPill: {
-		paddingVertical: 4,
-		paddingHorizontal: 10,
-		borderRadius: 9999,
-		backgroundColor: APP_COLORS.mintAccent,
-	},
-	bannerPillText: { fontSize: 13, fontWeight: '800', color: APP_COLORS.ink },
 
-	whereSection: { marginTop: -8, paddingTop: 4, paddingBottom: 4 },
+	whereSection: { paddingTop: 12, paddingBottom: 4 },
 	whereToggle: { marginTop: 12, marginBottom: 4 },
 	status: {
 		flexDirection: 'row',

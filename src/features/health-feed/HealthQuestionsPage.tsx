@@ -1,46 +1,51 @@
 // src/features/health-feed/HealthQuestionsPage.tsx
 //
-// "Health questions" from the Health feeds design: ink search header, topic chips, a count + sort row,
-// question cards (topic pill, who asked, 2-line preview, answered / waiting status), an empty state and a
-// fixed "Ask a free question" button that opens the ask sheet. Data: GET /api/qa/questions.
+// "Health questions" from the Health feeds design: the shared solid teal header with a search field, topic chips, a count + sort
+// row, question cards (topic pill, who asked, 2-line preview, answered / waiting status), an empty state and a fixed "Ask a free
+// question" button that opens the ask sheet.
+//
+// The SERVER does the filtering (GET /api/qa): the search words (`search`), the chosen topic (`tag`), the order (`sort`) and the
+// paging (`page`, `limit`, with the next page loaded as the list is scrolled). The count is the server's `meta.total` for the
+// filtered list, and the topic chips are the topics the public questions really have (GET /api/qa/tags). Nothing is filtered or
+// sorted on the phone.
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
-import {
-	ActivityIndicator,
-	FlatList,
-	Pressable,
-	RefreshControl,
-	ScrollView,
-	StyleSheet,
-	Text,
-	View,
-} from 'react-native'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { AppPathIcon } from '../../components/common'
+import { QuestionCardSkeleton, QuestionListSkeleton } from './QuestionSkeleton'
 import { APP_COLORS } from '../../config/theme'
 import { ROUTES } from '../../navigation/routes'
 import type { AppStackParamList } from '../../navigation/types'
-import { listHealthQuestions, type PatientQuestion } from '../../services/qaService'
+import {
+	listHealthQuestions,
+	listQuestionTags,
+	type PatientQuestion,
+	type QuestionSort,
+} from '../../services/qaService'
 import { AskQuestionSheet } from './AskQuestionSheet'
 import { FeedHeader } from './FeedHeader'
-import { FEED_ICONS, relativeTime, splitTags, toneForTopic } from './feedTheme'
+import { MyQuestionsLink } from './MyQuestionsLink'
+import { QuestionCard } from './QuestionCard'
+import { FEED_ICONS, askerLine } from './feedTheme'
+
+export { askerLine }
 
 type Nav = NativeStackNavigationProp<AppStackParamList>
-type SortKey = 'new' | 'answers'
 
-const PAGE_SIZE = 50 // the API's maximum page size
-const MAX_PAGES = 4
-const GREEN = '#1E7A4E'
-const AMBER = '#8A5300'
+const ALL_LABEL = 'All'
+const PAGE_SIZE = 20
+const SEARCH_DELAY_MS = 300
 
-/** "Female, 52 yrs" from the stored gender + age ("52 Years", "52 yrs", "52"). */
-export const askerLine = (q: Pick<PatientQuestion, 'gender' | 'age'>) => {
-	const age = String(q.age ?? '')
-		.replace(/\s*(yrs?|years?)$/i, '')
-		.trim()
-	return [q.gender, age && /^\d+$/.test(age) ? `${age} yrs` : age].filter(Boolean).join(', ')
+/** The topic chips; null when they cannot load (the chips are an extra: the list works without them). */
+const fetchTopics = async (): Promise<string[] | null> => {
+	try {
+		return await listQuestionTags()
+	} catch {
+		return null
+	}
 }
 
 export default function HealthQuestionsPage() {
@@ -48,63 +53,130 @@ export default function HealthQuestionsPage() {
 	const route = useRoute<RouteProp<AppStackParamList, typeof ROUTES.STACK.PATIENT_QUESTIONS_LIST>>()
 	const insets = useSafeAreaInsets()
 
-	const [questions, setQuestions] = useState<PatientQuestion[]>([])
+	const [rows, setRows] = useState<PatientQuestion[]>([])
+	const [page, setPage] = useState(1)
+	const [pages, setPages] = useState(1)
+	const [topics, setTopics] = useState<string[]>([])
 	const [loading, setLoading] = useState(true)
+	const [loadingMore, setLoadingMore] = useState(false)
 	const [refreshing, setRefreshing] = useState(false)
-	const [query, setQuery] = useState('')
-	const [topic, setTopic] = useState('All')
-	const [sort, setSort] = useState<SortKey>('new')
+	const [query, setQuery] = useState('') // what is typed
+	const [search, setSearch] = useState('') // what is sent, once typing pauses
+	const [topic, setTopic] = useState<string | null>(null) // null = every topic
+	const [sort, setSort] = useState<QuestionSort>('newest')
 	const [error, setError] = useState(false)
 	const [askOpen, setAskOpen] = useState(!!route.params?.openAskModal)
 
-	const load = useCallback(async () => {
-		setError(false)
-		try {
-			const rows: PatientQuestion[] = []
-			for (let page = 1; page <= MAX_PAGES; page++) {
-				const res = await listHealthQuestions(undefined, page, PAGE_SIZE)
-				if (!res.success) throw new Error('questions failed')
-				rows.push(...res.data)
-				if (page >= (res.meta?.pages ?? 1)) break
-			}
-			setQuestions(rows)
-		} catch {
-			setError(true)
+	// Only the newest request may change the screen: a slow answer for "co" must not replace the one for "cough", and a pull-to-refresh
+	// or a freshly posted question takes over from the load that was running.
+	const latest = useRef(0)
+	const mounted = useRef(true)
+
+	useEffect(() => {
+		mounted.current = true
+		return () => {
+			mounted.current = false
 		}
 	}, [])
 
 	useEffect(() => {
-		load().finally(() => setLoading(false))
-	}, [load])
+		const t = setTimeout(() => setSearch(query.trim()), SEARCH_DELAY_MS)
+		return () => clearTimeout(t)
+	}, [query])
+
+	// Loads one page. A fresh list ('replace') ends the spinner itself, only when it is the newest request; a superseded one never
+	// touches the screen. A failed fresh list clears the list, so nothing from the previous filter stays under the new one.
+	const loadPage = useCallback(
+		async (pageNo: number, mode: 'replace' | 'append') => {
+			const id = ++latest.current
+			try {
+				const res = await listHealthQuestions(
+					search || undefined,
+					pageNo,
+					PAGE_SIZE,
+					undefined,
+					topic ?? undefined,
+					sort
+				)
+				if (id !== latest.current || !mounted.current) return
+				if (!res.success) throw new Error('questions failed')
+				setRows((prev) => {
+					if (mode === 'replace') return res.data
+					const seen = new Set(prev.map((q) => q.id)) // a question posted meanwhile shifts the pages: never show one twice
+					return [...prev, ...res.data.filter((q) => !seen.has(q.id))]
+				})
+				setPage(pageNo)
+				setPages(res.meta?.pages ?? 1)
+				if (mode === 'replace') {
+					setError(false)
+					setLoading(false)
+				}
+			} catch {
+				if (id !== latest.current || !mounted.current) return
+				// A page that fails to append is simply asked for again on the next scroll; only a fresh list shows the error.
+				if (mode === 'replace') {
+					setRows([])
+					setPage(1)
+					setPages(1)
+					setError(true)
+					setLoading(false)
+				}
+			}
+		},
+		[search, topic, sort]
+	)
+
+	const refreshTopics = useCallback(async () => {
+		const found = await fetchTopics()
+		if (found && mounted.current) setTopics(found)
+	}, [])
+
+	useEffect(() => {
+		let active = true
+		const run = async () => {
+			const found = await fetchTopics()
+			if (active && found) setTopics(found)
+		}
+		void run()
+		return () => {
+			active = false
+		}
+	}, [])
+
+	// A new search, topic or order starts the list again from the first page, on the server.
+	useEffect(() => {
+		const run = async () => {
+			setLoading(true)
+			await loadPage(1, 'replace')
+		}
+		void run()
+	}, [loadPage])
 
 	const onRefresh = async () => {
 		setRefreshing(true)
-		await load()
-		setRefreshing(false)
+		try {
+			await Promise.all([loadPage(1, 'replace'), refreshTopics()])
+		} finally {
+			if (mounted.current) setRefreshing(false)
+		}
 	}
 
-	const topics = useMemo(() => {
-		const seen = new Set<string>()
-		questions.forEach((q) => splitTags(q.tag).forEach((t) => seen.add(t)))
-		return ['All', ...Array.from(seen).sort()]
-	}, [questions])
-
-	const shown = useMemo(() => {
-		const q = query.trim().toLowerCase()
-		const rows = questions.filter((item) => {
-			if (topic !== 'All' && !splitTags(item.tag).includes(topic)) return false
-			if (!q) return true
-			return `${item.question} ${item.short_description} ${item.tag}`.toLowerCase().includes(q)
-		})
-		return rows.sort((a, b) =>
-			sort === 'answers'
-				? b.answers.length - a.answers.length || b.created_at.localeCompare(a.created_at)
-				: b.created_at.localeCompare(a.created_at)
-		)
-	}, [questions, query, topic, sort])
+	const loadMore = async () => {
+		if (loading || loadingMore || refreshing || page >= pages) return
+		setLoadingMore(true)
+		try {
+			await loadPage(page + 1, 'append')
+		} finally {
+			if (mounted.current) setLoadingMore(false)
+		}
+	}
 
 	const openThread = (q: PatientQuestion) =>
 		navigation.navigate(ROUTES.STACK.PATIENT_QUESTION_DETAIL, { questionId: q.id, question: q })
+
+	// A chosen topic that the server no longer lists (its last question was hidden) stays on screen as a chip, so the filter is visible
+	// and can be switched off.
+	const chipTopics = topic !== null && !topics.includes(topic) ? [topic, ...topics] : topics
 
 	return (
 		<View style={styles.page}>
@@ -118,32 +190,37 @@ export default function HealthQuestionsPage() {
 					context: 'healthQuestionsFeed',
 				}}
 				paddingBottom={14}
+				solid
 			/>
 
-			{loading ? (
-				<ActivityIndicator style={{ marginTop: 40 }} color={APP_COLORS.primary} />
-			) : (
-				<FlatList
-					data={shown}
-					keyExtractor={(q) => q.id}
-					refreshControl={
-						<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={APP_COLORS.primary} />
-					}
-					contentContainerStyle={{ paddingBottom: 96 + insets.bottom }}
-					showsVerticalScrollIndicator={false}
-					ListHeaderComponent={
-						<View>
+			<FlatList
+				data={loading ? [] : rows}
+				keyExtractor={(q) => q.id}
+				refreshControl={
+					<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={APP_COLORS.primary} />
+				}
+				contentContainerStyle={{ paddingBottom: 96 + insets.bottom }}
+				showsVerticalScrollIndicator={false}
+				keyboardShouldPersistTaps="handled"
+				onEndReached={() => void loadMore()}
+				onEndReachedThreshold={0.4}
+				ListHeaderComponent={
+					<View>
+						<View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4 }}>
+							<MyQuestionsLink onPress={() => navigation.navigate(ROUTES.STACK.PATIENT_MY_QUESTIONS)} />
+						</View>
+						{chipTopics.length > 0 && (
 							<ScrollView
 								horizontal
 								showsHorizontalScrollIndicator={false}
 								contentContainerStyle={styles.chips}
 								accessibilityRole="radiogroup"
 							>
-								{topics.map((t) => {
+								{[null, ...chipTopics].map((t) => {
 									const on = t === topic
 									return (
 										<Pressable
-											key={t}
+											key={t === null ? 'all-topics' : `topic:${t}`}
 											accessibilityRole="radio"
 											accessibilityState={{ selected: on }}
 											onPress={() => setTopic(t)}
@@ -153,45 +230,51 @@ export default function HealthQuestionsPage() {
 												numberOfLines={1}
 												style={[styles.chipText, { color: on ? '#FFFFFF' : APP_COLORS.ink }]}
 											>
-												{t}
+												{t ?? ALL_LABEL}
 											</Text>
 										</Pressable>
 									)
 								})}
 							</ScrollView>
-							<View style={styles.countRow}>
-								<Text style={styles.count}>
-									{shown.length} {shown.length === 1 ? 'question' : 'questions'}
-								</Text>
-								<Pressable
-									onPress={() => setSort(sort === 'new' ? 'answers' : 'new')}
-									accessibilityRole="button"
-									accessibilityLabel={`Sort by, ${sort === 'new' ? 'Newest' : 'Most answered'}`}
-									style={styles.sort}
-								>
-									<Text style={styles.sortText}>{sort === 'new' ? 'Newest' : 'Most answered'}</Text>
-									<AppPathIcon d="M6 9l6 6 6-6" size={16} strokeWidth={2.2} color={APP_COLORS.ink} />
-								</Pressable>
-							</View>
+						)}
+						<View style={styles.countRow}>
+							<Pressable
+								onPress={() => setSort(sort === 'newest' ? 'most_answered' : 'newest')}
+								accessibilityRole="button"
+								accessibilityLabel={`Sort by, ${sort === 'newest' ? 'Newest' : 'Most answered'}`}
+								style={styles.sort}
+							>
+								<Text style={styles.sortText}>{sort === 'newest' ? 'Newest' : 'Most answered'}</Text>
+								<AppPathIcon d="M6 9l6 6 6-6" size={16} strokeWidth={2.2} color={APP_COLORS.ink} />
+							</Pressable>
 						</View>
-					}
-					ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
-					renderItem={({ item }) => <QuestionCard q={item} onPress={() => openThread(item)} />}
-					ListEmptyComponent={
-						error ? (
-							<View style={styles.empty}>
-								<Text style={styles.emptyTitle}>Couldn’t load questions</Text>
-								<Text style={styles.emptyText}>Check your connection and pull down to try again.</Text>
-							</View>
-						) : (
-							<View style={styles.empty}>
-								<Text style={styles.emptyTitle}>No questions found</Text>
-								<Text style={styles.emptyText}>Try another word, or ask your own question.</Text>
-							</View>
-						)
-					}
-				/>
-			)}
+					</View>
+				}
+				ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
+				renderItem={({ item }) => <QuestionCard q={item} onPress={() => openThread(item)} />}
+				ListFooterComponent={
+					loadingMore ? (
+						<View style={{ marginTop: 10 }}>
+							<QuestionCardSkeleton />
+						</View>
+					) : undefined
+				}
+				ListEmptyComponent={
+					loading ? (
+						<QuestionListSkeleton />
+					) : error ? (
+						<View style={styles.empty}>
+							<Text style={styles.emptyTitle}>Couldn’t load questions</Text>
+							<Text style={styles.emptyText}>Check your connection and pull down to try again.</Text>
+						</View>
+					) : (
+						<View style={styles.empty}>
+							<Text style={styles.emptyTitle}>No questions found</Text>
+							<Text style={styles.emptyText}>Try another word, or ask your own question.</Text>
+						</View>
+					)
+				}
+			/>
 
 			<View pointerEvents="box-none" style={[styles.fabWrap, { bottom: Math.max(16, insets.bottom + 8) }]}>
 				<Pressable onPress={() => setAskOpen(true)} accessibilityRole="button" style={styles.fab}>
@@ -203,52 +286,19 @@ export default function HealthQuestionsPage() {
 			<AskQuestionSheet
 				visible={askOpen}
 				onClose={() => setAskOpen(false)}
-				onPosted={() => void load()}
+				onPosted={() => {
+					void loadPage(1, 'replace')
+					void refreshTopics()
+				}}
 				onViewQuestion={(id) => navigation.navigate(ROUTES.STACK.PATIENT_QUESTION_DETAIL, { questionId: id })}
 			/>
 		</View>
 	)
 }
 
-function QuestionCard({ q, onPress }: { q: PatientQuestion; onPress: () => void }) {
-	const tags = splitTags(q.tag)
-	const first = tags[0]
-	const tone = toneForTopic(first ?? '')
-	const answers = q.answers.length
-	return (
-		<Pressable onPress={onPress} accessibilityRole="button" style={styles.card}>
-			<View style={styles.cardTop}>
-				{!!first && (
-					<View style={[styles.pill, { backgroundColor: tone.bg }]}>
-						<Text style={[styles.pillText, { color: tone.ink }]}>{first}</Text>
-					</View>
-				)}
-				<Text style={styles.cardMeta} numberOfLines={1}>
-					{[askerLine(q), relativeTime(q.created_at)].filter(Boolean).join(' · ')}
-				</Text>
-			</View>
-			<Text style={styles.cardTitle}>{q.question}</Text>
-			<Text style={styles.cardBody} numberOfLines={2}>
-				{q.short_description || q.full_description}
-			</Text>
-			<View style={styles.status}>
-				<AppPathIcon
-					d={answers ? FEED_ICONS.check : FEED_ICONS.clock}
-					size={14}
-					strokeWidth={2.4}
-					color={answers ? GREEN : AMBER}
-				/>
-				<Text style={[styles.statusText, { color: answers ? GREEN : AMBER }]}>
-					{answers ? `${answers} ${answers === 1 ? 'doctor' : 'doctors'} answered` : 'Waiting for an answer'}
-				</Text>
-			</View>
-		</Pressable>
-	)
-}
-
 const styles = StyleSheet.create({
 	page: { flex: 1, backgroundColor: APP_COLORS.pageBg },
-	chips: { gap: 8, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 4 },
+	chips: { gap: 8, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4 },
 	chip: {
 		height: 36,
 		paddingHorizontal: 14,
@@ -264,7 +314,7 @@ const styles = StyleSheet.create({
 	countRow: {
 		flexDirection: 'row',
 		alignItems: 'center',
-		justifyContent: 'space-between',
+		justifyContent: 'flex-end',
 		paddingHorizontal: 16,
 		paddingTop: 12,
 		paddingBottom: 10,
@@ -283,23 +333,6 @@ const styles = StyleSheet.create({
 		backgroundColor: '#FFFFFF',
 	},
 	sortText: { fontSize: 13, fontWeight: '700', color: APP_COLORS.ink },
-	card: {
-		marginHorizontal: 16,
-		padding: 14,
-		borderRadius: 12,
-		borderWidth: 1,
-		borderColor: APP_COLORS.divider,
-		backgroundColor: '#FFFFFF',
-		gap: 6,
-	},
-	cardTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-	pill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 },
-	pillText: { fontSize: 11, lineHeight: 16, fontWeight: '700' },
-	cardMeta: { flex: 1, minWidth: 0, fontSize: 12, lineHeight: 16, color: APP_COLORS.inkMuted },
-	cardTitle: { fontSize: 15, lineHeight: 21, fontWeight: '800', color: APP_COLORS.ink },
-	cardBody: { fontSize: 13, lineHeight: 19, color: APP_COLORS.inkMuted },
-	status: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
-	statusText: { fontSize: 12, lineHeight: 16, fontWeight: '700' },
 	empty: { alignItems: 'center', paddingHorizontal: 32, paddingVertical: 48, gap: 4 },
 	emptyTitle: { fontSize: 16, lineHeight: 22, fontWeight: '800', color: APP_COLORS.ink },
 	emptyText: { fontSize: 13, lineHeight: 19, textAlign: 'center', color: APP_COLORS.inkMuted },

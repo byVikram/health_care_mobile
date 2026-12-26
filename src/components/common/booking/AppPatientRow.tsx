@@ -17,7 +17,8 @@ export interface AppPatientRowProps {
 	label?: string
 	/** Position of the member in the family list (avatar tone). Defaults to 0. */
 	toneIndex?: number
-	onChange: () => void
+	/** Opens the picker. Leave it out for a patient that cannot be changed (a prescription is for one person): no button is shown. */
+	onChange?: () => void
 	/** Defaults to "Change". */
 	changeLabel?: string
 	/** Defaults to "Change patient". */
@@ -42,15 +43,17 @@ export function AppPatientRow({
 				<AppTypography style={styles.name}>{member.name}</AppTypography>
 				<AppTypography style={styles.relation}>{member.relation}</AppTypography>
 			</View>
-			<AppButton
-				size="md"
-				icon="swap-horizontal"
-				onPress={onChange}
-				accessibilityLabel={changeAccessibilityLabel}
-				style={styles.changeBtn}
-			>
-				{changeLabel}
-			</AppButton>
+			{!!onChange && (
+				<AppButton
+					size="md"
+					icon="swap-horizontal"
+					onPress={onChange}
+					accessibilityLabel={changeAccessibilityLabel}
+					style={styles.changeBtn}
+				>
+					{changeLabel}
+				</AppButton>
+			)}
 		</View>
 	)
 }

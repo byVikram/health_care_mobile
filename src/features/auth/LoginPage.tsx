@@ -2,17 +2,22 @@ import React, { useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import OtpForm from './components/OtpForm'
 import { AuthField, AuthFooter, AuthHero, CtaButton, InfoNote, KeyboardLiftView, TermsLine } from './components/AuthKit'
-import { sendOtp } from './authService'
+import { NOT_REGISTERED_MESSAGE, isNotRegisteredError, sendOtp } from './authService'
 import { ROUTES } from '../../navigation/routes'
 import type { AuthScreenProps } from '../../navigation/types'
 import { loginSchema, getFieldErrors } from '../../validation/authSchemas'
 import { APP_COLORS } from '../../config/theme'
+import { usePhoneNumberHint } from '../../hooks/usePhoneNumberHint'
 
 export default function LoginPage({ navigation }: AuthScreenProps<typeof ROUTES.AUTH.LOGIN>) {
 	const [step, setStep] = useState<'login' | 'otp'>('login')
 	const [contactNumber, setContactNumber] = useState('')
 	const [loading, setLoading] = useState(false)
 	const [error, setError] = useState('')
+
+	// Offered once, when the page opens: going back from the OTP step to edit the number must not reopen the sheet
+	const [offerPhoneHint] = useState(true)
+	usePhoneNumberHint(setContactNumber, offerPhoneHint)
 
 	const complete = contactNumber.length === 10
 
@@ -26,14 +31,16 @@ export default function LoginPage({ navigation }: AuthScreenProps<typeof ROUTES.
 		setLoading(true)
 		setError('')
 		try {
-			const res = await sendOtp(contactNumber)
+			const res = await sendOtp(contactNumber, { skipGlobalError: true })
 			if (res.success !== false) {
 				setStep('otp')
 			} else {
 				setError(res.message || 'Failed to send OTP')
 			}
 		} catch (err: any) {
-			setError(err.response?.data?.message || 'Failed to send OTP')
+			setError(
+				isNotRegisteredError(err) ? NOT_REGISTERED_MESSAGE : err.response?.data?.message || 'Failed to send OTP'
+			)
 		} finally {
 			setLoading(false)
 		}

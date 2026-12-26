@@ -1056,7 +1056,8 @@ export const acceptCareRequestBackend = async (
 		const res = await ApiService.post<any>(
 			API_ENDPOINTS.ANCILLARY.ACCEPT_OFFER(requestId),
 			{ offerId: `off-${requestId}` },
-			{ headers: { 'Idempotency-Key': key } }
+			// Every failure is answered by the caller (the offer sheet, the Schedule card, the notification), so no extra dialog.
+			{ headers: { 'Idempotency-Key': key }, skipGlobalError: true }
 		)
 		const payload = res.data
 		const data = payload?.data || payload
@@ -1065,18 +1066,36 @@ export const acceptCareRequestBackend = async (
 			travelInfo: data?.travelInfo || data,
 		}
 	} catch (error: any) {
+		const detail = error.response?.data?.detail
+		// NURSE_BUSY (she holds a visit too close to this one) and NURSE_OFFLINE (she is not online) are not "someone else took it": say
+		// what the server says and leave the offer where it is.
+		if (detail?.code === 'NURSE_BUSY' || detail?.code === 'NURSE_OFFLINE') {
+			return {
+				success: false,
+				message:
+					typeof detail.message === 'string'
+						? detail.message
+						: detail.code === 'NURSE_OFFLINE'
+							? 'Go online to take this request.'
+							: 'You already have a visit at that time.',
+			}
+		}
 		if (error.response?.status === 409 || simulateClaimed) {
+			// OFFER_EXPIRED: her own offer of the request has ended (30 seconds), nobody else has it yet.
+			const offerEnded = error.response?.data?.detail?.code === 'OFFER_EXPIRED'
 			return {
 				success: false,
 				alreadyClaimed: true,
-				message: 'This care request has already been assigned to another nurse.',
+				message: offerEnded
+					? 'This offer has ended.'
+					: 'This care request has already been assigned to another nurse.',
 			}
 		}
 		return {
 			success: false,
 			message:
 				error.response?.data?.message ||
-				error.response?.data?.detail ||
+				(typeof detail === 'string' ? detail : detail?.message) ||
 				'Failed to accept care request. Please try again.',
 		}
 	}
@@ -1418,7 +1437,9 @@ export const fetchMyPatientBookingsBackend = async (): Promise<AncillaryBooking[
 		const bookingIdStr = String(item.requestId || item.publicBookingId || item.id || '')
 		const { date, timeRange } = formatBookingDateTime(item.createdAt)
 		const amount =
-			typeof item.totalAmount === 'number'
+			typeof item.totalWithTip === 'number'
+				? item.totalWithTip
+				: typeof item.totalAmount === 'number'
 				? item.totalAmount
 				: typeof item.amount === 'number'
 				? item.amount

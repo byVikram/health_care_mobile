@@ -1,5 +1,5 @@
-// const envUrl = process.env.EXPO_PUBLIC_API_ENDPOINT?.trim()
-const envUrl = 'http://192.168.0.128:8000'
+const envUrl = process.env.EXPO_PUBLIC_API_ENDPOINT?.trim()
+// const envUrl = 'https://d12l6wszchqi9w.cloudfront.net'
 
 if (!envUrl) {
 	throw new Error('EXPO_PUBLIC_API_ENDPOINT is not configured')
@@ -43,6 +43,7 @@ export const API_ENDPOINTS = {
 		DETAIL: (id: string) => `${BASE_URL}/api/doctors/${id}`,
 		AVAILABILITY: `${BASE_URL}/api/doctors/availability`,
 		OVERRIDES: `${BASE_URL}/api/doctors/availability/overrides`,
+		OVERRIDES_PREVIEW: `${BASE_URL}/api/doctors/availability/overrides/preview`,
 		OVERRIDE_BY_ID: (id: string | number) => `${BASE_URL}/api/doctors/availability/overrides/${id}`,
 		HOSPITALS: `${BASE_URL}/api/doctors/hospitals`,
 		/** The signed-in doctor's clinics with today's hours + patient counts (clinic switcher). */
@@ -101,9 +102,8 @@ export const API_ENDPOINTS = {
 		STATUSES: `${BASE_URL}/api/appointments/statuses`,
 		// Doctor-only: not_arrived -> checked_in when the patient physically arrives.
 		CHECK_IN: (id: string) => `${BASE_URL}/api/appointments/${id}/check-in`,
-		// Unauthenticated by design (external scheduler only) -- see backend's process-not-arrived
-		// docstring. Not called from the mobile app.
-		PROCESS_NOT_ARRIVED: `${BASE_URL}/api/appointments/process-not-arrived`,
+		// Doctor-only: the "Auto-confirm bookings" switch (GET reads it, PUT {enabled} sets it).
+		AUTO_CONFIRM: `${BASE_URL}/api/appointments/me/auto-confirm`,
 		// Doctor-side "Verify access" gate before opening a patient's file. `start-consultation`
 		// (doctorService.startConsultation) is what (re)generates the code — the backend returns it
 		// directly in that response rather than SMS-ing the patient (see VerifyAccessPage.tsx for why
@@ -113,6 +113,8 @@ export const API_ENDPOINTS = {
 		NO_SHOW: (id: string) => `${BASE_URL}/api/appointments/${id}/no-show`,
 		NO_SHOW_REPLY: (id: string) => `${BASE_URL}/api/appointments/${id}/no-show/reply`,
 		BOOKING_RESTRICTION: `${BASE_URL}/api/appointments/me/booking-restriction`,
+		// Would this booking be a free follow-up (the server decides again when it is booked).
+		FREE_FOLLOWUP: `${BASE_URL}/api/appointments/me/free-followup`,
 	},
 	REVIEWS: {
 		CREATE: `${BASE_URL}/api/reviews`,
@@ -121,6 +123,7 @@ export const API_ENDPOINTS = {
 	},
 	REFERRALS: {
 		CREATE: `${BASE_URL}/api/referrals`,
+		PENDING: `${BASE_URL}/api/referrals/pending`,
 		SENT: `${BASE_URL}/api/referrals/sent`,
 		RECEIVED: `${BASE_URL}/api/referrals/received`,
 		DETAIL: (id: string) => `${BASE_URL}/api/referrals/${id}`,
@@ -155,6 +158,7 @@ export const API_ENDPOINTS = {
 		VITALS_CREATE: `${BASE_URL}/api/patients/vitals`,
 		VITALS_LATEST: (id: string) => `${BASE_URL}/api/patients/${id}/vitals/latest`,
 		VITALS_HISTORY: (id: string) => `${BASE_URL}/api/patients/${id}/vitals`,
+		VITAL_RANGES: `${BASE_URL}/api/patients/vitals/ranges`,
 		REPORTS: (id: string) => `${BASE_URL}/api/patients/${id}/reports`,
 		LABORATORY_REPORTS: (id: string) => `${BASE_URL}/api/patients/${id}/laboratory-reports`,
 		RADIOLOGY_REPORTS: (id: string) => `${BASE_URL}/api/patients/${id}/radiology-reports`,
@@ -170,6 +174,17 @@ export const API_ENDPOINTS = {
 		// Everything the profile hub shows, in one call
 		PROFILE_HUB: `${BASE_URL}/api/patients/me/profile-hub`,
 		BOOKINGS: `${BASE_URL}/api/patients/me/bookings`,
+		// Bookings tab, "Needs your action": what the doctor prescribed and is not ordered yet (the list, and one booking's)
+		PRESCRIPTION_ACTIONS: `${BASE_URL}/api/patients/me/prescription-actions`,
+		PRESCRIPTION_ACTION: (appointmentId: string) =>
+			`${BASE_URL}/api/patients/me/prescription-actions/${appointmentId}`,
+	},
+	// Medicines through LabStack: the consultation's medicine search (any signed-in user; at least 3 characters)
+	PHARMACY: {
+		DRUG_SEARCH: `${BASE_URL}/api/pharmacy/drugs/search`,
+		DRUG: (drugId: string) => `${BASE_URL}/api/pharmacy/drugs/${drugId}`,
+		ESTIMATE: `${BASE_URL}/api/pharmacy/estimate`,
+		ORDERS: `${BASE_URL}/api/pharmacy/orders`,
 	},
 	TREATMENTS: {
 		CREATE: `${BASE_URL}/api/treatments`,
@@ -178,20 +193,6 @@ export const API_ENDPOINTS = {
 		SUBMIT_NOTES: (appointmentId: string) => `${BASE_URL}/api/treatments/appointment/${appointmentId}/notes`,
 		/** A fresh signed link (about 5 minutes) to the handwritten prescription; 404 until one is submitted. */
 		PRESCRIPTION: (appointmentId: string) => `${BASE_URL}/api/treatments/appointment/${appointmentId}/prescription`,
-	},
-	PHARMACY: {
-		ME: `${BASE_URL}/api/pharmacies/me`,
-		DETAILS: `${BASE_URL}/api/pharmacies/me/details`,
-		ME_DETAILS: `${BASE_URL}/api/pharmacies/me/details`,
-	},
-	PHARMACY_ORDERS: {
-		CREATE: `${BASE_URL}/api/pharmacy-orders`,
-		LIST: `${BASE_URL}/api/pharmacy-orders`,
-		LIST_BY_PHARMACY: `${BASE_URL}/api/pharmacies`, // New endpoint to get orders fr the logged-in pharmacy
-		GET_BY_ID: (id: string) => `${BASE_URL}/api/pharmacy-orders/${id}`,
-		UPDATE_STATUS: (id: string) => `${BASE_URL}/api/pharmacy-orders/${id}/status`,
-		UPDATE_MEDICINES: (id: string) => `${BASE_URL}/api/pharmacy-orders/${id}/medicines`,
-		SEND_REMINDER: (id: string) => `${BASE_URL}/api/pharmacy-orders/${id}/remind`,
 	},
 	RADIOLOGY_PROFILE: {
 		SEARCH: `${BASE_URL}/api/radiology/search`, // Add this line
@@ -237,6 +238,8 @@ export const API_ENDPOINTS = {
 	},
 	QA: {
 		LIST: `${BASE_URL}/api/qa`,
+		// The single topics of the public questions: the Health questions screen's chips
+		TAGS: `${BASE_URL}/api/qa/tags`,
 		DETAIL: (id: string) => `${BASE_URL}/api/qa/${id}`,
 		SUBMIT_QUESTION: `${BASE_URL}/api/qa/questions`,
 		SUBMIT_ANSWER: (questionId: string) => `${BASE_URL}/api/qa/questions/${questionId}/answers`,
@@ -264,6 +267,7 @@ export const API_ENDPOINTS = {
 		PATIENT_ACTIVE_REQUEST: `${BASE_URL}/api/ancillary/patient/requests/active`,
 		REQUEST_STATUS: (id: string) => `${BASE_URL}/api/ancillary/patient/requests/${id}/status`,
 		TIP: (id: string) => `${BASE_URL}/api/ancillary/patient/requests/${id}/tip`,
+		SEARCH_AGAIN: (id: string) => `${BASE_URL}/api/ancillary/patient/requests/${id}/search-again`,
 		CANCEL_PATIENT: (id: string) => `${BASE_URL}/api/ancillary/patient/requests/${id}/cancel`,
 		CANCEL_VISITS: (id: string) => `${BASE_URL}/api/ancillary/patient/requests/${id}/visits/cancel`,
 		RESCHEDULE_VISIT: (id: string, visitId: string) =>
@@ -310,17 +314,25 @@ export const API_ENDPOINTS = {
 		// Patient no-show: the provider says they have arrived (starts the wait), then that the patient is not available
 		PROVIDER_VISIT_ARRIVED: (visitId: string) => `${BASE_URL}/api/ancillary/provider/me/visits/${visitId}/arrived`,
 		PROVIDER_VISIT_NO_SHOW: (visitId: string) => `${BASE_URL}/api/ancillary/provider/me/visits/${visitId}/no-show`,
+		PROVIDER_VISIT_RUNNING_LATE: (visitId: string) =>
+			`${BASE_URL}/api/ancillary/provider/me/visits/${visitId}/running-late`,
+		PROVIDER_VISIT_RELEASE: (visitId: string) => `${BASE_URL}/api/ancillary/provider/me/visits/${visitId}/release`,
+		PROVIDER_OPEN_JOBS: `${BASE_URL}/api/ancillary/provider/me/open-jobs`,
+		PROVIDER_OPEN_JOB_ACCEPT: (requestId: string) =>
+			`${BASE_URL}/api/ancillary/provider/me/open-jobs/${requestId}/accept`,
+		PROVIDER_OPEN_JOB_HIDE: (requestId: string) =>
+			`${BASE_URL}/api/ancillary/provider/me/open-jobs/${requestId}/hide`,
 		// ... and the patient's side: what happened to a missed visit, and whether home-care booking is paused
 		PATIENT_VISIT_NO_SHOW: (visitId: string) => `${BASE_URL}/api/ancillary/patient/visits/${visitId}/no-show`,
 		PATIENT_VISIT_NO_SHOW_REPLY: (visitId: string) =>
 			`${BASE_URL}/api/ancillary/patient/visits/${visitId}/no-show/reply`,
 		PATIENT_BOOKING_RESTRICTION: `${BASE_URL}/api/ancillary/patient/booking-restriction`,
 	},
-	WALLET: {
-		GET: `${BASE_URL}/api/wallet`,
-		TRANSACTIONS: `${BASE_URL}/api/wallet/transactions`,
-		TRANSACTION_DETAIL: (id: string) => `${BASE_URL}/api/wallet/transactions/${id}`,
-		TOPUP: `${BASE_URL}/api/wallet/topup`,
-		PAY: `${BASE_URL}/api/wallet/pay`,
+	// Care AI: the health-assistant chat (see features/care-ai)
+	CHATBOT: {
+		SESSIONS: `${BASE_URL}/api/chatbot/sessions`,
+		SESSION_DETAIL: (sessionId: string) => `${BASE_URL}/api/chatbot/sessions/${sessionId}`,
+		SEND_MESSAGE: (sessionId: string) => `${BASE_URL}/api/chatbot/sessions/${sessionId}/message`,
+		FEEDBACK: (messageId: string) => `${BASE_URL}/api/chatbot/messages/${messageId}/feedback`,
 	},
 }

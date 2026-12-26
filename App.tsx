@@ -5,10 +5,12 @@ import * as ExpoSplashScreen from 'expo-splash-screen'
 import { theme } from './src/config/theme'
 import { AuthProvider, useAuth } from './src/context/AuthContext'
 import { NetworkProvider, useNetwork } from './src/context/NetworkContext'
+import { AppReadyProvider } from './src/context/AppReadyContext'
 import AppNavigator from './src/navigation/AppNavigator'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import Toast from 'react-native-toast-message'
 import { toastConfig, TOAST_BOTTOM_OFFSET } from './src/config/toastConfig'
+// eslint-disable-next-line import/no-named-as-default
 import ErrorBoundary from './src/components/common/feedback/ErrorBoundary'
 import OfflineBanner from './src/components/common/feedback/OfflineBanner'
 import OfflineScreen from './src/components/common/feedback/OfflineScreen'
@@ -45,7 +47,11 @@ function AppContent() {
 
 	return (
 		<>
-			{showNavigator && <AppNavigator askPermissions={!showSplash} />}
+			{showNavigator && (
+				<AppReadyProvider value={!showSplash}>
+					<AppNavigator askPermissions={!showSplash} />
+				</AppReadyProvider>
+			)}
 			<OfflineBanner />
 			{coldStartOffline && (
 				<View style={styles.offlineLayer}>

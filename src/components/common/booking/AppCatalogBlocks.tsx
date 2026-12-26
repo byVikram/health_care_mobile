@@ -5,8 +5,15 @@
 // with its title / count / subtitle, the "why book with us" trust strip, an empty state and the tinted
 // "Shop by concern" tile grid. Pure UI -- the screen owns the data, the cart and the scroll handling.
 
-import React from 'react'
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import React, { useCallback } from 'react'
+import { StyleSheet, Text, TouchableOpacity, View, type LayoutChangeEvent } from 'react-native'
+import Animated, {
+	Extrapolation,
+	interpolate,
+	type SharedValue,
+	useAnimatedStyle,
+	useSharedValue,
+} from 'react-native-reanimated'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { APP_COLORS } from '../../../config/theme'
 import AppScreenHeader from '../layout/AppScreenHeader'
@@ -25,6 +32,15 @@ export type AppCatalogHeaderProps = {
 	eyebrow?: string
 	subtitle?: string
 	compact: boolean
+	/**
+	 * Scroll offset of the list. When given, the header collapses continuously with the scroll (the big title, location
+	 * and eyebrow glide away, the small title fades in) instead of snapping when `compact` flips.
+	 */
+	scrollY?: SharedValue<number>
+	/** Shared value that tracks the expanded intro block's height (px) once measured, and a callback with the same number,
+	 *  so the screen can offset its list by exactly what the header has given up (see the catalogue screen). */
+	introHeight?: SharedValue<number>
+	onIntroMeasured?: (height: number) => void
 	showBack?: boolean
 	onBack?: () => void
 	cartCount: number
@@ -42,14 +58,24 @@ export type AppCatalogHeaderProps = {
 		/** Example terms that rotate as `Search “term”` while empty; without them `placeholder` is shown as-is. */
 		hints?: readonly string[]
 		accessibilityLabel?: string
+		/** Focus in / out of the search box. */
+		onFocusChange?: (focused: boolean) => void
 	}
 }
+
+/** Scroll distance (px) over which the expanded header finishes collapsing, until the intro block has been measured:
+ *  after that the distance is the intro's own height, so the header's bottom edge follows the list 1:1. */
+const COLLAPSE_DISTANCE = 72
+const MINI_LOCATION_HEIGHT = 20
 
 export function AppCatalogHeader({
 	title,
 	eyebrow,
 	subtitle,
 	compact,
+	scrollY,
+	introHeight: introHeightProp,
+	onIntroMeasured,
 	showBack = true,
 	onBack,
 	cartCount,
@@ -59,10 +85,112 @@ export function AppCatalogHeader({
 	renderLocation,
 	search,
 }: AppCatalogHeaderProps) {
+	// The collapse runs on the UI thread (Reanimated): the scroll offset is a shared value and every style below is
+	// derived from it, so the header follows the finger frame by frame without waiting on the JS thread.
+	const fallbackY = useSharedValue(0)
+	const y = scrollY ?? fallbackY
+	const ownIntroHeight = useSharedValue(-1)
+	const introHeight = introHeightProp ?? ownIntroHeight
+	const onIntroLayout = useCallback(
+		(e: LayoutChangeEvent) => {
+			if (introHeight.get() < 0) {
+				introHeight.set(e.nativeEvent.layout.height)
+				onIntroMeasured?.(e.nativeEvent.layout.height)
+			}
+		},
+		[introHeight, onIntroMeasured]
+	)
+
+	const introStyle = useAnimatedStyle(() => {
+		const dist = introHeight.value > 0 ? introHeight.value : COLLAPSE_DISTANCE
+		const opacity = interpolate(y.value, [0, dist * 0.6], [1, 0], Extrapolation.CLAMP)
+		if (introHeight.value < 0) return { opacity }
+		return { opacity, height: interpolate(y.value, [0, dist], [introHeight.value, 0], Extrapolation.CLAMP) }
+	})
+	const miniTitleStyle = useAnimatedStyle(() => {
+		const dist = introHeight.value > 0 ? introHeight.value : COLLAPSE_DISTANCE
+		return { opacity: interpolate(y.value, [dist * 0.4, dist], [0, 1], Extrapolation.CLAMP) }
+	})
+	const miniLocationStyle = useAnimatedStyle(() => {
+		const dist = introHeight.value > 0 ? introHeight.value : COLLAPSE_DISTANCE
+		return {
+			height: interpolate(y.value, [0, dist], [0, MINI_LOCATION_HEIGHT], Extrapolation.CLAMP),
+			opacity: interpolate(y.value, [dist * 0.4, dist], [0, 1], Extrapolation.CLAMP),
+		}
+	})
+	const shadowStyle = useAnimatedStyle(() => {
+		const dist = introHeight.value > 0 ? introHeight.value : COLLAPSE_DISTANCE
+		return { opacity: interpolate(y.value, [dist * 0.6, dist], [0, 1], Extrapolation.CLAMP) }
+	})
+
+	if (scrollY) {
+		return (
+			<View style={styles.animatedWrap}>
+				<AppScreenHeader
+					variant="bar"
+					showBack={showBack}
+					onBack={onBack}
+					backAccessibilityLabel="Back"
+					titleNode={
+						<View>
+							<Animated.Text style={[styles.miniTitle, miniTitleStyle]} numberOfLines={1}>
+								{title}
+							</Animated.Text>
+							{renderLocation ? (
+								<Animated.View style={[styles.miniLocation, miniLocationStyle, { overflow: 'hidden' }]}>
+									{renderLocation(true)}
+								</Animated.View>
+							) : null}
+						</View>
+					}
+					rightElement={
+						<TouchableOpacity
+							style={styles.cartBtn}
+							onPress={onCartPress}
+							disabled={cartDisabled}
+							activeOpacity={0.75}
+							accessibilityRole="button"
+							accessibilityLabel={cartLabel}
+						>
+							<MaterialCommunityIcons name="cart-outline" size={24} color={APP_COLORS.surface} />
+							{cartCount > 0 && (
+								<View style={styles.cartBadge}>
+									<Text style={styles.cartBadgeText}>{cartCount}</Text>
+								</View>
+							)}
+						</TouchableOpacity>
+					}
+				>
+					<Animated.View style={[introStyle, { overflow: 'hidden' }]}>
+						<View onLayout={onIntroLayout}>
+							<View style={styles.intro}>
+								{!!eyebrow && <Text style={styles.eyebrow}>{eyebrow}</Text>}
+								<Text style={styles.h1} accessibilityRole="header">
+									{title}
+								</Text>
+								{!!subtitle && <Text style={styles.introSub}>{subtitle}</Text>}
+							</View>
+							{renderLocation ? <View style={styles.location}>{renderLocation(false)}</View> : null}
+						</View>
+					</Animated.View>
+					<AppSearchBar
+						placeholder={search.placeholder}
+						hints={search.hints}
+						tone="onDark"
+						value={search.value}
+						onChangeText={search.onChange}
+						onFocusChange={search.onFocusChange}
+						style={styles.search}
+					/>
+				</AppScreenHeader>
+				<Animated.View pointerEvents="none" style={[styles.shadowLine, shadowStyle]} />
+			</View>
+		)
+	}
+
 	return (
 		<AppScreenHeader
 			variant="bar"
-			backgroundColor={APP_COLORS.ink}
 			showBack={showBack}
 			onBack={onBack}
 			backAccessibilityLabel="Back"
@@ -114,6 +242,7 @@ export function AppCatalogHeader({
 				tone="onDark"
 				value={search.value}
 				onChangeText={search.onChange}
+				onFocusChange={search.onFocusChange}
 				style={styles.search}
 			/>
 		</AppScreenHeader>
@@ -349,6 +478,16 @@ export function AppConcernGrid({
 }
 
 const styles = StyleSheet.create({
+	animatedWrap: { zIndex: 2 },
+	shadowLine: {
+		position: 'absolute',
+		left: 0,
+		right: 0,
+		bottom: -1,
+		height: 1,
+		backgroundColor: APP_COLORS.shadow,
+		opacity: 0,
+	},
 	headerCompact: {
 		shadowColor: APP_COLORS.shadow,
 		shadowOffset: { width: 0, height: 2 },

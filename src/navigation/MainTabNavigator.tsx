@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native'
+import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs'
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
@@ -21,9 +21,10 @@ import SearchPage from '../features/doctor/search/SearchPage'
 import BookingsPage from '../features/bookings/BookingsPage'
 import ProfilePage from '../features/profile/ProfilePage'
 import { hubRoleFor } from '../features/profile/config/profileHubConfig'
-import { WalletPage } from '../features/wallet/WalletPage'
+import NurseEarningsPage from '../features/ancillary/staff/NurseEarningsPage'
 import SidebarLayout from '../components/layout/SidebarLayout'
 import { useAuth } from '../context/AuthContext'
+import { useAutoLocation } from '../hooks/useAutoLocation'
 import { USER_ROLES, isPatientRole } from '../constants/constants'
 import NursingCarePage from '../features/ancillary/patient/NursingCarePage'
 import ProviderSchedulePage from '../features/ancillary/staff/ProviderSchedulePage'
@@ -50,7 +51,8 @@ function HomeWithSidebar() {
 			? ProviderTodayScreen
 			: DashboardPage
 	return (
-		<SidebarLayout>
+		// The provider's Today has its own header (see ProviderHomeHeader); the drawer is still this layout's.
+		<SidebarLayout showHeader={role !== USER_ROLES.ANCILLARY}>
 			<Home />
 		</SidebarLayout>
 	)
@@ -77,10 +79,10 @@ function getTabConfig(routeName: string, focused: boolean) {
 			label: 'Bookings',
 		}
 	}
-	if (routeName === ROUTES.MAIN.WALLET) {
+	if (routeName === ROUTES.MAIN.EARNINGS) {
 		return {
-			iconName: focused ? ('wallet' as const) : ('wallet-outline' as const),
-			label: 'Wallet',
+			iconName: focused ? ('cash-multiple' as const) : ('cash' as const),
+			label: 'Earnings',
 		}
 	}
 	if (routeName === ROUTES.MAIN.PROFILE) {
@@ -221,7 +223,7 @@ const TAB_TARGETS: Record<string, { route: string } | { sheet: HomeSheetKey }> =
 	doctor_questions: { route: ROUTES.MAIN.ENGAGE },
 	provider_today: { route: ROUTES.MAIN.HOME },
 	provider_schedule: { route: ROUTES.MAIN.PORTAL },
-	provider_earnings: { route: ROUTES.MAIN.WALLET },
+	provider_earnings: { route: ROUTES.MAIN.EARNINGS },
 	profile: { route: ROUTES.MAIN.PROFILE },
 }
 
@@ -466,6 +468,9 @@ function MainTabs() {
 	const isNurse = role === 'nurse' || role === 'ancillary'
 	const isDoctor = role === 'doctor'
 	const isPatient = isPatientRole(role)
+	// The patient's current location, found once here for every screen (Dashboard, Find a Doctor, Consult a Doctor read AuthContext).
+	// Phone app only: a browser build (npm run web) has no real GPS, so it never detects a location by itself.
+	const { refresh: refreshLocation } = useAutoLocation(isPatient && Platform.OS !== 'web')
 	// Doctor persona: Schedule + Engage replace Portal/Search/Ancillary (none of those apply to a
 	// doctor's own dashboard) — see the doctor bottom tabs (backend menu) / DoctorHomeScreen / DoctorScheduleScreen / DoctorEngageScreen.
 	const shouldShowSearch = role !== 'doctor'
@@ -475,6 +480,12 @@ function MainTabs() {
 	return (
 		<>
 			<Tab.Navigator
+				// Back on the Dashboard: the location is checked again (skipped when it was checked recently).
+				screenListeners={({ route }) => ({
+					focus: () => {
+						if (route.name === ROUTES.MAIN.HOME) void refreshLocation()
+					},
+				})}
 				// A crash inside one tab shows the "Something went wrong" panel in that tab only; the tab bar still works.
 				screenLayout={({ children }) => <ErrorBoundary>{children}</ErrorBoundary>}
 				tabBar={(props) =>
@@ -487,7 +498,8 @@ function MainTabs() {
 							side={sideFor(floatingTabs.length)}
 							// The ancillary provider's bar has Profile as a tab: hiding it there would strand them.
 							keepOnProfile={floatingTabs.some((t) => t.route === ROUTES.MAIN.PROFILE)}
-							{...(isPatient && props.state.routes[props.state.index]?.name === ROUTES.MAIN.HOME
+							// The patient's Care AI button sits beside the pill on every tab (Home, Search, Bookings, More), not only on Home.
+							{...(isPatient
 								? {
 										reserveRight: CARE_AI_FAB_SIZE + CARE_AI_FAB_GAP,
 										accessory: <CareAiFab onPress={() => navigate(ROUTES.STACK.CARE_AI)} />,
@@ -526,16 +538,16 @@ function MainTabs() {
 						}}
 					/>
 				) : null}
-				{/* The doctor has no Wallet entry (neither a tab nor a drawer row), so the tab is not mounted for them. */}
-				{isDoctor ? null : (
+				{/* Only the ancillary provider has an Earnings tab (what she earned from the visits she completed). */}
+				{isNurse ? (
 					<Tab.Screen
-						name={ROUTES.MAIN.WALLET}
-						component={WalletPage}
+						name={ROUTES.MAIN.EARNINGS}
+						component={NurseEarningsPage}
 						options={{
 							headerShown: false,
 						}}
 					/>
-				)}
+				) : null}
 				<Tab.Screen
 					name={ROUTES.MAIN.PROFILE}
 					component={ProfilePage}

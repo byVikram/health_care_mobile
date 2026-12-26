@@ -1,8 +1,8 @@
 // src/features/notification/NotificationPage.tsx
 //
 // Notifications screen, built to the "Notifications" design (patient and doctor variants share the
-// layout; the category set differs by role): ink header with a settings button and an All / Unread
-// switch, the list grouped Today / Yesterday / Earlier with "Mark all as read" on the first group,
+// layout; the category set differs by role): ink header with a settings button, the list (every
+// notification, no All / Unread switch) grouped Today / Yesterday / Earlier with "Mark all as read" on the first group,
 // critical alerts pinned to the top of their day with an URGENT chip, and a settings sheet (UI only).
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
@@ -10,7 +10,7 @@ import { RefreshControl, SectionList, StyleSheet, Text, TouchableOpacity, View }
 import { useNavigation } from '@react-navigation/native'
 import type { NavigationProp } from '@react-navigation/native'
 
-import { AppPathIcon, AppSegmentedControl, AppSkeleton } from '../../components/common'
+import { AppPathIcon, AppSkeleton } from '../../components/common'
 import { APP_COLORS } from '../../config/theme'
 import { useAuth } from '../../context/AuthContext'
 import { DoctorScreenHeader } from '../doctor/dashboard/DoctorScreenHeader'
@@ -61,7 +61,6 @@ export default function NotificationPage() {
 	const [notifications, setNotifications] = useState<AppNotification[]>([])
 	const [loading, setLoading] = useState(true)
 	const [refreshing, setRefreshing] = useState(false)
-	const [tab, setTab] = useState<'all' | 'unread'>('all')
 	const [settingsOpen, setSettingsOpen] = useState(false)
 
 	const load = useCallback(async () => {
@@ -87,10 +86,9 @@ export default function NotificationPage() {
 
 	const sections = useMemo(() => {
 		const now = new Date()
-		const shown = live.filter((n) => tab === 'all' || !n.is_read)
 		const groups = GROUP_LABELS.map((title, gi) => ({
 			title,
-			data: shown
+			data: live
 				.filter((n) => groupIndexOf(n.created_at, now) === gi)
 				// Unread critical alerts first, then newest first.
 				.sort((a, b) => {
@@ -101,7 +99,7 @@ export default function NotificationPage() {
 				.map((n) => ({ n, time: timeLabelOf(n.created_at, gi) })),
 		}))
 		return groups.filter((g) => g.data.length > 0)
-	}, [live, tab])
+	}, [live])
 
 	const handleMarkAll = async () => {
 		setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })))
@@ -142,21 +140,7 @@ export default function NotificationPage() {
 						<AppPathIcon d={SLIDERS} size={20} strokeWidth={2.2} color="#FFFFFF" />
 					</TouchableOpacity>
 				}
-			>
-				<AppSegmentedControl
-					shape="rounded"
-					tabs
-					onDark
-					accessibilityLabel="Show"
-					options={[
-						{ value: 'all', label: 'All' },
-						{ value: 'unread', label: 'Unread', count: unreadCount },
-					]}
-					value={tab}
-					onChange={(v) => setTab(v as 'all' | 'unread')}
-					style={{ backgroundColor: '#FFFFFF1F', borderWidth: 0 }}
-				/>
-			</DoctorScreenHeader>
+			/>
 
 			{loading ? (
 				<View style={styles.listContent} accessibilityLabel="Loading notifications">

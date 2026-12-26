@@ -45,6 +45,9 @@ export type TrackingVisit = {
 	/** This visit's status strip. */
 	timeline?: StatusTimeline
 	tasks?: { label: string; done: boolean }[]
+	/** The provider said she is running about this many minutes late (null / absent: not late). */
+	running_late_minutes?: number | null
+	runningLateMinutes?: number | null
 	/** Scheduled visits: the server's verdict on whether the patient can still cancel this visit. */
 	can_cancel?: boolean
 	/** Scheduled visits: the provider of THIS visit (each visit has its own), absent until one is assigned. */
@@ -314,6 +317,9 @@ export default function HomeCareVisitView(p: HomeCareVisitViewProps) {
 				.filter(Boolean)
 				.join(' · ')
 
+	// "about 20 min late": what the provider told us, until she arrives.
+	const lateMinutes = currentVisit?.running_late_minutes ?? currentVisit?.runningLateMinutes ?? 0
+	const lateText = lateMinutes > 0 && p.status !== 'ARRIVED' ? `about ${lateMinutes} min late` : null
 	const arrivalTitle =
 		p.status === 'ARRIVED'
 			? `${first} has arrived`
@@ -321,10 +327,12 @@ export default function HomeCareVisitView(p: HomeCareVisitViewProps) {
 				? p.etaMinutes != null
 					? `Arriving in ${p.etaMinutes} min`
 					: `${first} is on the way`
-				: `${first} will head to you soon`
+				: lateText
+					? `${first} is running ${lateText}`
+					: `${first} will head to you soon`
 	const arrivalSub =
 		p.status === 'EN_ROUTE'
-			? `${first} is on the way`
+			? `${first} is on the way${lateText ? ` · ${lateText}` : ''}`
 			: p.status === 'ARRIVED'
 				? waitingUntil
 					? `Share your start code at the door · ${first} will wait until ${waitingUntil}`
@@ -372,13 +380,6 @@ export default function HomeCareVisitView(p: HomeCareVisitViewProps) {
 				{p.isCancelled || ended ? (
 					<View style={styles.endedBanner}>
 						<View style={[styles.banner, { backgroundColor: APP_COLORS.dangerBg }]}>
-							<View style={styles.bannerIcon}>
-								<MaterialCommunityIcons
-									name="close-circle-outline"
-									size={20}
-									color={APP_COLORS.danger}
-								/>
-							</View>
 							<View style={styles.flex}>
 								<Text style={[styles.bannerTitle, { color: APP_COLORS.danger }]}>
 									{p.isCancelled ? 'Visit cancelled' : (timeline.outcome_text ?? 'Visit ended')}
@@ -416,13 +417,6 @@ export default function HomeCareVisitView(p: HomeCareVisitViewProps) {
 				{p.isCompleted ? (
 					<View style={styles.sideMargin}>
 						<View style={[styles.banner, { backgroundColor: APP_COLORS.successBg }]}>
-							<View style={styles.bannerIcon}>
-								<MaterialCommunityIcons
-									name="check-circle-outline"
-									size={20}
-									color={APP_COLORS.success}
-								/>
-							</View>
 							<View style={styles.flex}>
 								<Text style={[styles.bannerTitle, { color: APP_COLORS.success }]}>Visit completed</Text>
 								<Text style={styles.bannerSub}>
@@ -661,9 +655,7 @@ export default function HomeCareVisitView(p: HomeCareVisitViewProps) {
 										? `${formatInr(p.totals.per_visit)} × ${count} visits`
 										: 'Service fee'}
 							</Text>
-							<Text style={styles.payText}>
-								{formatInr(count > 1 && !p.scheduled ? p.totals.per_visit * count : p.totals.per_visit)}
-							</Text>
+							<Text style={styles.payText}>{formatInr(total ?? p.totals.per_visit)}</Text>
 						</View>
 					) : null}
 					{tip > 0 ? (
@@ -682,7 +674,11 @@ export default function HomeCareVisitView(p: HomeCareVisitViewProps) {
 										: 'To pay'
 									: 'Total'}
 						</Text>
-						<Text style={styles.payTotalValue}>{formatInr(total != null ? total + tip : null)}</Text>
+						<Text style={styles.payTotalValue}>
+							{total === 0 && tip === 0
+								? 'Assessed on site'
+								: formatInr(total != null ? total + tip : null)}
+						</Text>
 					</View>
 					<Text style={[styles.tipSub, { color: APP_COLORS.success, fontWeight: '700' }]}>
 						{p.payAfterVisit ? 'Pay after each visit · nothing to pay now' : 'Payment received'}

@@ -130,5 +130,3 @@ export const ageFromIso = (iso?: string | null): number | null => {
 	return age >= 0 ? age : null
 }
 
-/** 10-digit Indian mobile, with or without +91 / spaces. */
-export const isValidIndianMobile = (value: string) => /^(\+?91)?[6-9]\d{9}$/.test(value.replace(/[\s-]/g, ''))

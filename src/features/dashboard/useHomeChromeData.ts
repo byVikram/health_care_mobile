@@ -13,8 +13,6 @@ import {
 	type AppConfig,
 	type PatientSummary,
 } from '../../services/homeService'
-import { getWallet } from '../wallet/walletService'
-import { registerSessionCache } from '../../utils/sessionCache'
 import { patientSummaryStore } from '../profile/patient/patientSummaryStore'
 import { showStatusModal } from '../../services/apiService'
 
@@ -54,15 +52,7 @@ function useSoftFetch<T>(fetcher: () => Promise<T | null>, cache: { value: T | n
 }
 
 const configCache: { value: AppConfig | null } = { value: null }
-const walletCache: { value: number | null } = { value: null }
 const pricesCache: { value: Record<string, number> | null } = { value: null }
-
-// The wallet balance belongs to the signed-in patient: drop it on logout / session expiry / new login so the next
-// user never sees it. (The summary has its own store, patientSummaryStore, cleared the same way.) Config and prices
-// are not per-user.
-registerSessionCache(() => {
-	walletCache.value = null
-})
 
 // The launch check (features/app-update) has already fetched the config behind the splash; Home's first read takes
 // that instead of asking the server again. Later reads fetch as usual.
@@ -81,11 +71,6 @@ const fetchConfig = async () => {
 	return (await getAppConfig()) ?? null
 }
 const fetchPrices = async () => await getAncillaryStartingPrices()
-const fetchWalletBalance = async () => {
-	const res = await getWallet()
-	const balance = Number(res?.data?.balance)
-	return res?.success !== false && Number.isFinite(balance) ? balance : null
-}
 
 /** GET /api/patients/me/summary — display id, public id, profile completion, avatar. */
 export const usePatientSummary = (enabled = true) => {
@@ -117,12 +102,6 @@ export const usePatientSummary = (enabled = true) => {
 /** GET /api/lookup/app-config — SOS / ambulance / support numbers. */
 export const useAppConfig = (enabled = true) => {
 	const { value } = useSoftFetch(fetchConfig, configCache, enabled)
-	return value
-}
-
-/** Wallet balance (number) from the wallet API, or null when unknown. */
-export const useWalletBalance = (enabled = true) => {
-	const { value } = useSoftFetch(fetchWalletBalance, walletCache, enabled)
 	return value
 }
 

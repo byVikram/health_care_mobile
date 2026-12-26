@@ -1,16 +1,27 @@
 // src/features/dashboard/components/HomeHealthReadsSection.tsx
 //
-// Patient Home "Health reads" ("1 · Home"): one section with Articles / Blogs / Podcasts tabs, each
+// Patient Home "Health reads" ("1 · Home"): one section with Articles / Blogs tabs, each
 // showing two rows from GET /api/blogs?content_type=… (72px tone tile — or the cover image — tag,
 // title, "author · N min read" / "Listen · N min"). Tabs load lazily and are cached until the page
 // refreshes. A row opens the article; podcasts open their media URL (no in-app player yet).
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import {
+	Animated,
+	Image,
+	type NativeScrollEvent,
+	type NativeSyntheticEvent,
+	ScrollViewInstance,
+	StyleSheet,
+	Text,
+	TouchableOpacity,
+	useWindowDimensions,
+	View,
+} from 'react-native'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { useNavigation } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 
-import { AppPathIcon, AppSection, AppSkeleton, AppTabs, AppTextLink } from '../../../components/common'
+import { AppPathIcon, AppSection, AppSkeleton, AppSlidingTabs, AppTextLink } from '../../../components/common'
 import { APP_COLORS, toneForString } from '../../../config/theme'
 import { ROUTES } from '../../../navigation/routes'
 import type { AppStackParamList } from '../../../navigation/types'
@@ -23,7 +34,6 @@ type NavigationProp = NativeStackNavigationProp<AppStackParamList>
 const TABS: { key: HealthReadType; label: string; empty: string }[] = [
 	{ key: 'article', label: 'Articles', empty: 'No articles yet.' },
 	{ key: 'blog', label: 'Blogs', empty: 'No blogs yet.' },
-	{ key: 'podcast', label: 'Podcasts', empty: 'No podcasts yet.' },
 ]
 
 type TabState = { status: 'loading' | 'ready' | 'error'; items: HealthRead[] }
@@ -44,7 +54,11 @@ const readMeta = (r: HealthRead) => {
 		return ['Listen', mins ? `${mins} min` : null].filter(Boolean).join(' · ')
 	}
 	const author = r.author_name || (r as unknown as { author?: { name?: string } }).author?.name
-	const time = r.read_time_minutes ? `${r.read_time_minutes} min read` : r.content_type === 'blog' ? 'Blog' : 'Article'
+	const time = r.read_time_minutes
+		? `${r.read_time_minutes} min read`
+		: r.content_type === 'blog'
+			? 'Blog'
+			: 'Article'
 	return [author, time].filter(Boolean).join(' · ')
 }
 
@@ -57,6 +71,11 @@ function HomeHealthReadsSection({ refreshToken }: Props) {
 	const [tab, setTab] = useState<HealthReadType>('article')
 	const [tabs, setTabs] = useState<Partial<Record<HealthReadType, TabState>>>({})
 	const mounted = useRef(true)
+	// Articles and Blogs are two pages of a horizontal pager: swipe, or drag / tap the tabs (as on the Health reads screen).
+	const { width } = useWindowDimensions()
+	const pagerRef = useRef<ScrollViewInstance>(null)
+	const pageRef = useRef(0)
+	const [scrollX] = useState(() => new Animated.Value(0))
 
 	useEffect(() => {
 		mounted.current = true
@@ -76,14 +95,34 @@ function HomeHealthReadsSection({ refreshToken }: Props) {
 	}, [])
 
 	// Pull-to-refresh drops the cache; the active tab reloads right away.
-	useEffect(() => {
+	// Adjusted during render (not in an effect) so it does not cause a cascading render.
+	const [seenToken, setSeenToken] = useState(refreshToken)
+	if (seenToken !== refreshToken) {
+		setSeenToken(refreshToken)
 		setTabs({})
-	}, [refreshToken])
+	}
 
-	const current = tabs[tab]
+	const articleState = tabs.article
+	const blogState = tabs.blog
 	useEffect(() => {
-		if (!current) void load(tab)
-	}, [current, tab, load])
+		// eslint-disable-next-line react-hooks/set-state-in-effect
+		if (!articleState) void load('article')
+		if (!blogState) void load('blog')
+	}, [articleState, blogState, load])
+
+	const goToTab = (next: HealthReadType) => {
+		const index = TABS.findIndex((t) => t.key === next)
+		setTab(next)
+		pageRef.current = index
+		pagerRef.current?.scrollTo({ x: index * width, animated: true })
+	}
+	// The tab row follows the page as soon as the swipe passes the middle, so the underline moves with your finger.
+	const onPagerScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+		const index = Math.max(0, Math.min(TABS.length - 1, Math.round(e.nativeEvent.contentOffset.x / width)))
+		if (index === pageRef.current) return
+		pageRef.current = index
+		setTab(TABS[index].key)
+	}
 
 	const openRead = async (r: HealthRead) => {
 		if (r.content_type === 'podcast' && r.media_url) {
@@ -97,17 +136,12 @@ function HomeHealthReadsSection({ refreshToken }: Props) {
 		if (r.slug) navigation.navigate(ROUTES.STACK.BLOG_ARTICLE, { slug: r.slug })
 	}
 
-	const active = TABS.find((t) => t.key === tab) ?? TABS[0]
-	const status = current?.status ?? 'loading'
-	const items = current?.items ?? []
-
-	return (
-		<AppSection
-			title="Health reads"
-			right={<AppTextLink label="View all" onPress={() => navigation.navigate(ROUTES.STACK.BLOG_LIST)} />}
-			{...homeSectionProps(8)}
-		>
-			<AppTabs tabs={TABS} value={tab} onChange={setTab} accessibilityLabel="Content type" style={styles.tabs} />
+	const renderPanel = (key: HealthReadType) => {
+		const state = tabs[key]
+		const active = TABS.find((t) => t.key === key) ?? TABS[0]
+		const status = state?.status ?? 'loading'
+		const items = state?.items ?? []
+		return (
 			<View style={styles.panel}>
 				{status === 'loading' &&
 					[0, 1].map((i) => (
@@ -123,12 +157,14 @@ function HomeHealthReadsSection({ refreshToken }: Props) {
 
 				{status === 'error' && (
 					<TouchableOpacity
-						onPress={() => load(tab)}
+						onPress={() => load(key)}
 						style={styles.stateBox}
 						accessibilityRole="button"
 						accessibilityHint="Try loading again"
 					>
-						<Text style={styles.stateText}>{`Couldn’t load ${active.label.toLowerCase()}. Tap to retry.`}</Text>
+						<Text
+							style={styles.stateText}
+						>{`Couldn’t load ${active.label.toLowerCase()}. Tap to retry.`}</Text>
 					</TouchableOpacity>
 				)}
 
@@ -181,6 +217,49 @@ function HomeHealthReadsSection({ refreshToken }: Props) {
 						)
 					})}
 			</View>
+		)
+	}
+
+	return (
+		<AppSection
+			title="Health reads"
+			right={<AppTextLink label="View all" onPress={() => navigation.navigate(ROUTES.STACK.BLOG_LIST)} />}
+			{...homeSectionProps(8)}
+		>
+			<View style={styles.tabs}>
+				<AppSlidingTabs
+					options={TABS.map((t) => ({ value: t.key, label: t.label }))}
+					value={tab}
+					scrollX={scrollX}
+					pageWidth={width}
+					onChange={goToTab}
+					getStartOffset={() => pageRef.current * width}
+					onScrub={(x) => pagerRef.current?.scrollTo({ x, animated: false })}
+					onSettle={(index) => goToTab(TABS[index].key)}
+					accessibilityLabel="Content type"
+					variant="underline"
+				/>
+			</View>
+			<Animated.ScrollView
+				ref={pagerRef}
+				horizontal
+				pagingEnabled
+				bounces={false}
+				nestedScrollEnabled
+				showsHorizontalScrollIndicator={false}
+				decelerationRate="fast"
+				scrollEventThrottle={16}
+				onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], {
+					useNativeDriver: true,
+					listener: onPagerScroll,
+				})}
+			>
+				{TABS.map((t) => (
+					<View key={t.key} style={[styles.page, { width }]}>
+						{renderPanel(t.key)}
+					</View>
+				))}
+			</Animated.ScrollView>
 		</AppSection>
 	)
 }
@@ -191,6 +270,7 @@ const styles = StyleSheet.create({
 	tabs: {
 		marginHorizontal: 16,
 	},
+	page: { alignSelf: 'flex-start' },
 	panel: {
 		paddingHorizontal: 16,
 	},

@@ -39,13 +39,16 @@ import { isPatientRole } from '../../../constants/constants'
 import { useAuth } from '../../../context/AuthContext'
 import { DoctorDetailData } from '../../../types/doctor-detail'
 import { ROUTES } from '../../../navigation/routes'
+import { getPendingReferrals, type PendingReferral } from '../../referrals/referralService'
 import type { AppStackParamList } from '../../../navigation/types'
 import { formatDateForApi } from '../../../utils/date'
 import { capitalize } from '../../../utils/formatters'
 import { openDirections } from '../../../utils/maps'
 import { AppointmentModeKey, firstOpenSlot, normalizeAvailabilityByMode } from '../availability'
 import { APP_COLORS, SOFT_CARD_SHADOW, formatInr } from '../../../config/theme'
+import { VIDEO_COMING_SOON_LABEL, VIDEO_CONSULTATION_ENABLED } from '../../../config/features'
 import { DOCTOR_PROFILE_GOOD_TO_KNOW_MOCK } from './doctorProfileMockData'
+import { DoctorAchievementCards } from './DoctorAchievementCards'
 import { CollapsingProfileHeader, PROFILE_AVATAR_SIZE } from './CollapsingProfileHeader'
 
 // Design tokens matching the "Doctor profile" HTML design exactly.
@@ -74,12 +77,6 @@ const TREATMENTS_COLLAPSED_COUNT = 4
 /** Today's first open slot per hospital, split by mode (null = none left today). */
 type TodaySlots = Record<string, Record<AppointmentModeKey, TimeSlot | null>>
 
-const formatYear = (dateStr?: string | null): string => {
-	if (!dateStr) return ''
-	const parsed = new Date(dateStr)
-	return isNaN(parsed.getTime()) ? dateStr : String(parsed.getFullYear())
-}
-
 // ----------------------------------------------------------------------
 // Main Doctor Detail Page ("3 · Doctor profile")
 //
@@ -102,6 +99,7 @@ export default function DoctorDetailPage() {
 	const [aboutExpanded, setAboutExpanded] = useState(false)
 	// Treatments & services "Show all / Show fewer" toggle
 	const [treatmentsExpanded, setTreatmentsExpanded] = useState(false)
+	const [expertiseExpanded, setExpertiseExpanded] = useState(false)
 
 	// Favourite heart (patients only): undefined until we know, so it doesn't flash the wrong state
 	const [favourite, setFavourite] = useState<boolean | undefined>(undefined)
@@ -111,6 +109,7 @@ export default function DoctorDetailPage() {
 	const [todaySlots, setTodaySlots] = useState<TodaySlots | undefined>(undefined)
 
 	// Drives the collapsing header + flying avatar (see CollapsingProfileHeader)
+	// eslint-disable-next-line react-hooks/refs
 	const scrollY = useRef(new Animated.Value(0)).current
 
 	// ---- Presentation-only: sticky tab scroll-spy (About/Services/Clinics/Awards) ----
@@ -149,6 +148,7 @@ export default function DoctorDetailPage() {
 	const trackSection =
 		(key: ProfileTabKey, when = true) =>
 		(e: LayoutChangeEvent) => {
+			// eslint-disable-next-line react-hooks/refs
 			if (when) sectionOffsets.current[key] = e.nativeEvent.layout.y
 		}
 
@@ -189,10 +189,51 @@ export default function DoctorDetailPage() {
 		}
 	}, [route.params?.id, role])
 
+	// The open referrals made to this doctor (for the patient or a family member), so booking can say "Referred by Dr. X" and tag the
+	// right visit. null until known; a failure just means none are shown (the server links an open referral on its own).
+	const [referrals, setReferrals] = useState<PendingReferral[] | null>(null)
+	React.useEffect(() => {
+		const doctorId = route.params?.id
+		let active = true
+		const loadReferrals = async () => {
+			let mine: PendingReferral[] = []
+			if (doctorId && isPatientRole(role)) {
+				try {
+					mine = (await getPendingReferrals()).filter((r) => r.referred_doctor.id === doctorId)
+				} catch {
+					mine = []
+				}
+			}
+			if (active) setReferrals(mine)
+		}
+		void loadReferrals()
+		return () => {
+			active = false
+		}
+	}, [route.params?.id, role])
+
+	// A referral notification or row opens booking at once: the profile is only the loader (the booking step needs this doctor's data).
+	const bookNow = route.params?.bookNow
+	const autoBooked = useRef(false)
+	React.useEffect(() => {
+		if (!bookNow || autoBooked.current || !doctor || referrals === null) return
+		autoBooked.current = true
+		const primary = doctor.hospitals?.find((h) => h.is_primary) || doctor.hospitals?.[0]
+		navigation.navigate(ROUTES.STACK.DOCTOR_BOOK_SLOT, {
+			doctor,
+			hospitalId: primary?.hospital.id,
+			hospitalSelected: false,
+			mode: 'clinic',
+			referralId,
+			referrals,
+		})
+	}, [bookNow, doctor, referrals, referralId, navigation])
+
 	// Today's availability for every clinic -> real "Available today" badge,
 	// "Next available" card and each clinic's NEXT SLOT pill.
 	React.useEffect(() => {
 		if (!doctor?.id || !doctor.hospitals?.length) {
+			// eslint-disable-next-line react-hooks/set-state-in-effect
 			setTodaySlots({})
 			return
 		}
@@ -230,12 +271,14 @@ export default function DoctorDetailPage() {
 
 	const goToBookSlot = (hospitalId?: string, mode: AppointmentModeKey = 'clinic') => {
 		if (!doctor) return
+		if (mode === 'video' && !VIDEO_CONSULTATION_ENABLED) return
 		navigation.navigate(ROUTES.STACK.DOCTOR_BOOK_SLOT, {
 			doctor,
 			hospitalId: hospitalId || primaryHospital?.hospital.id,
 			hospitalSelected: !!hospitalId,
 			mode,
 			referralId,
+			referrals: referrals ?? [],
 		})
 	}
 
@@ -335,6 +378,9 @@ export default function DoctorDetailPage() {
 
 	const areasOfExpertise = doctor.additionalDetail?.areas_of_expertise || []
 	const treatments = doctor.additionalDetail?.treatments || []
+	const visibleExpertise = expertiseExpanded
+		? areasOfExpertise
+		: areasOfExpertise.slice(0, TREATMENTS_COLLAPSED_COUNT)
 	const visibleTreatments = treatmentsExpanded ? treatments : treatments.slice(0, TREATMENTS_COLLAPSED_COUNT)
 
 	const achievements = doctor.achievements || []
@@ -382,6 +428,7 @@ export default function DoctorDetailPage() {
 				style={styles.scrollArea}
 				contentContainerStyle={{ paddingBottom: 8 }}
 				scrollEventThrottle={16}
+				// eslint-disable-next-line react-hooks/refs
 				onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
 					useNativeDriver: true,
 					listener: handleContentScroll,
@@ -415,7 +462,7 @@ export default function DoctorDetailPage() {
 						)}
 
 						<View style={styles.badgeRow}>
-							{hasVideoConsult && (
+							{hasVideoConsult && VIDEO_CONSULTATION_ENABLED && (
 								<AppTag
 									label="Video consult"
 									bg={NEUTRAL_BG}
@@ -507,21 +554,36 @@ export default function DoctorDetailPage() {
 
 				{/* Areas of expertise -- flat chip row (Services tab) */}
 				{areasOfExpertise.length > 0 && (
-					<AppSection title="Areas of expertise" gap={8} onLayout={trackSection('services')}>
-						<View style={styles.chipRow}>
-							{areasOfExpertise.map((item) => (
-								<AppTag
+					<AppSection
+						title="Areas of expertise"
+						gap={8}
+						onLayout={trackSection('services')}
+						right={
+							<AppTypography variant="caption" style={styles.mutedSmall}>
+								{areasOfExpertise.length} listed
+							</AppTypography>
+						}
+					>
+						<View style={{ marginTop: 4 }}>
+							{visibleExpertise.map((item, idx) => (
+								<View
 									key={item.id}
-									label={item.label}
-									size="md"
-									shape="pill"
-									bg={NEUTRAL_BG}
-									ink={INK}
-									style={styles.expertiseChip}
-									textStyle={styles.expertiseChipText}
-								/>
+									style={[
+										styles.treatmentRow,
+										idx !== visibleExpertise.length - 1 && styles.treatmentRowDivider,
+									]}
+								>
+									<AppTypography style={styles.treatmentName}>{item.label}</AppTypography>
+								</View>
 							))}
 						</View>
+						{areasOfExpertise.length > TREATMENTS_COLLAPSED_COUNT && (
+							<TouchableOpacity onPress={() => setExpertiseExpanded((v) => !v)} activeOpacity={0.7}>
+								<AppTypography variant="caption" style={styles.linkText}>
+									{expertiseExpanded ? 'Show fewer' : `Show all ${areasOfExpertise.length} areas`}
+								</AppTypography>
+							</TouchableOpacity>
+						)}
 					</AppSection>
 				)}
 
@@ -593,7 +655,12 @@ export default function DoctorDetailPage() {
 								nextSlot={slot ? `Today, ${slot.start_time}` : slotsKnown ? 'See all slots' : '…'}
 								nextToday={!!slot}
 								onDirections={() =>
-									openDirections(entry.hospital.latitude, entry.hospital.longitude, entry.hospital.address, entry.hospital.name)
+									openDirections(
+										entry.hospital.latitude,
+										entry.hospital.longitude,
+										entry.hospital.address,
+										entry.hospital.name
+									)
 								}
 								directionsLabel={`Directions to ${entry.hospital.name}`}
 								onBook={() => goToBookSlot(entry.hospital.id, 'clinic')}
@@ -609,14 +676,17 @@ export default function DoctorDetailPage() {
 							subtitle="Join from the app, no travel"
 							fee={formatInr(videoFee)}
 							feeUnit="per call"
+							disabled={!VIDEO_CONSULTATION_ENABLED}
 							nextSlot={
-								videoNextSlot
-									? `Today, ${videoNextSlot.start_time}`
-									: slotsKnown
-										? 'See all slots'
-										: '…'
+								!VIDEO_CONSULTATION_ENABLED
+									? VIDEO_COMING_SOON_LABEL
+									: videoNextSlot
+										? `Today, ${videoNextSlot.start_time}`
+										: slotsKnown
+											? 'See all slots'
+											: '…'
 							}
-							nextToday={!!videoNextSlot}
+							nextToday={VIDEO_CONSULTATION_ENABLED && !!videoNextSlot}
 							onBook={() => goToBookSlot(videoHospital.hospital.id, 'video')}
 						/>
 					)}
@@ -628,37 +698,10 @@ export default function DoctorDetailPage() {
 					)}
 				</AppSection>
 
-				{/* Achievements & recognition -- real data, flat list (Awards tab) */}
+				{/* Achievements & recognition -- real data, a swipeable row of cards (Awards tab) */}
 				{achievements.length > 0 && (
-					<AppSection title="Achievements & recognition" gap={8} onLayout={trackSection('awards')}>
-						<View>
-							{achievements.map((item, idx) => {
-								const year = formatYear(item.achievement_date)
-								const sub = [item.organization, year].filter(Boolean).join(' · ')
-								return (
-									<View
-										key={item.id}
-										style={[
-											styles.achievementRow,
-											idx !== achievements.length - 1 && styles.treatmentRowDivider,
-										]}
-									>
-										<AppIconTile
-											icon="medal-outline"
-											backgroundColor={NEUTRAL_BG}
-											iconColor={INK_MUTED}
-											size={36}
-											circle
-											iconSize={18}
-										/>
-										<View style={{ flex: 1 }}>
-											<AppTypography style={styles.achievementTitle}>{item.title}</AppTypography>
-											{!!sub && <AppTypography style={styles.muted13}>{sub}</AppTypography>}
-										</View>
-									</View>
-								)
-							})}
-						</View>
+					<AppSection title="Achievements & recognition" gap={12} flush onLayout={trackSection('awards')}>
+						<DoctorAchievementCards items={achievements} />
 					</AppSection>
 				)}
 
@@ -738,12 +781,17 @@ function PractiseCard(props: {
 	feeUnit: string
 	nextSlot: string
 	nextToday: boolean
+	/** Greyed out and not bookable (e.g. video consultation switched off). */
+	disabled?: boolean
 	onBook: () => void
 	onDirections?: () => void
 	directionsLabel?: string
 }) {
 	return (
-		<View style={styles.practiseCard}>
+		<View
+			style={[styles.practiseCard, props.disabled && styles.practiseCardDisabled]}
+			accessibilityState={props.disabled ? { disabled: true } : undefined}
+		>
 			<View style={styles.practiseTop}>
 				<AppIconTile
 					icon={props.icon}
@@ -790,6 +838,7 @@ function PractiseCard(props: {
 					variant="filled"
 					size="md"
 					onPress={props.onBook}
+					disabled={props.disabled}
 					style={styles.practiseBook}
 				/>
 			</View>
@@ -801,6 +850,7 @@ function PractiseCard(props: {
 // Styles
 // ----------------------------------------------------------------------
 const styles = StyleSheet.create({
+	practiseCardDisabled: { opacity: 0.55 },
 	container: { flex: 1, backgroundColor: PAGE_BG },
 	scrollArea: { flex: 1 },
 
@@ -942,14 +992,6 @@ const styles = StyleSheet.create({
 	},
 
 	// Areas of expertise
-	chipRow: {
-		flexDirection: 'row',
-		flexWrap: 'wrap',
-		gap: 8,
-	},
-	// AppTag md pill (13/18) at the design's 6x12 padding and 500 weight
-	expertiseChip: { paddingHorizontal: 12, paddingVertical: 6 },
-	expertiseChipText: { fontWeight: '500' },
 
 	// Treatments & services
 	treatmentRow: {
@@ -968,20 +1010,6 @@ const styles = StyleSheet.create({
 		fontWeight: '600',
 		color: INK,
 		flex: 1,
-	},
-
-	// Achievements
-	achievementRow: {
-		flexDirection: 'row',
-		gap: 12,
-		alignItems: 'center',
-		paddingVertical: 10,
-	},
-	achievementTitle: {
-		fontSize: 14,
-		lineHeight: 20,
-		fontWeight: '600',
-		color: INK,
 	},
 
 	// Education timeline

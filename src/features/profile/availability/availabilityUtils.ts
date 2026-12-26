@@ -90,6 +90,18 @@ export const dayRanges = (day: DaySections): TimeRange[] => SECTION_KEYS.flatMap
 
 export const isDayOn = (day: DaySections) => dayRanges(day).length > 0
 
+/** `ranges` with the window [from, to) (minutes from midnight) cut out; pieces keep their original start/end. */
+export const subtractBreak = (ranges: TimeRange[], from: number, to: number): TimeRange[] =>
+	ranges.flatMap((r) => {
+		const s = toMinutes(r.start)
+		const e = toMinutes(r.end)
+		if (to <= s || from >= e) return [r]
+		const out: TimeRange[] = []
+		if (from > s) out.push({ start: r.start, end: toHHMM(from) })
+		if (to < e) out.push({ start: toHHMM(to), end: r.end })
+		return out
+	})
+
 /** "9 AM–12 PM, 2–5 PM" or "Unavailable". */
 export const daySummary = (day: DaySections): string => {
 	const ranges = dayRanges(day)
@@ -175,4 +187,31 @@ export const overrideDayNumber = (o: DateOverride) => String(parseIsoDate(o.date
 export const upcomingDates = (count = 21): Date[] => {
 	const today = new Date()
 	return Array.from({ length: count }, (_, i) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + i))
+}
+
+/** What a special day is: unavailable all day, a break (its open time lies inside the usual hours) or different hours. */
+export const overrideKind = (
+	o: Pick<DateOverride, 'off' | 'ranges'>,
+	usual: TimeRange[]
+): 'off' | 'break' | 'hours' => {
+	if (o.off) return 'off'
+	const inside = o.ranges.every((r) =>
+		usual.some((u) => toMinutes(u.start) <= toMinutes(r.start) && toMinutes(r.end) <= toMinutes(u.end))
+	)
+	return usual.length > 0 && inside ? 'break' : 'hours'
+}
+
+/** Ranges laid out in the Morning / Afternoon / Evening sections (each range cut to the sections it covers). */
+export const rangesToDay = (ranges: TimeRange[]): DaySections => {
+	const day = emptyDay()
+	for (const key of SECTION_KEYS) {
+		const { from, to } = SECTION_META[key]
+		for (const r of ranges) {
+			const start = Math.max(toMinutes(r.start), from)
+			const end = Math.min(toMinutes(r.end), to)
+			if (end > start) day[key].push({ start: toHHMM(start), end: toHHMM(end) })
+		}
+		day[key].sort((a, b) => toMinutes(a.start) - toMinutes(b.start))
+	}
+	return day
 }

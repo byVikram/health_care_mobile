@@ -7,7 +7,7 @@ import React, { useEffect, useState } from 'react'
 import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useNavigation } from '@react-navigation/native'
 
-import { AppCarousel, AppPathIcon, AppSkeleton, AppTag } from '../../../components/common'
+import { AppCarousel, AppPathIcon, AppSkeleton } from '../../../components/common'
 import { APP_COLORS, TONES, type ToneKey } from '../../../config/theme'
 import { getHomeOffers, trackAdClick, type HomeOffer } from '../../../services/homeService'
 import { HOME_ICONS } from '../homeTheme'
@@ -28,16 +28,17 @@ type SlideTheme = {
 
 const slideTheme = (tone: HomeOffer['tone']): SlideTheme => {
 	if (tone === 'ink' || !tone) {
+		// The design's first slide: pale teal card, a deeper teal circle, an orange offer tag and a teal button.
 		return {
-			bg: APP_COLORS.ink,
-			circle: APP_COLORS.primary,
-			title: APP_COLORS.surface,
-			sub: APP_COLORS.mintAccent,
-			eyebrow: APP_COLORS.mintAccent,
-			ctaBg: APP_COLORS.surface,
-			ctaFg: APP_COLORS.ink,
-			iconBg: APP_COLORS.mintAccent,
-			iconFg: APP_COLORS.ink,
+			bg: '#E3F2F1',
+			circle: '#CDE7E5',
+			title: APP_COLORS.ink,
+			sub: APP_COLORS.primary,
+			eyebrow: APP_COLORS.primary,
+			ctaBg: APP_COLORS.primary,
+			ctaFg: APP_COLORS.surface,
+			iconBg: APP_COLORS.surface,
+			iconFg: APP_COLORS.primary,
 		}
 	}
 	const pair = TONES[tone as ToneKey] ?? TONES.mint
@@ -151,7 +152,11 @@ function HomeOffersSection({ refreshToken }: Props) {
 						<View style={styles.textCol}>
 							{!!item.tag &&
 								(isInk ? (
-									<AppTag label={item.tag} size="xs" tone="offer" />
+									<View style={styles.offerTag}>
+										<Text style={styles.offerTagText} numberOfLines={1}>
+											{item.tag.toUpperCase()}
+										</Text>
+									</View>
 								) : (
 									<Text style={[styles.eyebrow, { color: t.eyebrow }]} numberOfLines={1}>
 										{item.tag.toUpperCase()}
@@ -219,6 +224,8 @@ const styles = StyleSheet.create({
 		alignItems: 'flex-start',
 		gap: 2,
 	},
+	offerTag: { paddingHorizontal: 6, paddingVertical: 1, borderRadius: 4, backgroundColor: '#C2410C' },
+	offerTagText: { fontSize: 10, lineHeight: 14, fontWeight: '800', letterSpacing: 0.4, color: APP_COLORS.surface },
 	eyebrow: {
 		fontSize: 11,
 		lineHeight: 14,

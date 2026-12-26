@@ -7,10 +7,9 @@
 // "Pay" opens the Payment screen with the method picked here.
 
 import React, { useEffect, useMemo, useState } from 'react'
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useNavigation } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
-import { MaterialCommunityIcons } from '@expo/vector-icons'
 import {
 	AppBillSummary,
 	AppButton,
@@ -83,7 +82,9 @@ export default function LabReviewPage() {
 	const billRows: BillingRow[] = useMemo(
 		() => [
 			{ label: `Tests (${items.length}, MRP)`, value: inr(mrp) },
-			...(mrp > total ? [{ label: 'Package discount', value: `−${inr(mrp - total)}`, tone: 'free' as const }] : []),
+			...(mrp > total
+				? [{ label: 'Package discount', value: `−${inr(mrp - total)}`, tone: 'free' as const }]
+				: []),
 			{ label: 'Total', value: inr(total), tone: 'total' as const, dividerBefore: true },
 		],
 		[items.length, mrp, total]
@@ -140,7 +141,7 @@ export default function LabReviewPage() {
 				variant="bar"
 				solid
 				title="Review & book"
-				subtitle={isHome ? 'Lab tests · home sample collection' : 'Lab tests · in-clinic visit'}
+				subtitle={isHome ? 'Lab tests · home sample collection' : 'Lab tests · lab collection'}
 				onBack={() => navigation.goBack()}
 				backAccessibilityLabel="Back"
 			/>
@@ -204,7 +205,9 @@ export default function LabReviewPage() {
 							<Text style={styles.testName}>{whenTitle(booking)}</Text>
 							<Text style={styles.testSub}>
 								{`${lab ? `${lab.name} · ` : ''}${
-									fasting ? `Fast for ${fastLabel ?? '10–12 hrs'} before · water is fine` : 'No fasting needed'
+									fasting
+										? `Fast for ${fastLabel ?? '10–12 hrs'} before · water is fine`
+										: 'No fasting needed'
 								}`}
 							</Text>
 						</View>
@@ -262,12 +265,7 @@ export default function LabReviewPage() {
 
 				{/* Bill */}
 				<AppSection marginTop={0} title="Bill" titleSize="sm" gap={10}>
-					<AppBillSummary
-						variant="flat"
-						dashedDividers
-						rowGap={8}
-						rows={billRows}
-					/>
+					<AppBillSummary variant="flat" dashedDividers rowGap={8} rows={billRows} />
 					<Text style={styles.cancelNote}>
 						{isHome
 							? 'Free cancellation up to [X] hours before your slot.'

@@ -2,8 +2,8 @@
 //
 // Patient view of the Appointment details screen -- port of design
 // 7_appt_details.html (in-clinic) and 7a_video_pending.html (video / payment
-// pending). The doctor view and the AppointmentHistoryTab bottom sheet keep
-// using the shared AppointmentDetailsContent.
+// pending). A doctor does not come here: AppointmentDetailsPage sends a doctor on
+// to the doctor's "Appointment" page.
 
 import React, { useCallback, useEffect, useState } from 'react'
 import { Linking, ScrollView, Share, StatusBar, StyleSheet, Text, View } from 'react-native'
@@ -216,7 +216,7 @@ export default function PatientAppointmentDetails({ appointmentId }: { appointme
 		: ''
 
 	const refundCopy =
-		payment === 'pending'
+		payment === 'pending' || payment === 'free'
 			? 'No payment was taken, so there’s nothing to refund.'
 			: 'Any payment made will be refunded to the original method.'
 
@@ -286,21 +286,19 @@ export default function PatientAppointmentDetails({ appointmentId }: { appointme
 		setCancelOpen(false)
 		setLocalCancelled(true)
 		setLocalRescheduled(false)
-		Toast.show({ type: 'success', text1: 'Appointment cancelled' })
 		void load(true)
 	}
 
 	const handleRescheduled = () => {
 		setReschedOpen(false)
 		setLocalRescheduled(true)
-		Toast.show({ type: 'success', text1: 'Appointment rescheduled' })
-		void load(true)
+		void load(true) // the success toast is the reschedule sheet's
 	}
 
 	// ── Render ───────────────────────────────────────────────────────────────
 	const header = (
 		<>
-			<StatusBar barStyle="light-content" backgroundColor={APP_COLORS.primary} />
+			<StatusBar barStyle="light-content" />
 			<AppScreenHeader
 				variant="bar"
 				solid
@@ -370,6 +368,7 @@ export default function PatientAppointmentDetails({ appointmentId }: { appointme
 
 	const steps = getPrepSteps(isVideo, 'details')
 	const totalLabel = payment === 'pending' ? 'To pay' : payment === 'paid' ? 'Paid' : 'Total'
+	const isFree = payment === 'free'
 	const paidMethod = appt.payment_method || appt.payment?.method || ''
 	const paidTxn = appt.transaction_id || appt.payment?.transaction_id || ''
 
@@ -382,7 +381,7 @@ export default function PatientAppointmentDetails({ appointmentId }: { appointme
 					<AppInfoBanner
 						tone="danger"
 						size="prominent"
-						icon="close"
+						icon={null}
 						eyebrow="Cancelled"
 						title={`${isVideo ? 'Video call' : 'Appointment'} with ${doctorName}`}
 						subtitle={refundCopy}
@@ -393,7 +392,7 @@ export default function PatientAppointmentDetails({ appointmentId }: { appointme
 				{statusReason && (
 					<AppInfoBanner
 						tone={isCancelled ? 'danger' : 'warning'}
-						icon={isCancelled ? 'close' : 'calendar-clock'}
+						icon={null}
 						title={statusReason.title}
 						subtitle={statusReason.reason}
 						style={styles.bannerTop}
@@ -403,7 +402,7 @@ export default function PatientAppointmentDetails({ appointmentId }: { appointme
 				{needsNewTime && (
 					<AppInfoBanner
 						tone="warning"
-						icon="calendar-clock"
+						icon={null}
 						title="Your doctor asked you to choose a new time"
 						subtitle={`${doctorName} can’t keep this slot. Pick a new time that suits you; your booking and fee stay the same.`}
 						action={{ label: 'Choose a new time', onPress: openReschedule }}
@@ -440,7 +439,7 @@ export default function PatientAppointmentDetails({ appointmentId }: { appointme
 				{live && payment === 'pending' && (
 					<AppInfoBanner
 						tone="warning"
-						icon="clock-outline"
+						icon={null}
 						title="Payment pending"
 						subtitle={
 							fee
@@ -466,7 +465,7 @@ export default function PatientAppointmentDetails({ appointmentId }: { appointme
 				{isCompleted && (
 					<AppInfoBanner
 						tone="success"
-						icon="check"
+						icon={null}
 						title="Visit completed"
 						subtitle="Your prescription and notes are in the visit summary."
 						action={{ label: 'View', onPress: goSummary }}
@@ -588,11 +587,13 @@ export default function PatientAppointmentDetails({ appointmentId }: { appointme
 						dashedDividers
 						dividerSpacing={{ top: 2, bottom: 0 }}
 						rows={[
-							{ label: 'Consultation fee', value: feeLabel },
+							isFree
+								? { label: 'Free follow-up', value: 'Free', tone: 'free', valueStyle: styles.payFree }
+								: { label: 'Consultation fee', value: feeLabel },
 							{ label: 'Booking fee', value: 'Free', tone: 'free', valueStyle: styles.payFree },
 							{
 								label: totalLabel,
-								value: feeLabel,
+								value: isFree ? 'Free' : feeLabel,
 								tone: 'total',
 								dividerBefore: true,
 								labelStyle: styles.payTotalLabel,
@@ -635,7 +636,6 @@ export default function PatientAppointmentDetails({ appointmentId }: { appointme
 					title="Need help with this booking?"
 					subtitle="Chat with Karolahealth support"
 					onPress={comingSoon}
-					leading={{ icon: 'message-question-outline', tone: 'lilac', size: 36, iconSize: 18 }}
 					trailing={<MaterialCommunityIcons name="chevron-right" size={18} color={APP_COLORS.border} />}
 					style={styles.helpCard}
 					titleStyle={styles.helpTitle}
@@ -726,7 +726,7 @@ export default function PatientAppointmentDetails({ appointmentId }: { appointme
 				visible={cancelOpen}
 				appointmentId={appt.id}
 				subtitle={
-					payment === 'pending'
+					payment === 'pending' || payment === 'free'
 						? 'No payment was taken for this booking'
 						: 'Any payment made will be refunded to the original method'
 				}
@@ -753,11 +753,7 @@ export default function PatientAppointmentDetails({ appointmentId }: { appointme
 				currentDate={appt.appointment_date}
 				currentStart={appt.start_time}
 				title={
-					needsNewTime
-						? 'Choose a new time'
-						: isVideo
-							? 'Reschedule video call'
-							: 'Reschedule appointment'
+					needsNewTime ? 'Choose a new time' : isVideo ? 'Reschedule video call' : 'Reschedule appointment'
 				}
 				subtitle={`${appt.doctor?.name ?? 'Doctor'} · ${isVideo ? 'Video consultation' : (hospital?.name ?? 'In-clinic')}`}
 				note={

@@ -31,9 +31,9 @@ export const isRequestLike = (apt: Appointment): boolean => isPending(apt) || is
 
 /**
  * "Accepted" = the doctor has already acted on this booking (confirmed it) -- also covers the two
- * states a confirmed appointment moves through on its own day (not_arrived via the daily cron,
- * checked_in once the doctor taps Check In), so a confirmed appointment doesn't silently disappear
- * from Today/Up-next the moment the not-arrived job or a check-in flips its status. Shared by
+ * states a confirmed appointment moves through on its own day (not_arrived after an undone
+ * check-in, checked_in once the doctor taps Check In), so a confirmed appointment doesn't silently
+ * disappear from Today/Up-next the moment a check-in changes its status. Shared by
  * DoctorHomeScreen (Up next/Later today) and DoctorScheduleScreen (Today/Requests/Upcoming/Past) so
  * the categorization rule can't drift between the two screens: Requests = isPending only, regardless
  * of date; Today/Upcoming = isAccepted (never pending, even if dated today/this week); Past =
@@ -50,12 +50,10 @@ function todayIsoLocal() {
 /**
  * The status label to actually DISPLAY (and to gate the Check In action on) for a same-day
  * confirmed appointment: "not_arrived", not "confirmed" -- even though the real DB row may still
- * literally say 'confirmed'. The real not_arrived flip only happens via the backend's daily
- * process-not-arrived job, which needs an external scheduler configured (AWS EventBridge / cron)
- * to ever run -- on a day it hasn't run yet (or was never wired up), this keeps the UI honest about
- * "this patient hasn't checked in" without waiting on that ops dependency. The backend's
- * check_in_appointment endpoint accepts a same-day 'confirmed' status for exactly this reason, so
- * a Check In tap driven by this effective label always succeeds. Anything else (a different date,
+ * literally say 'confirmed': the backend has no job that flips it (a row only becomes not_arrived
+ * when a check-in is undone), so the UI derives "this patient hasn't checked in" itself. The
+ * backend's check_in_appointment endpoint accepts a same-day 'confirmed' status, so a Check In tap
+ * driven by this effective label always succeeds. Anything else (a different date,
  * a different status) passes through unchanged.
  */
 export const effectiveStatusLabel = (apt: Appointment): string => {
@@ -148,6 +146,36 @@ export function noShowWindow(apt: Appointment, now: Date = new Date()): NoShowWi
 	if (now.getTime() < earliest) return { canMark: false, hint: 'Can be marked 1 hour after the start', expired: false }
 	if (now.getTime() > latest) return { canMark: false, hint: `No-show can only be marked within ${NO_SHOW_MARK_WINDOW_DAYS} days`, expired: true }
 	return { canMark: true, hint: '', expired: false }
+}
+
+/** Minutes from now to a TODAY appointment's start, on the clinic's clock (negative once the slot has started); null for any other day. */
+export function minutesUntilStart(apt: Appointment): number | null {
+	if (apt.appointment_date !== clinicTodayIso() || !apt.start_time) return null
+	const [h, m] = apt.start_time.split(':').map(Number)
+	const [nh, nm] = clinicNowHms().split(':').map(Number)
+	if ([h, m, nh, nm].some(Number.isNaN)) return null
+	return h * 60 + m - (nh * 60 + nm)
+}
+
+/** "12 min", "1h 30m": a length of time in minutes, for "in 12 min" / "1h 30m late". */
+export function formatMinutes(total: number): string {
+	const mins = Math.abs(Math.round(total))
+	if (mins < 60) return `${mins} min`
+	const h = Math.floor(mins / 60)
+	const m = mins % 60
+	return m ? `${h}h ${m}m` : `${h}h`
+}
+
+/** The patient marked their symptoms severe: a "red flag" on a request. */
+export const isUrgentRequest = (apt: Appointment): boolean => apt.pre_intake?.severity === 'severe' || apt.severity === 'severe'
+
+export const DOW_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+export const MON_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+/** "Fri 26 Sep" for a YYYY-MM-DD (the date itself when it cannot be read). */
+export function dateLabelOf(iso: string): string {
+	const d = new Date(`${iso}T00:00:00`)
+	if (Number.isNaN(d.getTime())) return iso
+	return `${DOW_SHORT[d.getDay()]} ${d.getDate()} ${MON_SHORT[d.getMonth()]}`
 }
 
 export const formatTime12h = (t?: string | null): string => {

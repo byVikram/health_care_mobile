@@ -7,13 +7,14 @@
 // each lab's logo.
 
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { AppButton, AppTag, SlotChipGrid, type SlotChipItem } from '../../components/common'
 import { APP_COLORS } from '../../config/theme'
 import { labBooking, needsFasting, useLabBooking } from './labBookingStore'
 import { addDays, commaDate, dayNum, dowShort, inr, monShort, timeLabel, toIso } from './labFormat'
 import { LabLogo } from './LabLogo'
+import { LabSlotsSkeleton } from './LabSkeletons'
 import { fetchSlots, labErrorMessage, type ApiQuoteLab, type LabServiceType } from './labService'
 
 const DAY_COUNT = 14
@@ -117,7 +118,12 @@ export function LabSlotPicker({ labs, service }: Props) {
 			lineAmounts[i.item_id] = { price: Number(i.price), mrp: Number(i.mrp) }
 		})
 		labBooking.set({
-			lab: { id: lab.lab_id, name: lab.lab_name ?? 'Lab', logoUrl: lab.logo_url ?? logos.current[lab.lab_id] ?? null, distanceKm: null },
+			lab: {
+				id: lab.lab_id,
+				name: lab.lab_name ?? 'Lab',
+				logoUrl: lab.logo_url ?? logos.current[lab.lab_id] ?? null,
+				distanceKm: null,
+			},
 			slot: { date: days[dayIdx], time },
 			lineAmounts,
 			quoteTotal: Number(lab.total),
@@ -150,7 +156,12 @@ export function LabSlotPicker({ labs, service }: Props) {
 									{l.lab_name ?? 'Lab'}
 								</Text>
 								{l.tat_hours != null && (
-									<AppTag label={`Reports in ${l.tat_hours} hrs`} bg="#DDEBFA" ink="#2463A8" size="xs" />
+									<AppTag
+										label={`Reports in ${l.tat_hours} hrs`}
+										bg="#DDEBFA"
+										ink="#2463A8"
+										size="xs"
+									/>
 								)}
 							</View>
 							<View style={styles.priceCol}>
@@ -196,8 +207,12 @@ export function LabSlotPicker({ labs, service }: Props) {
 								<Text style={[styles.dayDow, { color: on ? '#FFFFFF' : APP_COLORS.ink }]}>
 									{i === 0 ? 'Today' : dowShort(d)}
 								</Text>
-								<Text style={[styles.dayNum, { color: on ? '#FFFFFF' : APP_COLORS.ink }]}>{dayNum(d)}</Text>
-								<Text style={[styles.dayMon, { color: on ? '#FFFFFF' : APP_COLORS.ink }]}>{monShort(d)}</Text>
+								<Text style={[styles.dayNum, { color: on ? '#FFFFFF' : APP_COLORS.ink }]}>
+									{dayNum(d)}
+								</Text>
+								<Text style={[styles.dayMon, { color: on ? '#FFFFFF' : APP_COLORS.ink }]}>
+									{monShort(d)}
+								</Text>
 							</TouchableOpacity>
 						)
 					})}
@@ -210,7 +225,7 @@ export function LabSlotPicker({ labs, service }: Props) {
 				</View>
 			)}
 
-			{loading && <ActivityIndicator color={APP_COLORS.primary} />}
+			{loading && <LabSlotsSkeleton />}
 
 			{!!error && (
 				<View style={styles.errorBox}>

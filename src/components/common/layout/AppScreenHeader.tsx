@@ -1,5 +1,6 @@
-import React from 'react'
+import React, { useId } from 'react'
 import {
+	Platform,
 	StyleSheet,
 	TouchableOpacity,
 	View,
@@ -11,9 +12,9 @@ import {
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { useNavigation } from '@react-navigation/native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg'
+import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg'
 import { AppTypography } from '../display/AppTypography'
-import { APP_COLORS } from '../../../config/theme'
+import { APP_COLORS, HEADER_TEAL } from '../../../config/theme'
 
 // The top-bar background from the Doctor Consultation design ("1 · Specialities — minimal colour"): the ink base
 // with three soft radial glows (teal top-right, blue left, mint bottom). AppScreenHeader draws it, and so do the
@@ -22,6 +23,11 @@ import { APP_COLORS } from '../../../config/theme'
 type AppHeaderBackdropProps = {
 	/** Replaces the ink base colour; the glows are still drawn on top. */
 	base?: string
+	/**
+	 * 'teal' (the default) = the Home header's teal gradient with one soft glow. 'ink' = the older dark bar with three glows;
+	 * it is only used when a `base` colour is given, because the teal gradient covers the whole bar.
+	 */
+	variant?: 'ink' | 'teal'
 	style?: StyleProp<ViewStyle>
 }
 
@@ -33,34 +39,58 @@ const GLOWS = [
 	{ id: 'hbMint', cx: 0.72, cy: 1.15, rx: 0.45, ry: 0.6, color: '#9FD3D1', opacity: 0.4 },
 ] as const
 
-export function AppHeaderBackdrop({ base = APP_COLORS.ink, style }: AppHeaderBackdropProps) {
+const TEAL_GLOWS = [
+	{ id: 'hbTealGlow', cx: 0.85, cy: 0, rx: 0.7, ry: 0.9, color: HEADER_TEAL.glow, opacity: 0.8 },
+] as const
+
+export function AppHeaderBackdrop({ variant, base, style }: AppHeaderBackdropProps) {
+	const teal = (variant ?? (base ? 'ink' : 'teal')) === 'teal'
+	const glows = teal ? TEAL_GLOWS : GLOWS
+	const baseColor = base ?? (teal ? HEADER_TEAL.mid : APP_COLORS.ink)
+	// Gradient ids must be unique per drawn header: the screens under the current one stay mounted, and a repeated id makes the browser
+	// pick the first (hidden, zero-size) copy, so the glows vanish on web.
+	const uid = useId().replace(/[^a-zA-Z0-9]/g, '')
 	return (
 		<View
 			pointerEvents="none"
 			importantForAccessibility="no-hide-descendants"
 			accessibilityElementsHidden
-			style={[StyleSheet.absoluteFill, { backgroundColor: base }, style]}
+			style={[StyleSheet.absoluteFill, { backgroundColor: baseColor }, style]}
 		>
 			<Svg width="100%" height="100%">
 				<Defs>
-					{GLOWS.map((g) => (
+					{teal ? (
+						<LinearGradient id={`hbLine${uid}`} x1="0" y1="0" x2="0.26" y2="1">
+							<Stop offset="0" stopColor={HEADER_TEAL.from} />
+							<Stop offset="0.5" stopColor={HEADER_TEAL.mid} />
+							<Stop offset="1" stopColor={HEADER_TEAL.to} />
+						</LinearGradient>
+					) : null}
+					{glows.map((g) => (
 						<RadialGradient
 							key={g.id}
-							id={g.id}
+							id={`${g.id}${uid}`}
 							cx={g.cx}
 							cy={g.cy}
 							fx={g.cx}
 							fy={g.cy}
-							rx={g.rx}
-							ry={g.ry}
+							{...(Platform.OS === 'web'
+								? {
+										// The web renderer ignores separate rx / ry (it draws a small round gradient, so the glows almost vanish): a round
+										// gradient stretched into the same ellipse reads the same everywhere.
+										r: g.rx,
+										gradientTransform: `translate(${g.cx} ${g.cy}) scale(1 ${g.ry / g.rx}) translate(${-g.cx} ${-g.cy})`,
+									}
+								: { rx: g.rx, ry: g.ry })}
 						>
 							<Stop offset="0" stopColor={g.color} stopOpacity={g.opacity} />
 							<Stop offset="0.7" stopColor={g.color} stopOpacity={0} />
 						</RadialGradient>
 					))}
 				</Defs>
-				{GLOWS.map((g) => (
-					<Rect key={g.id} x="0" y="0" width="100%" height="100%" fill={`url(#${g.id})`} />
+				{teal ? <Rect x="0" y="0" width="100%" height="100%" fill={`url(#hbLine${uid})`} /> : null}
+				{glows.map((g) => (
+					<Rect key={g.id} x="0" y="0" width="100%" height="100%" fill={`url(#${g.id}${uid})`} />
 				))}
 			</Svg>
 		</View>
@@ -83,8 +113,8 @@ interface AppScreenHeaderProps {
 	 */
 	variant?: 'hero' | 'flat' | 'bar'
 	/**
-	 * A plain solid APP_COLORS.primary header (or `backgroundColor`) instead of the shared ink-and-glow backdrop.
-	 * Inner profile screens and the booking flows use it; the home screens and the profile hub keep the gradient.
+	 * Kept for the screens that pass it. Without a `backgroundColor` it draws the same teal gradient as every other header; with
+	 * a `backgroundColor` it is a plain bar of that colour.
 	 */
 	solid?: boolean
 	/** 'bar' only: 12/16 mint line under the title. */
@@ -143,6 +173,8 @@ export default function AppScreenHeader({
 	const { width } = useWindowDimensions()
 	const isTablet = width >= 768
 	const isFlat = variant === 'flat'
+	// `solid` with its own colour is a plain bar; every other header (solid or not) gets the teal gradient backdrop.
+	const plain = solid && !!backgroundColor
 
 	const handleBack = () => {
 		if (onBack) {
@@ -159,12 +191,12 @@ export default function AppScreenHeader({
 			<View
 				style={[
 					styles.bar,
-					solid && { backgroundColor: backgroundColor ?? APP_COLORS.primary },
+					plain && { backgroundColor },
 					{ paddingTop: insets.top },
 					style,
 				]}
 			>
-				{!solid && <AppHeaderBackdrop base={backgroundColor} />}
+				{!plain && <AppHeaderBackdrop base={backgroundColor} />}
 				<View style={[styles.barRow, isTablet && styles.headerContentTablet]}>
 					{showBack && (
 						<TouchableOpacity
@@ -222,10 +254,10 @@ export default function AppScreenHeader({
 				styles.header,
 				{ paddingTop: Math.max(insets.top, 12) + (isFlat ? 4 : 14) },
 				isFlat && styles.headerFlat,
-				solid && { backgroundColor: backgroundColor ?? APP_COLORS.primary },
+				plain && { backgroundColor },
 			]}
 		>
-			{!solid && <AppHeaderBackdrop base={backgroundColor} />}
+			{!plain && <AppHeaderBackdrop base={backgroundColor} />}
 
 			<View style={[styles.headerContent, isTablet && styles.headerContentTablet]}>
 				{showBack && (
@@ -306,7 +338,7 @@ const styles = StyleSheet.create({
 
 	// variant 'bar' (KarolaHealth design app bar)
 	bar: {
-		backgroundColor: APP_COLORS.ink,
+		backgroundColor: HEADER_TEAL.mid,
 		overflow: 'hidden',
 		paddingHorizontal: 16,
 		zIndex: 2,

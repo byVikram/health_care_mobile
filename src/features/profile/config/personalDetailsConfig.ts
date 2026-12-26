@@ -5,6 +5,7 @@
 import type { KeyboardTypeOptions } from 'react-native'
 import { z } from 'zod'
 import { formatApiDateForDisplay, formatDateStringForApi } from '../../../utils/date'
+import { EXPERIENCE_YEARS_ERROR, isValidEmail, isValidExperienceYears } from '../../../utils/regex'
 import { fetchProviderProfile, updateProviderProfileBackend } from '../../ancillary/ancillaryService'
 import { fetchPatientDetails, savePatientDetails } from '../patient/PatientProfileService'
 import { fetchDoctorPersonal, saveDoctorPersonal } from '../doctor/doctorProfileService'
@@ -16,6 +17,9 @@ import {
 	normalizeLanguages,
 	type Option,
 } from './profileOptions'
+
+/** A leading "Dr." / "Dr " typed or stored in a name; the doctor's profile shows a fixed "Dr." instead. */
+export const DR_PREFIX = /^\s*dr\.?\s+/i
 
 /** One flat draft for every role; each role only uses its own fields. */
 export interface PersonalDraft {
@@ -134,7 +138,7 @@ export const PERSONAL_DETAILS_CONFIG: Record<HubRole, PersonalDetailsConfig> = {
 			{ key: 'basic', title: 'Basic details', fields: ['name', 'gender', 'dob', 'maritalStatus'] },
 			CONTACT_CARD,
 		],
-		required: ['name', 'gender', 'dob'],
+		required: ['name', 'gender', 'dob', 'mobile', 'email'],
 		load: async () => {
 			const d = await fetchPatientDetails()
 			return {
@@ -180,7 +184,7 @@ export const PERSONAL_DETAILS_CONFIG: Record<HubRole, PersonalDetailsConfig> = {
 			const social = p.social_media_handles || {}
 			return {
 				...EMPTY,
-				name: p.name || '',
+				name: (p.name || '').replace(DR_PREFIX, ''),
 				gender: p.gender || '',
 				dob: formatApiDateForDisplay(p.date_of_birth || undefined),
 				location: p.location || '',
@@ -208,7 +212,7 @@ export const PERSONAL_DETAILS_CONFIG: Record<HubRole, PersonalDetailsConfig> = {
 				])
 			) {
 				await saveDoctorPersonal({
-					name: draft.name.trim(),
+					name: draft.name.replace(DR_PREFIX, '').trim(),
 					gender: draft.gender,
 					date_of_birth: isoOrNull(draft.dob),
 					location: draft.location.trim(),
@@ -291,10 +295,10 @@ export const personalSchemaFor = (required: PersonalFieldKey[]) =>
 					})
 				}
 			}
-			if (v.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email.trim())) {
+			if (v.email.trim() && !isValidEmail(v.email)) {
 				ctx.addIssue({ code: 'custom', path: ['email'], message: 'Enter a valid email address' })
 			}
-			if (v.experience && !/^\d{1,2}$/.test(v.experience)) {
-				ctx.addIssue({ code: 'custom', path: ['experience'], message: 'Enter years as a number' })
+			if (v.experience && !isValidExperienceYears(v.experience)) {
+				ctx.addIssue({ code: 'custom', path: ['experience'], message: EXPERIENCE_YEARS_ERROR })
 			}
 		})

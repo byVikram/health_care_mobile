@@ -20,7 +20,7 @@ import React from 'react'
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { AppAvatar, AppHeaderBackdrop, AppPathIcon, AppSearchBar } from '../../../components/common'
-import { APP_COLORS } from '../../../config/theme'
+import { APP_COLORS, HEADER_TEAL } from '../../../config/theme'
 import type { SearchContextKey } from '../../../config/searchContexts'
 import { HOME_CHROME_PATHS, type HomeChromeIcon } from '../../dashboard/homeChromeIcons'
 import { ClinicSwitcher } from './ClinicSwitcher'
@@ -60,6 +60,8 @@ export type DoctorScreenHeaderProps =
 			onSearchChange?: (value: string) => void
 			onSearchSubmit?: () => void
 			searchContext?: SearchContextKey
+			/** Under the name row: the day's summary (date, "5 of 12 patients seen", progress bar). */
+			children?: React.ReactNode
 	  }
 	| {
 			variant: 'simple'
@@ -100,6 +102,7 @@ export function DoctorScreenHeader(props: DoctorScreenHeaderProps) {
 			onSearchChange,
 			onSearchSubmit,
 			searchContext = 'home.doctor',
+			children,
 		} = props
 		const resolvedActions: DoctorHeaderAction[] =
 			actions ?? [
@@ -146,6 +149,7 @@ export function DoctorScreenHeader(props: DoctorScreenHeaderProps) {
 						</Pressable>
 					))}
 				</View>
+				{children}
 				{!!onSearchChange && (
 					<AppSearchBar
 						context={searchContext}
@@ -199,7 +203,7 @@ const styles = StyleSheet.create({
 	header: {
 		position: 'relative',
 		overflow: 'hidden',
-		backgroundColor: APP_COLORS.ink,
+		backgroundColor: HEADER_TEAL.mid,
 		// paddingTop is set per-variant above (insets.top + 8 / + 16) so the header always clears the
 		// status bar/notch -- do not hardcode a static value here again.
 		paddingHorizontal: 16,

@@ -3,7 +3,6 @@
 
 import React, { useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
-import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { AppButton } from '../../../../components/common'
 import { APP_COLORS } from '../../../../config/theme'
 import type { Session } from '../../../auth/authService'
@@ -30,7 +29,6 @@ export function NewLoginAlert({ session, onNotMe, onWasMe }: NewLoginAlertProps)
 	return (
 		<View style={styles.card} accessibilityRole="alert">
 			<View style={styles.head}>
-				<MaterialCommunityIcons name="alert-circle-outline" size={22} color={APP_COLORS.warning} />
 				<View style={styles.flex}>
 					<Text style={styles.title}>New login on your account</Text>
 					<Text style={styles.sub}>

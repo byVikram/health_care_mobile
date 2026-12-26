@@ -13,7 +13,7 @@ export const ROUTES = {
 		PORTAL: 'Portal',
 		PROFILE: 'Profile',
 		ANCILLARY: 'Ancillary',
-		WALLET: 'Wallet',
+		EARNINGS: 'Earnings',
 		// Doctor-only tabs (the "DoctorDashboard" Schedule / Engage views), set by the backend menu. Kept in MAIN
 		// (not STACK) since they're real bottom-tab routes, not pushed screens.
 		SCHEDULE: 'Schedule',
@@ -34,6 +34,7 @@ export const ROUTES = {
 		HEALTH_PROFILE: 'HealthProfile',
 		SETTINGS: 'Settings',
 		DOCTOR_WELCOME: 'DoctorWelcome',
+		WELCOME: 'Welcome',
 		ACCOUNT: 'Account',
 		VIDEO_CONSULTATION: 'VideoConsultation',
 		RESCHEDULE_APPOINTMENT: 'RescheduleAppointment',
@@ -41,16 +42,15 @@ export const ROUTES = {
 		VISIT_SUMMARY: 'VisitSummary',
 		APPOINTMENT_CONFIRMED: 'AppointmentConfirmed',
 		APPOINTMENT_DETAILS: 'AppointmentDetails',
+		// Doctor: a past visit that was not seen (a no-show, or one referred to another doctor), opened from the Past list.
+		DOCTOR_PAST_VISIT: 'DoctorPastVisit',
 		CONSENT_FORM: 'ConsentForm',
 		// Doctor-side patient-file access gate (OTP the patient reads out) — distinct from CONSENT_FORM
 		// above, which is the patient's own booking T&C modal.
 		VERIFY_ACCESS: 'VerifyAccess',
 		PATIENT_PAYMENT: 'PatientPayment',
-		PHARMACY_SEARCH_PAGE: 'PharmacySearchPage',
-		ORDER_LIST: 'OrderListPage',
-		ORDER_DETAILS: 'OrderDetails',
-		PLACE_PHARMACY_ORDER: 'PlacePharmacyOrder',
 
+		COMMUNITIES: 'Communities',
 		COMMUNITY_FORUM: 'CommunityForum',
 		COMMUNITY_THREAD: 'CommunityThread',
 		BLOG_LIST: 'BlogList',
@@ -58,6 +58,10 @@ export const ROUTES = {
 
 		PATIENT_QUESTIONS_LIST: 'PatientQuestionsList',
 		PATIENT_QUESTION_DETAIL: 'PatientQuestionDetail',
+		PATIENT_MY_QUESTIONS: 'PatientMyQuestions',
+		PATIENT_MY_QUESTION_DETAIL: 'PatientMyQuestionDetail',
+		DOCTOR_MY_ANSWERS: 'DoctorMyAnswers',
+		DOCTOR_MY_ANSWER_DETAIL: 'DoctorMyAnswerDetail',
 
 		RADIOLOGY_LIST: 'RadiologySearchPage',
 		RADIOLOGY_ORDERS: 'OrderListRadiologyPage',
@@ -72,6 +76,12 @@ export const ROUTES = {
 		LABORATORY_BOOKING_SUMMARY: 'LaboratoryBookingSummaryPage',
 		LABORATORY_PAYMENT_SUCCESS: 'LaboratoryPaymentSuccessPage',
 		LABORATORY_REPORT: 'LaboratoryReportPage',
+
+		// Medicines ordered from a doctor's prescription (Bookings > Needs your action); the cart lives in medicineBookingStore.
+		PHARMACY_CART: 'PharmacyCartPage',
+		PHARMACY_REVIEW: 'PharmacyReviewPage',
+		PHARMACY_SUCCESS: 'PharmacySuccessPage',
+		PHARMACY_ORDER: 'PharmacyOrderPage',
 		LABORATORY_BOOKING_TRACKING: 'LaboratoryBookingTrackingPage',
 
 		ALL_EVENTS: 'AllEvents',
@@ -104,16 +114,13 @@ export const ROUTES = {
 		CAREGIVER_SERVICES: 'CaregiverServices',
 		CAREGIVER_TIME_CONFIG: 'CaregiverTimeConfig',
 		LOCATION_SELECT: 'LocationSelect',
-		WALLET: 'Wallet',
-		WALLET_TOPUP: 'WalletTopUp',
-		WALLET_TRANSACTIONS: 'WalletTransactions',
-		WALLET_TRANSACTION_DETAIL: 'WalletTransactionDetail',
 
 		// Profile (redesigned hub for patient / doctor / ancillary -- see features/profile/ProfileHubPage)
 		PROFILE_PERSONAL: 'ProfilePersonal',
 		PROFILE_SETTINGS: 'ProfileSettings',
 		PROFILE_SECURITY: 'ProfileSecurity',
 		PROFILE_AVAILABILITY: 'ProfileAvailability',
+		PROFILE_AVAILABILITY_GLANCE: 'ProfileAvailabilityGlance',
 		GO_ONLINE_PERMISSIONS: 'GoOnlinePermissions',
 		PATIENT_HEALTH: 'PatientHealth',
 		PATIENT_LIFESTYLE: 'PatientLifestyle',

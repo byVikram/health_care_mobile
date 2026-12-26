@@ -4,9 +4,8 @@
 // (each visit of a recurring order has its own). A correct code starts the visit timer and notifies the
 // patient; a wrong one shows the error under the boxes.
 import React, { useEffect, useRef, useState } from 'react'
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
+import { TextInputInstance, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
 import Toast from 'react-native-toast-message'
-import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { AppBottomSheet, AppButton } from '../../../../components/common'
 import { APP_COLORS } from '../../../../config/theme'
 import { extractApiErrorMessage } from '../../ancillaryService'
@@ -28,7 +27,7 @@ export function StartCodeSheet({ visible, visitId, patientFirstName, copy, onClo
 	const [code, setCode] = useState('')
 	const [error, setError] = useState<string | null>(null)
 	const [submitting, setSubmitting] = useState(false)
-	const inputRef = useRef<TextInput>(null)
+	const inputRef = useRef<TextInputInstance>(null)
 
 	useEffect(() => {
 		if (visible) {
@@ -117,7 +116,6 @@ export function StartCodeSheet({ visible, visitId, patientFirstName, copy, onClo
 					</Text>
 				) : null}
 				<View style={styles.hint}>
-					<MaterialCommunityIcons name="shield-check-outline" size={16} color={APP_COLORS.primary} />
 					<Text style={styles.hintText}>
 						{`The code proves you reached ${patientFirstName}’s home. It ${copy.startHint} and the patient is notified.`}
 					</Text>
@@ -127,7 +125,6 @@ export function StartCodeSheet({ visible, visitId, patientFirstName, copy, onClo
 				</Pressable>
 				<AppButton
 					size="lg"
-					icon={ready ? 'check' : undefined}
 					onPress={() => void submit()}
 					loading={submitting}
 					disabled={!ready || submitting}

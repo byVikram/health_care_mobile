@@ -46,9 +46,6 @@ export function BulletsCard({ title, bullets }: { title: string; bullets: string
 export function NoteCallout({ text }: { text: string }) {
 	return (
 		<View style={styles.note} accessibilityRole="alert">
-			<View style={styles.noteIcon}>
-				<AppPathIcon d={CARE_AI_ICONS.info} size={16} strokeWidth={2.2} color={APP_COLORS.warning} />
-			</View>
 			<Text style={styles.noteText}>{text}</Text>
 		</View>
 	)
@@ -80,6 +77,5 @@ const styles = StyleSheet.create({
 		gap: 8,
 		backgroundColor: TONES.sand.bg,
 	},
-	noteIcon: { marginTop: 1 },
 	noteText: { flex: 1, fontSize: 13, lineHeight: 19, color: CARE_AI.noteText },
 })

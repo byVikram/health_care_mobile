@@ -1,5 +1,4 @@
 import React, { useState } from 'react'
-import { ROUTES } from '../../navigation/routes'
 import {
 	SafeAreaView,
 	View,
@@ -20,7 +19,7 @@ import StarIcon from '../../assets/Settings/star.svg'
 import VectorIcon from '../../assets/Settings/Vector.svg'
 import { useAuth } from '../../context/AuthContext'
 import { AppHeaderBackdrop, LogoutConfirmModal } from '../../components/common'
-import { APP_COLORS } from '../../config/theme'
+import { APP_COLORS, HEADER_TEAL } from '../../config/theme'
 import Toast from 'react-native-toast-message'
 import { showStatusModal } from '../../services/apiService'
 
@@ -71,12 +70,6 @@ const SettingPage = () => {
 	}
 
 	const menuItems = [
-		{
-			label: 'My Wallet',
-			icon: <MaterialCommunityIcons name="wallet-outline" size={22} color="#0c7c7c" />,
-			onPress: () => navigation.navigate(ROUTES.STACK.WALLET as any),
-			destructive: false,
-		},
 		{
 			label: 'About whisper ai',
 			icon: <FrameIcon width={22} height={22} />,
@@ -163,7 +156,7 @@ const styles = StyleSheet.create({
 
 	// 🔥 Header
 	headerWrapper: {
-		backgroundColor: APP_COLORS.ink,
+		backgroundColor: HEADER_TEAL.mid,
 		paddingBottom: 20,
 		paddingHorizontal: 16,
 		overflow: 'hidden',

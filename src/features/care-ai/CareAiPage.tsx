@@ -1,35 +1,40 @@
 // src/features/care-ai/CareAiPage.tsx
 //
-// Care AI: the patient's health-assistant chat from the Care AI design. Welcome (starters, report banner,
-// records switch) -> conversation (rich scripted replies, quick replies, follow-up suggestions) with the
-// composer, "Asking for" family switcher, Recent chats and Add-a-report sheets. Replies are mock content
-// (careAiReplies.ts); the doctor buttons open the real doctor search with the filters Care AI chose.
+// Care AI: the patient's health-assistant chat from the Care AI design. Welcome (starters) -> conversation (the
+// backend chat's answers, the doctors it finds, quick-reply chips on the welcome prompts) with the composer and the
+// Recent chats sheet. Answers come from the backend (useCareAiChat); the doctor buttons open the real doctor page
+// and doctor search. Reading a patient's own reports, the "asking for" family switch and in-chat booking are not
+// built yet: their components are in this folder but not shown.
 
 import React, { useEffect, useRef, useState } from 'react'
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native'
+import {
+	Animated,
+	Dimensions,
+	Keyboard,
+	Platform,
+	ScrollViewInstance,
+	ScrollView,
+	StyleSheet,
+	View,
+} from 'react-native'
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
-import { familyMemberFirstName } from '../../components/common'
 import { APP_COLORS } from '../../config/theme'
 import { useAuth } from '../../context/AuthContext'
-import { SELF_MEMBER_KEY, useFamilyMembers } from '../../hooks/useFamilyMembers'
 import { ROUTES } from '../../navigation/routes'
 import type { AppStackParamList } from '../../navigation/types'
-import { showComingSoon } from '../../utils/toast'
-import { RECENT_CHATS } from './careAiData'
+import { KeyboardLiftView } from '../auth/components/AuthKit'
 import type { CareAiLink, CareAiRecentChat } from './careAiTypes'
 import { useCareAiChat } from './useCareAiChat'
+import { useCareAiSessions } from './useCareAiSessions'
 import { useVoiceInput } from './useVoiceInput'
 import { AiTurn } from './components/AiTurn'
-import { AskingForBar } from './components/AskingForBar'
-import { AttachSheet } from './components/AttachSheet'
 import { CareAiHeader } from './components/CareAiHeader'
 import { Composer } from './components/Composer'
 import { FollowUps } from './components/FollowUps'
 import { RecentChatsSheet } from './components/RecentChatsSheet'
 import { TypingIndicator } from './components/TypingIndicator'
 import { UserBubble } from './components/UserBubble'
-import { WhoForSheet } from './components/WhoForSheet'
 import { GreetingStrip, WelcomePanel } from './components/WelcomePanel'
 
 type Nav = NativeStackNavigationProp<AppStackParamList>
@@ -38,8 +43,7 @@ export default function CareAiPage() {
 	const navigation = useNavigation<Nav>()
 	const launch = useRoute<RouteProp<AppStackParamList, typeof ROUTES.STACK.CARE_AI>>().params
 	const { user } = useAuth()
-	const { members } = useFamilyMembers()
-	const scrollRef = useRef<ScrollView>(null)
+	const scrollRef = useRef<ScrollViewInstance>(null)
 	// Set when a message or the typing indicator is added: the next layout then scrolls to the end. Growth from
 	// anything else (opening "Why this answer?", confirming a booking) leaves the scroll position alone.
 	const followEndRef = useRef(false)
@@ -47,30 +51,50 @@ export default function CareAiPage() {
 	const userFirstName = user?.name?.trim().split(/\s+/)[0] || 'there'
 	const chat = useCareAiChat(userFirstName, launch)
 
-	const [whoKey, setWhoKey] = useState(SELF_MEMBER_KEY)
-	const [recordsOn, setRecordsOn] = useState(true)
 	const [draft, setDraft] = useState('')
-	const [whoOpen, setWhoOpen] = useState(false)
-	const [attachOpen, setAttachOpen] = useState(false)
 	const [historyOpen, setHistoryOpen] = useState(false)
-	const voice = useVoiceInput(setDraft)
+	const { chats } = useCareAiSessions(historyOpen)
+	// What is said is added to what is already typed; the patient reads it and presses send.
+	const voice = useVoiceInput((text) => setDraft((prev) => (prev.trim() ? `${prev.trim()} ${text}` : text)))
 
 	useEffect(() => {
 		followEndRef.current = true
 	}, [chat.messages.length, chat.typing])
 
-	const whoIndex = Math.max(
-		0,
-		members.findIndex((m) => m.key === whoKey)
-	)
-	const who = members[whoIndex]
-	const whoName = who ? familyMemberFirstName(who) : userFirstName
+	// The keyboard opening shrinks the conversation: keep the latest message in view.
+	useEffect(() => {
+		const sub = Keyboard.addListener('keyboardDidShow', () => {
+			scrollRef.current?.scrollToEnd({ animated: true })
+		})
+		return () => sub.remove()
+	}, [])
 
-	const goBack = () => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate(ROUTES.MAIN.TABS))
+	// The native stack slides this screen in from the right and back out to the right on a phone. The web build has no such animation, so
+	// there the screen does the same slide itself (in on mount, out before it goes back).
+	const slide = useRef(new Animated.Value(Platform.OS === 'web' ? Dimensions.get('window').width : 0)).current
+	useEffect(() => {
+		if (Platform.OS !== 'web') return
+		Animated.timing(slide, { toValue: 0, duration: 280, useNativeDriver: true }).start()
+	}, [slide])
+
+	const leave = () => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate(ROUTES.MAIN.TABS))
+	const goBack = () => {
+		if (Platform.OS !== 'web') {
+			leave()
+			return
+		}
+		Animated.timing(slide, { toValue: Dimensions.get('window').width, duration: 240, useNativeDriver: true }).start(
+			leave
+		)
+	}
 
 	const openLink = (link: CareAiLink) => {
 		if (link.to === 'appointments') {
 			navigation.navigate(ROUTES.MAIN.TABS, { screen: ROUTES.MAIN.PORTAL, params: { filter: 'doctor' } } as never) // the Bookings tab
+			return
+		}
+		if (link.to === 'doctor') {
+			navigation.navigate(ROUTES.STACK.DOCTOR_DETAIL, { id: link.id })
 			return
 		}
 		navigation.navigate(ROUTES.STACK.DOCTOR_SEARCH, {
@@ -94,109 +118,79 @@ export default function CareAiPage() {
 
 	const openRecent = (recent: CareAiRecentChat) => {
 		setHistoryOpen(false)
-		chat.reopenRecent(recent)
-	}
-
-	const explainReport = () => {
-		setAttachOpen(false)
-		chat.explainReport()
+		setDraft('')
+		void chat.openChat(recent.id)
 	}
 
 	return (
-		<View style={styles.screen}>
-			<CareAiHeader onBack={goBack} onOpenHistory={() => setHistoryOpen(true)} onNewChat={startNewChat} />
-			{who ? <AskingForBar member={who} index={whoIndex} onPress={() => setWhoOpen(true)} /> : null}
+		<Animated.View style={[styles.flex, { transform: [{ translateX: slide }] }]}>
+			<View style={styles.screen}>
+				<CareAiHeader onBack={goBack} onOpenHistory={() => setHistoryOpen(true)} onNewChat={startNewChat} />
 
-			<KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-				<ScrollView
-					ref={scrollRef}
-					style={styles.flex}
-					contentContainerStyle={styles.conversation}
-					keyboardShouldPersistTaps="handled"
-					onContentSizeChange={() => {
-						if (!followEndRef.current || !chat.hasAsked) return
-						followEndRef.current = false
-						scrollRef.current?.scrollToEnd({ animated: true })
-					}}
-					accessibilityLabel="Conversation"
-				>
-					{chat.messages.map((message) => {
-						if (message.role === 'user') return <UserBubble key={message.id} message={message} />
-						if (message.kind === 'greet') {
-							return message.picked ? (
-								<GreetingStrip key={message.id} firstName={userFirstName} />
-							) : (
-								<WelcomePanel
+				{/* the composer rides up with the keyboard (a plain KeyboardAvoidingView does nothing on Android here) */}
+				<KeyboardLiftView style={styles.flex}>
+					<ScrollView
+						ref={scrollRef}
+						style={styles.flex}
+						contentContainerStyle={styles.conversation}
+						keyboardShouldPersistTaps="handled"
+						onContentSizeChange={() => {
+							if (!followEndRef.current || !chat.hasAsked) return
+							followEndRef.current = false
+							scrollRef.current?.scrollToEnd({ animated: true })
+						}}
+						accessibilityLabel="Conversation"
+					>
+						{chat.messages.map((message) => {
+							if (message.role === 'user') return <UserBubble key={message.id} message={message} />
+							if (message.kind === 'greet') {
+								return message.picked ? (
+									<GreetingStrip key={message.id} firstName={userFirstName} />
+								) : (
+									<WelcomePanel
+										key={message.id}
+										firstName={userFirstName}
+										onPickStarter={chat.pickStarter}
+									/>
+								)
+							}
+							return (
+								<AiTurn
 									key={message.id}
-									firstName={userFirstName}
-									recordsOn={recordsOn}
-									onToggleRecords={setRecordsOn}
-									onExplainReport={chat.explainReport}
-									onPickStarter={chat.pickStarter}
+									turn={message}
+									onLink={openLink}
+									onChip={chat.answerChip}
+									onFeedback={(turn, helpful) => void chat.sendFeedback(turn, helpful)}
 								/>
 							)
-						}
-						return (
-							<AiTurn
-								key={message.id}
-								turn={message}
-								forName={whoName}
-								onLink={openLink}
-								onChip={chat.answerChip}
-							/>
-						)
-					})}
-					{!chat.typing && !voice.listening && chat.follow.length > 0 ? (
-						<FollowUps suggestions={chat.follow} onAsk={chat.askFollowUp} />
-					) : null}
-					{chat.typing ? <TypingIndicator /> : null}
-				</ScrollView>
+						})}
+						{!chat.typing && !voice.listening && chat.follow.length > 0 ? (
+							<FollowUps suggestions={chat.follow} onAsk={chat.askFollowUp} />
+						) : null}
+						{chat.typing ? <TypingIndicator /> : null}
+					</ScrollView>
 
-				<Composer
-					draft={draft}
-					onChangeDraft={setDraft}
-					onSend={send}
-					onAttach={() => setAttachOpen(true)}
-					listening={voice.listening}
-					onStartListening={voice.start}
-					onStopListening={voice.stop}
-					busy={chat.typing}
+					<Composer
+						draft={draft}
+						onChangeDraft={setDraft}
+						onSend={send}
+						listening={voice.listening}
+						heard={voice.heard}
+						onStartListening={voice.start}
+						onStopListening={voice.stop}
+						busy={chat.typing}
+					/>
+				</KeyboardLiftView>
+
+				<RecentChatsSheet
+					visible={historyOpen}
+					chats={chats}
+					onClose={() => setHistoryOpen(false)}
+					onNewChat={startNewChat}
+					onOpenChat={openRecent}
 				/>
-			</KeyboardAvoidingView>
-
-			<WhoForSheet
-				visible={whoOpen}
-				members={members}
-				selectedKey={who?.key ?? whoKey}
-				onSelect={(member) => {
-					setWhoKey(member.key)
-					setWhoOpen(false)
-				}}
-				onClose={() => setWhoOpen(false)}
-			/>
-			<AttachSheet
-				visible={attachOpen}
-				ownerName={whoName}
-				onClose={() => setAttachOpen(false)}
-				onTakePhoto={() => {
-					setAttachOpen(false)
-					showComingSoon('Reading your own reports is coming soon.')
-				}}
-				onUploadFile={() => {
-					setAttachOpen(false)
-					showComingSoon('Reading your own reports is coming soon.')
-				}}
-				onPickReport={explainReport}
-				onPickPrescription={() => setAttachOpen(false)}
-			/>
-			<RecentChatsSheet
-				visible={historyOpen}
-				chats={RECENT_CHATS}
-				onClose={() => setHistoryOpen(false)}
-				onNewChat={startNewChat}
-				onOpenChat={openRecent}
-			/>
-		</View>
+			</View>
+		</Animated.View>
 	)
 }
 

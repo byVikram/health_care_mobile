@@ -89,6 +89,37 @@ export interface BookingRestriction {
   message: string | null
 }
 
+export interface FreeFollowup {
+  /** True when the visit being booked is free: a completed visit with this doctor at this clinic is inside the days the doctor chose. */
+  eligible: boolean
+  validity_days: number
+  /** YYYY-MM-DD of the completed visit that makes it free. */
+  earlier_visit_date: string | null
+  /** YYYY-MM-DD, the last day the follow-up is free. */
+  valid_until: string | null
+}
+
+/** Is a visit with this doctor, at this clinic, on this date, for this person a free follow-up? The booking itself decides again. */
+export async function getFreeFollowup(params: {
+  doctorId: string
+  hospitalId: string
+  /** YYYY-MM-DD */
+  date: string
+  /** A family member's public id; left out = the signed-in patient. */
+  patientId?: string
+}): Promise<FreeFollowup> {
+  const res = await ApiService.get<{ data: FreeFollowup }>(API_ENDPOINTS.APPOINTMENTS.FREE_FOLLOWUP, {
+    params: {
+      doctor_id: params.doctorId,
+      hospital_id: params.hospitalId,
+      appointment_date: params.date,
+      ...(params.patientId ? { patient_id: params.patientId } : {}),
+    },
+    skipGlobalError: true,
+  })
+  return res.data.data
+}
+
 /** Whether online booking is paused for the signed-in patient (repeated valid no-shows). */
 export async function getBookingRestriction(): Promise<BookingRestriction> {
   const res = await ApiService.get<{ data: BookingRestriction }>(API_ENDPOINTS.APPOINTMENTS.BOOKING_RESTRICTION, {

@@ -16,6 +16,7 @@ import {
 import { mergeRadiologyProfileData, updateRadiologyProfile } from '../radiologyService'
 import { RadiologyProfileData } from '../../../../types/radiology-profile-api'
 import { showStatusModal } from '../../../../services/apiService'
+import { isSixDigitPincode } from '../../../../utils/regex'
 
 const DEFAULT_LOGO_IMAGE = require('../../../../assets/Banner/pharmacy.png')
 const SUCCESS_MESSAGE = 'Clinic details saved successfully'
@@ -265,7 +266,7 @@ export default function RadiologyDetailsTab({ profileData, onProfileChange }: Ra
 			return
 		}
 
-		if (payload.pincode && !/^\d{6}$/.test(payload.pincode)) {
+		if (payload.pincode && !isSixDigitPincode(payload.pincode)) {
 			Toast.show({ type: 'error', text1: 'Please enter a valid 6-digit pincode.' })
 			return
 		}

@@ -20,9 +20,9 @@ import {
 	BLOOD_GROUP_OPTIONS,
 	CONDITION_OPTIONS,
 	FAMILY_HISTORY_OPTIONS,
-	isValidIndianMobile,
 	withCurrent,
 } from '../../config/profileOptions'
+import { isValidIndianMobile, medicineNameError } from '../../../../utils/regex'
 
 // The picker takes {label, value} options; these lists are plain strings.
 const ALLERGY_CHOICES = ALLERGY_OPTIONS.map((o) => ({ value: o, label: o }))
@@ -104,7 +104,14 @@ export const healthToPatch = (v: HealthValues, withOwnerFields: boolean) => ({
 })
 
 const MED_FIELDS: AppListItemField[] = [
-	{ key: 'name', label: 'Medicine name', required: true, placeholder: 'e.g. Metformin 500 mg', maxLength: 200 },
+	{
+		key: 'name',
+		label: 'Medicine name',
+		required: true,
+		placeholder: 'e.g. Metformin 500 mg',
+		maxLength: 200,
+		validate: medicineNameError,
+	},
 	{ key: 'dose', label: 'Dosage', placeholder: 'e.g. 1 tablet', maxLength: 100 },
 	{ key: 'frequency', label: 'When', placeholder: 'e.g. Morning, after food', maxLength: 100 },
 ]

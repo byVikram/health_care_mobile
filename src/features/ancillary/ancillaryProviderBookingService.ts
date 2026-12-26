@@ -94,9 +94,21 @@ export interface AncillaryOrderVisit {
 	provider?: AncillaryOrderProvider | null
 	/** The patient moved this visit to another day / time. */
 	rescheduled?: boolean
-	/** Server rules: free to move until its provider is assigned, free to cancel up to the cancel cutoff. */
+	/** Server rules: free to move until its provider is assigned, free to cancel up to the cancel cutoff (an accepted day too). */
 	can_reschedule?: boolean
 	can_cancel?: boolean
+	/** The provider told the patient she is running about this many minutes late (null / absent: not late). */
+	running_late_minutes?: number | null
+	runningLateMinutes?: number | null
+	// Provider app rows (GET /provider/me/orders and Today; absent from an older backend and on the patient's own view).
+	booking_type?: string | null
+	/** When THIS provider took the visit. */
+	accepted_at?: string | null
+	started_at?: string | null
+	services?: { name: string; minutes: number }[]
+	care_tags?: string[]
+	/** Why it ended: COMPLETED / CANCELLED_BY_FAMILY / RELEASED_BY_PROVIDER / PATIENT_NOT_AVAILABLE / EXPIRED / FAILED / CANCELLED. */
+	end_reason?: string | null
 	/** Status endpoint only: the code the patient reads out at the door (until the visit starts) / when it is done. */
 	start_code?: string | null
 	completion_code?: string | null
@@ -235,15 +247,81 @@ export const createInstantRequest = async (input: CreateInstantRequestInput): Pr
 	return String(res.data.data.requestId ?? res.data.data.publicBookingId ?? '')
 }
 
-/** Tip to get matched faster. amount 0 removes the tip; allowed 1..500, only before a provider accepts. */
+/** Tip to get matched faster: adds a tip or raises it (1..100), only before a provider accepts. A tip that was added is never lowered or removed. */
 export const setAncillaryRequestTip = async (requestPublicId: string, amount: number): Promise<void> => {
 	await ApiService.put(API_ENDPOINTS.ANCILLARY.TIP(requestPublicId), { amount })
+}
+
+export interface SearchAgainResult {
+	/** How many nearby providers were asked again (0 = nobody is online and in range right now). */
+	notifiedProviders: number
+	message: string
+}
+
+/**
+ * "Search again": an instant request nobody accepted is put to the nearby providers once more. 409 once a provider has accepted (or
+ * the request is closed), 429 when they were just asked (about 30 seconds apart). The caller shows the errors itself.
+ */
+export const searchAncillaryRequestAgain = async (requestPublicId: string): Promise<SearchAgainResult> => {
+	const res = await ApiService.post<Envelope<{ notifiedProviders?: number }> & { message?: string }>(
+		API_ENDPOINTS.ANCILLARY.SEARCH_AGAIN(requestPublicId),
+		{},
+		{ skipGlobalError: true }
+	)
+	return {
+		notifiedProviders: Number(res.data?.data?.notifiedProviders) || 0,
+		message: String(res.data?.message ?? ''),
+	}
 }
 
 // ---- Provider side (scheduled orders) ----
 
 export interface ProviderScheduledOrder extends AncillaryOrder {
 	patient_name?: string | null
+}
+
+/** What GET /provider/me/orders can filter on (the Past list). A visit's date counts; an instant visit counts on the day it was booked. */
+export type ProviderOrdersQuery = {
+	from?: string
+	to?: string
+	/** Exact order statuses, comma separated. */
+	status?: string
+	type?: 'INSTANT' | 'SCHEDULED'
+	/** Part of the patient's name. */
+	q?: string
+	page?: number
+	page_size?: number
+}
+
+/** The provider's orders with the server's filters and paging; `total` is every match (the X-Total-Count header), not the page. */
+export const getProviderOrdersFiltered = async (
+	query: ProviderOrdersQuery
+): Promise<{ orders: ProviderScheduledOrder[]; total: number }> => {
+	const res = await ApiService.getWithParams<Envelope<ProviderScheduledOrder[]>>(
+		API_ENDPOINTS.ANCILLARY.PROVIDER_SCHEDULED_ORDERS,
+		{ ...query }
+	)
+	const orders = res.data?.data ?? []
+	const header = Number((res.headers as Record<string, unknown> | undefined)?.['x-total-count'])
+	return { orders, total: Number.isFinite(header) ? header : orders.length }
+}
+
+/** Orders a page of the Schedule asks for at most (the server caps a page at 100). */
+const SCHEDULE_PAGE_SIZE = 100
+
+/**
+ * What the provider Schedule shows, without reading her whole history: the orders with a visit from `from` to `to` (any status, so
+ * "Earlier today" and the next weeks are there) plus every order still active whatever its date (a visit that is under way, or one
+ * from before `from` she has not finished). Two reads, merged by order.
+ */
+export const getProviderScheduleOrders = async (from: string, to: string): Promise<ProviderScheduledOrder[]> => {
+	const [windowed, active] = await Promise.all([
+		getProviderOrdersFiltered({ from, to, page: 1, page_size: SCHEDULE_PAGE_SIZE }),
+		getProviderScheduledOrders('CONFIRMED'),
+	])
+	const byId = new Map<string, ProviderScheduledOrder>()
+	for (const o of [...windowed.orders, ...active]) byId.set(o.request_public_id, o)
+	return [...byId.values()]
 }
 
 export const getProviderScheduledOrders = async (statusFilter = 'ALL'): Promise<ProviderScheduledOrder[]> => {

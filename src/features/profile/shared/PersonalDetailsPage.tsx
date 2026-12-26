@@ -29,6 +29,7 @@ import Toast from 'react-native-toast-message'
 import {
 	PERSONAL_DETAILS_CONFIG,
 	PERSONAL_FIELD_META,
+	DR_PREFIX,
 	personalSchemaFor,
 	type PersonalDraft,
 	type PersonalFieldKey,
@@ -70,6 +71,8 @@ export default function PersonalDetailsPage() {
 		const label = labelOverride ?? meta.label
 		const required = config.required.includes(key)
 		const value = draft[key]
+		// A doctor's name always shows a fixed, non-editable "Dr." (the name itself is stored without it).
+		const fixedPrefix = key === 'name' && hubRoleFor(role) === 'doctor' ? 'Dr.' : undefined
 
 		switch (meta.kind) {
 			case 'select':
@@ -112,7 +115,15 @@ export default function PersonalDetailsPage() {
 					/>
 				)
 			case 'readonly':
-				return <AppFormField key={key} label={label} value={(value as string) || '—'} editable={false} />
+				return (
+					<AppFormField
+						key={key}
+						label={label}
+						required={required}
+						value={(value as string) || '—'}
+						editable={false}
+					/>
+				)
 			case 'document':
 				return (
 					<AppDocumentRow
@@ -130,7 +141,8 @@ export default function PersonalDetailsPage() {
 						label={label}
 						required={required}
 						value={value as string}
-						onChangeText={(v) => set(key, v as never)}
+						prefix={fixedPrefix}
+						onChangeText={(v) => set(key, (fixedPrefix ? v.replace(DR_PREFIX, '') : v) as never)}
 						placeholder={meta.placeholder}
 						keyboardType={meta.keyboardType}
 						maxLength={meta.maxLength}

@@ -47,10 +47,10 @@ import {
 	FAMILY_RELATION_OPTIONS,
 	canonicalValue,
 	GENDER_OPTIONS,
-	isValidIndianMobile,
 	relationLabel,
 	withCurrent,
 } from '../config/profileOptions'
+import { isValidIndianMobile } from '../../../utils/regex'
 import { useProfileForm } from '../hooks/useProfileForm'
 import { ProfileScreen } from '../shared/components/ProfileScreen'
 
@@ -148,7 +148,10 @@ export default function FamilyMemberPage() {
 						Toast.show({
 							type: 'error',
 							text1: 'Photo not saved',
-							text2: error?.response?.data?.message || error?.message || 'You can add it from their profile.',
+							text2:
+								error?.response?.data?.message ||
+								error?.message ||
+								'You can add it from their profile.',
 						})
 					}
 					pendingPhoto.current = null
@@ -358,19 +361,21 @@ export default function FamilyMemberPage() {
 						healthHelper="Shown to doctors and nurses only for this person's bookings."
 					/>
 
-					<AppFormCard
-						title="ID document"
-						helper="Some labs and hospitals ask for ID. Our team checks each upload."
-					>
-						<AppDocumentRow
-							label="Government photo ID"
-							description="Aadhaar, passport or birth certificate for children"
-							status="missing"
-							optional
-							hideIcon
-							onUpload={() => showComingSoon('Document upload will be available soon')}
-						/>
-					</AppFormCard>
+					{memberId && (
+						<AppFormCard
+							title="ID document"
+							helper="Some labs and hospitals ask for ID. Our team checks each upload."
+						>
+							<AppDocumentRow
+								label="Government photo ID"
+								description="Aadhaar, passport or birth certificate for children"
+								status="missing"
+								optional
+								hideIcon
+								onUpload={() => showComingSoon('Document upload will be available soon')}
+							/>
+						</AppFormCard>
+					)}
 
 					{memberId && (
 						<AppFormCard

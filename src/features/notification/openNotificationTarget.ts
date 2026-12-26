@@ -21,7 +21,8 @@ export function openNotificationTarget(navigate: NavigateFn, target: Notificatio
 
 	if (type === 'doctor_availability' && id) {
 		const referralId = target.reference_type === 'referral' ? (target.reference_id ?? undefined) : undefined
-		navigate(ROUTES.STACK.DOCTOR_DETAIL, { id, referralId })
+		// A referral goes straight to booking the referred doctor (the profile is only the loader); a plain doctor link opens the profile.
+		navigate(ROUTES.STACK.DOCTOR_DETAIL, { id, referralId, bookNow: !!referralId })
 	} else if ((type === 'appointment' || type === 'appointment_detail') && id) {
 		navigate(ROUTES.STACK.APPOINTMENT_DETAILS, { appointmentId: id })
 	} else if (
@@ -45,6 +46,13 @@ export function openNotificationTarget(navigate: NavigateFn, target: Notificatio
 		})
 	} else if (type === 'doctor_engage') {
 		navigate(ROUTES.MAIN.TABS, { screen: ROUTES.MAIN.ENGAGE })
+	} else if (type === 'provider_today') {
+		// A home-care provider's Today screen (a patient cancelled a visit they had accepted): the Home tab of their tab bar.
+		navigate(ROUTES.MAIN.TABS, { screen: ROUTES.MAIN.HOME })
+	} else if (type === 'provider_schedule') {
+		// A home-care provider's Schedule tab ("New visits near you": open jobs listed for her): the PORTAL route of their tab bar
+		// (MainTabNavigator's TAB_TARGETS maps the `provider_schedule` tab key to it).
+		navigate(ROUTES.MAIN.TABS, { screen: ROUTES.MAIN.PORTAL })
 	} else {
 		return false
 	}

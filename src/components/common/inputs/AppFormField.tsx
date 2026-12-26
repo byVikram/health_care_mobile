@@ -32,12 +32,16 @@ export type AppFormFieldProps = {
 	multiline?: boolean
 	/** Read-only input (greyed background); still selectable. */
 	editable?: boolean
+	/** Fixed, non-editable text shown in a box before the input (e.g. "Dr."). */
+	prefix?: string
 	autoCapitalize?: TextInputProps['autoCapitalize']
 	/** Muted line under the input. */
 	helper?: string
 	errorText?: string
 	/** Small primary text link on the label row. */
 	action?: { label: string; onPress: () => void }
+	/** A fixed unit shown at the right end of the input ("Years"). The text typed stays just the number. */
+	unit?: string
 	/** Replaces the built-in TextInput (label / helper / error are still rendered). */
 	children?: React.ReactNode
 	style?: StyleProp<ViewStyle>
@@ -55,10 +59,12 @@ export function AppFormField({
 	maxLength,
 	multiline = false,
 	editable = true,
+	prefix,
 	autoCapitalize,
 	helper,
 	errorText,
 	action,
+	unit,
 	children,
 	style,
 	inputProps,
@@ -78,26 +84,42 @@ export function AppFormField({
 				) : null}
 			</View>
 			{children ?? (
-				<TextInput
-					style={[
-						styles.input,
-						multiline && styles.inputMultiline,
-						!editable && styles.inputReadOnly,
-						!!errorText && styles.inputError,
-					]}
-					value={value}
-					onChangeText={onChangeText}
-					placeholder={placeholder}
-					placeholderTextColor={APP_COLORS.inkMuted}
-					keyboardType={keyboardType}
-					maxLength={maxLength}
-					multiline={multiline}
-					textAlignVertical={multiline ? 'top' : 'center'}
-					editable={editable}
-					autoCapitalize={autoCapitalize}
-					accessibilityLabel={label}
-					{...inputProps}
-				/>
+				<View style={styles.inputRow}>
+					{prefix ? (
+						<View style={styles.prefixBox}>
+							<Text style={styles.prefixText}>{prefix}</Text>
+						</View>
+					) : null}
+					<View style={styles.inputWrap}>
+						<TextInput
+							style={[
+								styles.input,
+								!!prefix && styles.inputWithPrefix,
+								multiline && styles.inputMultiline,
+								!editable && styles.inputReadOnly,
+								!!errorText && styles.inputError,
+								!!unit && styles.inputWithUnit,
+							]}
+							value={value}
+							onChangeText={onChangeText}
+							placeholder={placeholder}
+							placeholderTextColor={APP_COLORS.inkMuted}
+							keyboardType={keyboardType}
+							maxLength={maxLength}
+							multiline={multiline}
+							textAlignVertical={multiline ? 'top' : 'center'}
+							editable={editable}
+							autoCapitalize={autoCapitalize}
+							accessibilityLabel={label}
+							{...inputProps}
+						/>
+						{unit ? (
+							<Text pointerEvents="none" style={styles.unit}>
+								{unit}
+							</Text>
+						) : null}
+					</View>
+				</View>
 			)}
 			{!!helper && !errorText && <Text style={styles.helper}>{helper}</Text>}
 			{!!errorText && <Text style={styles.error}>{errorText}</Text>}
@@ -152,6 +174,44 @@ const styles = StyleSheet.create({
 		fontSize: 16,
 		color: APP_COLORS.ink,
 		backgroundColor: APP_COLORS.surface,
+	},
+	inputRow: {
+		flexDirection: 'row',
+	},
+	prefixBox: {
+		height: 48,
+		paddingHorizontal: 12,
+		justifyContent: 'center',
+		borderWidth: 1,
+		borderRightWidth: 0,
+		borderColor: APP_COLORS.border,
+		borderTopLeftRadius: 10,
+		borderBottomLeftRadius: 10,
+		backgroundColor: APP_COLORS.pageBg,
+	},
+	prefixText: {
+		fontSize: 16,
+		fontWeight: '600',
+		color: APP_COLORS.ink,
+	},
+	inputWithPrefix: {
+		borderTopLeftRadius: 0,
+		borderBottomLeftRadius: 0,
+	},
+	inputWrap: {
+		flex: 1,
+		justifyContent: 'center',
+	},
+	inputWithUnit: {
+		paddingRight: 64,
+	},
+	unit: {
+		position: 'absolute',
+		right: 14,
+		fontSize: 14,
+		lineHeight: 20,
+		fontWeight: '600',
+		color: APP_COLORS.inkMuted,
 	},
 	inputMultiline: {
 		height: undefined,

@@ -2,7 +2,7 @@
 //
 // Non-pressable status pill / tag from the KarolaHealth designs.
 //   size 'xs' — 10/14 800 CAPS, letter-spacing 0.4, padding 1x6, radius 4 (promo "UP TO 32% OFF" on APP_COLORS.offer)
-//   size 'sm' — 12/16 700, padding 2x8, radius 6 (wallet balance, speciality tags)
+//   size 'sm' — 12/16 700, padding 2x8, radius 6 (counts, speciality tags)
 //   size 'md' — 13/18 700, padding 2x8, radius 6 (doctor "Today, 5:30 PM" slot tag)
 //   shape 'pill' — fully round, padding 4x10 ("Confirmed" pill on the booking-confirmed page)
 // Colour: `tone` = a TONES key, a STATUS_TONES key (confirmed / pending / inProgress / ...), 'ink'

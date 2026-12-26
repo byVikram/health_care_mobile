@@ -4,7 +4,9 @@ import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs'
 import { ROUTES } from './routes'
 
 import type { DoctorDetailData } from '../types/doctor-detail'
+import type { GlanceClinic } from '../features/profile/availability/components/WeekAtAGlance'
 import type { CareAiLaunch } from '../features/care-ai/careAiTypes'
+import type { PendingReferral } from '../features/referrals/referralService'
 
 export type RoleParams = {
 	roleId: string
@@ -29,13 +31,17 @@ export type MainTabParamList = {
 	[ROUTES.MAIN.SEARCH]:
 		| {
 				mode?: 'clinic' | 'video'
+				/** Which list the Search tab opens on (used once and cleared). */
+				tab?: 'specialities' | 'symptoms'
 				/** Set by the Home search bar: open the keyboard on arrival (the Search tab clears it). */
 				focusSearch?: boolean
+				/** Set by the Home search bar's mic: start listening on arrival (the Search tab clears it). */
+				startVoice?: boolean
 		  }
 		| undefined
 	[ROUTES.MAIN.PORTAL]: { filter?: BookingsFilterKey } | undefined
 	[ROUTES.MAIN.PROFILE]: undefined
-	[ROUTES.MAIN.WALLET]: undefined
+	[ROUTES.MAIN.EARNINGS]: undefined
 	[ROUTES.MAIN.ANCILLARY]: undefined
 	// `mode` only applies to segment 'all': Upcoming ('up', default) or Past ('past').
 	[ROUTES.MAIN.SCHEDULE]: { segment?: 'today' | 'req' | 'all'; mode?: 'up' | 'past' } | undefined
@@ -76,6 +82,8 @@ export type PatientPaymentParams = {
 	appointmentMode: 'offline' | 'online'
 	consultationTypeLabel: string
 	fee: number
+	/** The booking page found this visit to be a free follow-up (fee is 0): the server decides again when it is booked. */
+	freeFollowup?: boolean
 	referralId?: string
 	consentVersionId: string
 	/** Family member (patient public id) the appointment is booked for; omitted = self */
@@ -93,6 +101,8 @@ export type DoctorBookSlotParams = {
 	hospitalSelected?: boolean
 	mode?: 'clinic' | 'video'
 	referralId?: string
+	/** The open referrals made to this doctor for the patient or a family member: which one the booking fulfils follows who it is for. */
+	referrals?: PendingReferral[]
 }
 
 export type AppointmentConfirmedParams = {
@@ -114,6 +124,8 @@ export type AppointmentConfirmedParams = {
 	hospitalLongitude?: number | null
 	patientName: string
 	fee: number
+	/** A free follow-up: nothing to pay (fee is 0). */
+	freeFollowup?: boolean
 	paymentMethodLabel: string
 }
 
@@ -125,6 +137,8 @@ export type AncillaryCartItem = {
 	price: number
 	mrp?: number | null
 	durationMinutes?: number | null
+	/** A package only: how many visits its price covers (`price` is for all of them; one visit costs price / visitCount). */
+	visitCount?: number | null
 }
 
 /** Catalog -> Schedule a visit / Book now review: what is being booked (one home-care speciality at a time). */
@@ -154,14 +168,13 @@ export type AncillaryServiceMatchingParams = {
 
 export type AppStackParamList = {
 	[ROUTES.STACK.LEGAL]: LegalParams
-	[ROUTES.STACK.WALLET]: undefined
-	[ROUTES.STACK.WALLET_TOPUP]: undefined
-	[ROUTES.STACK.WALLET_TRANSACTIONS]: undefined
-	[ROUTES.STACK.WALLET_TRANSACTION_DETAIL]: { id: string }
 	[ROUTES.STACK.PROFILE_PERSONAL]: undefined
 	[ROUTES.STACK.PROFILE_SETTINGS]: undefined
 	[ROUTES.STACK.PROFILE_SECURITY]: undefined
-	[ROUTES.STACK.PROFILE_AVAILABILITY]: undefined
+	/** From "Your week at a glance": "Fix in weekly hours" opens that day (of that place) on the weekly tab. */
+	[ROUTES.STACK.PROFILE_AVAILABILITY]: { focusDay?: number; focusPlace?: string; focusKey?: number } | undefined
+	/** The clinics' weekly hours as the Availability screen holds them now (unsaved edits included). */
+	[ROUTES.STACK.PROFILE_AVAILABILITY_GLANCE]: { clinics: GlanceClinic[]; unsaved?: boolean }
 	[ROUTES.STACK.GO_ONLINE_PERMISSIONS]: undefined
 	[ROUTES.STACK.PATIENT_HEALTH]: undefined
 	[ROUTES.STACK.PATIENT_LIFESTYLE]: undefined
@@ -181,6 +194,7 @@ export type AppStackParamList = {
 	[ROUTES.STACK.MEDICAL_RECORDS]: undefined
 	[ROUTES.MAIN.TABS]: NavigatorScreenParams<MainTabParamList> | undefined
 	[ROUTES.STACK.SEARCH]: undefined
+	/** Every symptom (A-Z) with search: from Home's "All symptoms". A card opens doctor search for its speciality. */
 	[ROUTES.STACK.DOCTOR_SEARCH]:
 		| {
 				query?: string
@@ -192,7 +206,12 @@ export type AppStackParamList = {
 				fromAi?: boolean
 		  }
 		| undefined
-	[ROUTES.STACK.DOCTOR_DETAIL]: { id: string; referralId?: string }
+	[ROUTES.STACK.DOCTOR_DETAIL]: {
+		id: string
+		referralId?: string
+		/** Open the booking step as soon as the doctor and the patient's referrals are loaded (a referral notification or row was tapped). */
+		bookNow?: boolean
+	}
 	[ROUTES.STACK.DOCTOR_BOOK_SLOT]: DoctorBookSlotParams
 	[ROUTES.STACK.FAVOURITE_DOCTOR]: undefined
 	[ROUTES.STACK.NOTIFICATION]: undefined
@@ -200,29 +219,21 @@ export type AppStackParamList = {
 	[ROUTES.STACK.HEALTH_PROFILE]: undefined
 	[ROUTES.STACK.SETTINGS]: undefined
 	[ROUTES.STACK.DOCTOR_WELCOME]: undefined
+	[ROUTES.STACK.WELCOME]: undefined
 	[ROUTES.STACK.ACCOUNT]: undefined
 	[ROUTES.STACK.RESCHEDULE_APPOINTMENT]: { appointmentId: string }
 	[ROUTES.STACK.CANCEL_APPOINTMENT]: { appointmentId: string }
 	[ROUTES.STACK.VISIT_SUMMARY]: { appointmentId: string }
 	[ROUTES.STACK.APPOINTMENT_CONFIRMED]: AppointmentConfirmedParams
 	[ROUTES.STACK.APPOINTMENT_DETAILS]: { appointmentId: string }
+	[ROUTES.STACK.DOCTOR_PAST_VISIT]: {
+		appointmentId: string
+		kind: 'noshow' | 'referred' | 'cancelled' | 'other'
+		referralId?: string
+		token?: string
+	}
 	[ROUTES.STACK.CONSENT_FORM]: { paymentParams: Omit<PatientPaymentParams, 'consentVersionId'> }
 	[ROUTES.STACK.VERIFY_ACCESS]: VerifyAccessParams | undefined
-	[ROUTES.STACK.PHARMACY_SEARCH_PAGE]: undefined
-	[ROUTES.STACK.ORDER_LIST]: undefined
-	[ROUTES.STACK.ORDER_DETAILS]: { order?: unknown; orderId?: string } | undefined
-	[ROUTES.STACK.PLACE_PHARMACY_ORDER]: {
-		pharmacyId: string
-		pharmacyName: string
-		// Optional provider details forwarded from the search list so the booking
-		// screen's ProviderDetailsCard can render without an extra fetch.
-		pharmacyAddress?: string
-		pharmacyCity?: string
-		pharmacyPhone?: string
-		pharmacyAvatarKey?: string | null
-		pharmacyOperatingHours?: { open: string; close: string }
-		pharmacyIs24x7?: boolean
-	}
 	[ROUTES.STACK.PLACE_RADIOLOGY_ORDER]: {
 		radiologyId: string
 		centerName?: string
@@ -232,20 +243,33 @@ export type AppStackParamList = {
 	}
 	// The Lab Tests Ordering flow keeps its booking in labBookingStore (features/laboratory), not in route params.
 	[ROUTES.STACK.LABORATORY_LIST]: undefined
-	[ROUTES.STACK.LABORATORY_SAMPLE_COLLECTION]: undefined
+	// fromPrescription: opened by a "Needs your action" row on Bookings, so "Add more" must open the catalogue, not go back to Bookings.
+	[ROUTES.STACK.LABORATORY_SAMPLE_COLLECTION]: { fromPrescription?: boolean } | undefined
 	[ROUTES.STACK.LABORATORY_BOOKING_SUMMARY]: undefined
 	[ROUTES.STACK.LABORATORY_PAYMENT_SUCCESS]: undefined
 	// orderId: opened from the Bookings tab (a placed order is otherwise read from labBookingStore)
 	[ROUTES.STACK.LABORATORY_BOOKING_TRACKING]: { orderId?: string } | undefined
 	[ROUTES.STACK.LABORATORY_REPORT]: undefined
+	// The medicine order keeps its cart in medicineBookingStore (features/pharmacy), not in route params.
+	[ROUTES.STACK.PHARMACY_CART]: undefined
+	[ROUTES.STACK.PHARMACY_REVIEW]: undefined
+	[ROUTES.STACK.PHARMACY_SUCCESS]: undefined
+	// orderId: opened from the Bookings tab (a just-placed order is otherwise read from the store)
+	[ROUTES.STACK.PHARMACY_ORDER]: { orderId?: string } | undefined
 	//  Updated: now receives booking data
 	[ROUTES.STACK.PATIENT_PAYMENT]: PatientPaymentParams | undefined
 	[ROUTES.STACK.PATIENT_QUESTIONS_LIST]: { openAskModal?: boolean } | undefined
 	[ROUTES.STACK.PATIENT_QUESTION_DETAIL]: { questionId?: string; question?: any } | undefined
+	[ROUTES.STACK.PATIENT_MY_QUESTIONS]: undefined
+	[ROUTES.STACK.PATIENT_MY_QUESTION_DETAIL]: { questionId: string; question?: any }
+	[ROUTES.STACK.DOCTOR_MY_ANSWERS]: undefined
+	[ROUTES.STACK.DOCTOR_MY_ANSWER_DETAIL]: { questionId: string; question?: any }
 	[ROUTES.STACK.RADIOLOGY_LIST]: { scanTypeId?: number; scanTypeName?: string } | undefined
 	[ROUTES.STACK.RADIOLOGY_ORDERS]: undefined
 	[ROUTES.STACK.RADIOLOGY_ORDER_DETAIL]: { publicId: string; booking?: any }
 	[ROUTES.STACK.RADIOLOGY_SCAN_TYPES]: undefined
+	/** "6 · Communities": your groups, then every group to discover and join (Home → Communities → Explore). */
+	[ROUTES.STACK.COMMUNITIES]: undefined
 	[ROUTES.STACK.COMMUNITY_FORUM]: undefined
 	[ROUTES.STACK.COMMUNITY_THREAD]: { threadId: string }
 	[ROUTES.STACK.BLOG_LIST]: undefined

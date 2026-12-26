@@ -1,0 +1,4 @@
+Roboto-Regular.ttf and Roboto-Bold.ttf: Roboto 3.016 (web static build), Copyright 2011 The Roboto Project Authors,
+licensed under the Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+Source: https://github.com/googlefonts/roboto-3-classic/releases/tag/v3.016
+Used by features/consultation (RxText): the prescription Preview and scribble page are drawn in the same font as the saved page.

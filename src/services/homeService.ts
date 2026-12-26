@@ -170,6 +170,8 @@ export interface AppConfig {
 	app_update?: AppUpdate | null
 	/** Home-care scheduled visits: provider assigned this long before a visit, cancel up to this long before (minutes). */
 	home_care_visit_policy?: { assign_lead_minutes: number; cancel_cutoff_minutes: number } | null
+	/** The look of the prescription card (the backend's PRESCRIPTION_* settings): the doctor's preview and scribble page draw it like the saved page. */
+	prescription?: { header_color: string; accent_color: string; footer_text: string; validity_days: number } | null
 }
 
 /** `platform` asks for `app_update`: the launch check (features/app-update) sends it; everything else leaves it out. */

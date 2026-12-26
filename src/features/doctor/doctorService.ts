@@ -7,7 +7,7 @@ import { DoctorSearchResponse } from '../../types/doctor-search'
 import { DoctorDetailResponse } from '../../types/doctor-detail'
 import { SpecialitiesResponse, SymptomsResponse } from '../../types/speciality'
 import { DoctorProfileApiResponse, DoctorProfileApiData } from '../../types/doctor-profile-api'
-import { DoctorProfile, DoctorDegree } from '../../types/doctor-profile'
+import { DoctorProfile } from '../../types/doctor-profile'
 
 export interface TimeSlot {
 	id?: string | number
@@ -60,6 +60,8 @@ export interface DoctorSearchParams {
 	page?: number
 	limit?: number
 	search?: string
+	/** Match `search` against the doctor's name only (not location, speciality or symptom). */
+	name_only?: boolean
 	speciality_id?: string
 	consultation_type?: 'clinic' | 'video' | 'all'
 	min_rating?: number
@@ -70,8 +72,12 @@ export interface DoctorSearchParams {
 	gender?: 'female' | 'male'
 	available_today?: boolean
 	min_experience?: number
+	/** Spoken languages, comma separated: 'Hindi,Kannada'. */
+	language?: string
 	/** Fee bands in rupees, comma separated: '0-499,1001-'. */
 	fee_range?: string
+	/** A signed-in doctor's own listing is left out (the refer list: a doctor cannot refer to themselves). */
+	exclude_self?: boolean
 	/** The patient's selected location: the server measures each doctor's `distance` from here. */
 	latitude?: number
 	longitude?: number
@@ -177,7 +183,10 @@ export interface RescheduleAppointmentPayload {
 // Patient / admin reschedule: always carries the new slot. A DOCTOR must not use this (the backend answers a
 // doctor's date/time/hospital with a 400) -- see askPatientToReschedule below.
 export const rescheduleAppointment = async (payload: RescheduleAppointmentPayload): Promise<AppointmentResponse> => {
-	const res = await ApiService.post<AppointmentResponse>(API_ENDPOINTS.APPOINTMENTS.RESCHEDULE, payload)
+	// The reschedule sheet shows the failure inline, so no global error dialog on top of it.
+	const res = await ApiService.post<AppointmentResponse>(API_ENDPOINTS.APPOINTMENTS.RESCHEDULE, payload, {
+		skipGlobalError: true,
+	})
 	return res.data
 }
 
@@ -188,10 +197,15 @@ export const RESCHEDULE_REASON_MAX_LENGTH = 500
 
 export const askPatientToReschedule = async (appointmentId: string, reason?: string): Promise<AppointmentResponse> => {
 	const trimmed = reason?.trim().slice(0, RESCHEDULE_REASON_MAX_LENGTH)
-	const res = await ApiService.post<AppointmentResponse>(API_ENDPOINTS.APPOINTMENTS.RESCHEDULE, {
-		appointment_id: appointmentId,
-		...(trimmed ? { reason: trimmed } : {}),
-	})
+	// The ask sheet shows the failure inline, so no global error dialog on top of it.
+	const res = await ApiService.post<AppointmentResponse>(
+		API_ENDPOINTS.APPOINTMENTS.RESCHEDULE,
+		{
+			appointment_id: appointmentId,
+			...(trimmed ? { reason: trimmed } : {}),
+		},
+		{ skipGlobalError: true }
+	)
 	return res.data
 }
 export interface StartConsultationResponse {
@@ -261,6 +275,27 @@ export const setAppointmentCheckIn = async (appointmentId: string, checkedIn: bo
 	return res.data
 }
 
+export interface AutoConfirmState {
+	enabled: boolean
+	/** Only on a PUT that turned it on: how many waiting requests were confirmed right then. */
+	confirmed_now?: number
+}
+
+/** The doctor's "Auto-confirm bookings" switch. */
+export const getAutoConfirm = async (): Promise<AutoConfirmState> => {
+	const res = await ApiService.get<{ success: boolean; data: AutoConfirmState }>(API_ENDPOINTS.APPOINTMENTS.AUTO_CONFIRM)
+	return res.data.data
+}
+
+/**
+ * Turns it on or off. New bookings are then confirmed the moment they are made; turning it ON also confirms the requests already
+ * waiting (`confirmed_now`): every eligible booking is confirmed, whatever severity the patient gave.
+ */
+export const setAutoConfirm = async (enabled: boolean): Promise<AutoConfirmState> => {
+	const res = await ApiService.put<{ success: boolean; data: AutoConfirmState }>(API_ENDPOINTS.APPOINTMENTS.AUTO_CONFIRM, { enabled })
+	return res.data.data
+}
+
 export const getAppointmentStatuses = async (): Promise<AppointmentStatusOption[]> => {
 	const res = await ApiService.get<{ success: boolean; data: AppointmentStatusOption[] } | AppointmentStatusOption[]>(
 		API_ENDPOINTS.APPOINTMENTS.STATUSES,
@@ -275,6 +310,22 @@ export const getAppointments = async (params?: AppointmentParams): Promise<Appoi
 		(params ?? {}) as Record<string, unknown>
 	)
 	return res.data
+}
+
+/**
+ * Every row of an appointments query, not just the first page: the list endpoint caps a page at 100 rows, so a busy doctor's
+ * 90 days (or a long Past range) would otherwise be silently cut short. Reads page after page until the server's own page count is
+ * reached, at most `maxPages` (the rows beyond that are left out, never an endless loop).
+ */
+export const getAllAppointments = async (params: AppointmentParams = {}, maxPages = 10): Promise<AppointmentsResponse['data']> => {
+	const rows: AppointmentsResponse['data'] = []
+	for (let page = 1; page <= maxPages; page++) {
+		const res = await getAppointments({ ...params, page, limit: 100 })
+		rows.push(...(res.data ?? []))
+		const pages = res.meta?.pages ?? res.pages ?? 1
+		if (page >= pages) break
+	}
+	return rows
 }
 
 export interface DoctorClinic {
@@ -383,8 +434,16 @@ export const getFavouriteDoctors = async (): Promise<FavouritesResponse> => {
 	return res.data
 }
 
-export const toggleFavouriteDoctor = async (publicId: string): Promise<ToggleFavouriteResponse> => {
-	const res = await ApiService.post<ToggleFavouriteResponse>(API_ENDPOINTS.DOCTORS_FAVOURITES.TOGGLE(publicId), {})
+export const toggleFavouriteDoctor = async (
+	publicId: string,
+	/** `skipGlobalError`: for a sheet that shows the failure itself (no error dialog on top of it). */
+	options?: { skipGlobalError?: boolean }
+): Promise<ToggleFavouriteResponse> => {
+	const res = await ApiService.post<ToggleFavouriteResponse>(
+		API_ENDPOINTS.DOCTORS_FAVOURITES.TOGGLE(publicId),
+		{},
+		options?.skipGlobalError ? { skipGlobalError: true } : undefined
+	)
 	return res.data
 }
 
@@ -419,11 +478,11 @@ export interface SlotOverridePayload {
 export interface SlotOverrideBatchPayload {
 	hospital_id?: string | number | null
 	date: string
-	slots: Array<{
+	slots: {
 		start_time: string
 		end_time: string
 		is_blocked: boolean
-	}>
+	}[]
 	appointment_mode?: 'clinic_visit' | 'video_call'
 	reason?: string
 }
@@ -572,12 +631,12 @@ export interface DoctorAvailabilityUpdatePayload {
 	hospital_id: number | string
 	day_of_week: number
 	appointment_mode: 'clinic_visit' | 'video_call'
-	slots: Array<{
+	slots: {
 		start_time: string
 		end_time: string
 		slot_duration: number
 		buffer_time: number
-	}>
+	}[]
 	is_active: boolean
 }
 

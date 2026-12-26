@@ -38,10 +38,6 @@ export { PrescriptionPreview } from './display/PrescriptionPreview'
 export type { AppSoftCardProps } from './display/AppSoftCard'
 export { default as AppAppointmentRow } from './booking/AppAppointmentRow'
 export type { AppAppointmentRowProps } from './booking/AppAppointmentRow'
-export { default as AppointmentActionCard } from './booking/AppointmentActionCard'
-export type { AppointmentActionCardProps, AppointmentActionOutcome } from './booking/AppointmentActionCard'
-export { default as AppointmentActionSheet } from './booking/AppointmentActionSheet'
-export type { AppointmentActionSheetProps, ActionSheetMode, RejectReasonOption } from './booking/AppointmentActionSheet'
 export {
 	AppFamilyMemberSheet,
 	AppFamilyMemberAvatar,
@@ -57,6 +53,7 @@ export type {
 export { AppPatientRow } from './booking/AppPatientRow'
 export type { AppPatientRowProps } from './booking/AppPatientRow'
 export { AppSegmentedControl } from './inputs/AppSegmentedControl'
+export { AppSlidingTabs } from './inputs/AppSlidingTabs'
 export { AppQuantityStepper } from './inputs/AppQuantityStepper'
 export type { AppQuantityStepperProps } from './inputs/AppQuantityStepper'
 export type { AppSegmentedControlProps, AppSegmentedOption } from './inputs/AppSegmentedControl'
@@ -83,6 +80,8 @@ export {
 export * from './booking/ServiceCatalogCard'
 export * from './booking/ServiceDetailsSheet'
 export { default as NotesInput } from './booking/NotesInput'
+export { AppAddressCheckoutBar } from './booking/AppAddressCheckoutBar'
+export type { AppAddressCheckoutBarProps } from './booking/AppAddressCheckoutBar'
 export { default as PatientDetailsCard } from './booking/PatientDetailsCard'
 export { default as SelectionRowCard } from './booking/SelectionRowCard'
 export { default as BookingProgressStepper } from './booking/BookingProgressStepper'
@@ -186,9 +185,23 @@ export type { AppPromoCardProps, AppPromoCardTone } from './display/AppPromoCard
 export { AppCatalogItemRow } from './booking/AppCatalogItemRow'
 export { AppBookingSuccess } from './booking/AppBookingSuccess'
 export { AppCancelSheet } from './booking/AppCancelSheet'
-export type { AppCancelSheetProps } from './booking/AppCancelSheet'
+export type {
+	AppCancelChoice,
+	AppCancelChoiceOption,
+	AppCancelNotice,
+	AppCancelOk,
+	AppCancelResult,
+	AppCancelSheetProps,
+	AppCancelSummary,
+} from './booking/AppCancelSheet'
+export { AppPrescriptionCard } from './booking/AppPrescriptionCard'
+export type { AppPrescriptionCardProps } from './booking/AppPrescriptionCard'
+export { AppReasonSheet } from './booking/AppReasonSheet'
+export type { AppReasonSheetProps } from './booking/AppReasonSheet'
 export { AppRescheduleSheet, AppRescheduleGroup } from './booking/AppRescheduleSheet'
-export type { AppRescheduleSheetProps } from './booking/AppRescheduleSheet'
+export type { AppRescheduleSheetProps, AppRescheduleResult, AppRescheduleOk } from './booking/AppRescheduleSheet'
+export { useSheetOutcome, sheetErrorMessage } from './booking/useSheetOutcome'
+export type { SheetOk, SheetResult } from './booking/useSheetOutcome'
 export type { AppBookingSuccessProps } from './booking/AppBookingSuccess'
 export type { AppCatalogItemRowProps } from './booking/AppCatalogItemRow'
 export {
@@ -205,8 +218,6 @@ export type {
 	AppAddressSheetProps,
 	AppAddressOption,
 	AppAddressDraft,
-	AppAddressPrefill,
-	CurrentLocationResult,
 } from './booking/AddressSelection/AppAddressSheet'
 
 // My bookings: category filter tile

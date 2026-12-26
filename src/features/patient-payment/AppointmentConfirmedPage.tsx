@@ -8,7 +8,7 @@
 
 import React from 'react'
 import { StyleSheet } from 'react-native'
-import { useNavigation, useRoute } from '@react-navigation/native'
+import { StackActions, useNavigation, useRoute } from '@react-navigation/native'
 import type { NavigationProp, RouteProp } from '@react-navigation/native'
 import { ROUTES } from '../../navigation/routes'
 import type { AppStackParamList } from '../../navigation/types'
@@ -53,7 +53,11 @@ export default function AppointmentConfirmedPage() {
 	return (
 		<AppBookingSuccess
 			confetti={false}
-			badge={`${isPayAtClinic ? 'Pay at clinic' : 'Payment successful'} · ${feeText}`}
+			badge={
+				params.freeFollowup
+					? 'Free follow-up'
+					: `${isPayAtClinic ? 'Pay at clinic' : 'Payment successful'} · ${feeText}`
+			}
 			title="You're all booked"
 			subtitle={`${sentence}.`}
 			ticket={{
@@ -142,11 +146,19 @@ export default function AppointmentConfirmedPage() {
 			stepsTitle={getPrepStepsTitle(isVideo)}
 			steps={getPrepSteps(isVideo, 'confirmed')}
 			// Real fee + selected method; no transaction id exists yet.
-			paymentText={isPayAtClinic ? `${feeText} to pay at the clinic` : `${feeText} paid via ${params.paymentMethodLabel}`}
+			paymentText={
+				params.freeFollowup
+					? 'Free follow-up. Nothing to pay.'
+					: isPayAtClinic
+						? `${feeText} to pay at the clinic`
+						: `${feeText} paid via ${params.paymentMethodLabel}`
+			}
 			onReceiptPress={() => showComingSoon()}
 			secondary={{
 				label: 'Back to home',
-				onPress: () => navigation.navigate(ROUTES.MAIN.TABS, { screen: ROUTES.MAIN.HOME }),
+				// popTo, not navigate: in React Navigation 7 `navigate` to a screen already in the stack pushes a second copy of it, which
+				// would leave this confirmation behind Home. popTo goes back to MainTabs and drops the confirmation.
+				onPress: () => navigation.dispatch(StackActions.popTo(ROUTES.MAIN.TABS, { screen: ROUTES.MAIN.HOME })),
 			}}
 			primary={{
 				label: 'View appointment',

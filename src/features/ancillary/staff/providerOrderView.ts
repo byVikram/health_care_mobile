@@ -6,6 +6,7 @@
 import type { AppTagTone } from '../../../components/common'
 import { combineDateTime, parseDateOnly, relativeDayLabel, fullDayLabel } from '../../../utils/date'
 import { formatTimeSlot } from '../../../utils/formatters'
+import { clinicTodayIso } from '../../doctor/scheduleUtils'
 import {
 	PAY_AFTER_VISIT,
 	type AncillaryOrderStatus,
@@ -38,6 +39,9 @@ export type ProviderOrderVisitView = {
 	title: string
 	sub: string
 	isToday: boolean
+	/** When she took it (ISO), and how the visit ended (the backend's end_reason) when it has. */
+	acceptedAt?: string | null
+	endReason?: string | null
 }
 
 export type ProviderOrderView = {
@@ -94,6 +98,8 @@ export const normalizeProviderOrder = (raw: RawProviderOrder): ProviderOrderView
 					startTime: v.start_time,
 					endTime: v.end_time,
 					status: v.status || status,
+					acceptedAt: v.accepted_at ?? null,
+					endReason: v.end_reason ?? null,
 				}))
 			: raw.scheduled_date
 				? [
@@ -115,7 +121,7 @@ export const normalizeProviderOrder = (raw: RawProviderOrder): ProviderOrderView
 			? `Booked ${bookedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
 			: 'Booked just now'
 
-	const today = new Date()
+	const today = clinicTodayIso()
 	const visits: ProviderOrderVisitView[] = [...rawVisits]
 		.sort((a, b) => a.index - b.index)
 		.map((v) => {
@@ -131,16 +137,11 @@ export const normalizeProviderOrder = (raw: RawProviderOrder): ProviderOrderView
 					isToday: true,
 				}
 			}
-			const d = parseDateOnly(v.date)
 			return {
 				...v,
 				title: visitTitle(v.date),
 				sub: visitSub(v.startTime, v.endTime),
-				isToday:
-					!!d &&
-					d.getFullYear() === today.getFullYear() &&
-					d.getMonth() === today.getMonth() &&
-					d.getDate() === today.getDate(),
+				isToday: v.date === today,
 			}
 		})
 

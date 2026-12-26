@@ -150,8 +150,20 @@ export default function OtpForm({
 
 			onVerify()
 		} catch (err: any) {
-			const errorMsg = err?.response?.data?.message || err?.message || 'Invalid OTP. Please try again.'
-			setError(errorMsg)
+			const status = err?.response?.status
+			const serverMessage: string = err?.response?.data?.message || ''
+			if (status === 429) {
+				setError(serverMessage || 'Too many incorrect attempts. Please try again in a few minutes.')
+			} else if (status === 401) {
+				// Say plainly what went wrong, under the boxes (the boxes turn red).
+				setError(
+					/expired/i.test(serverMessage)
+						? 'This code has expired. Please request a new one.'
+						: 'Incorrect OTP. Please check the code and try again.'
+				)
+			} else {
+				setError(serverMessage || err?.message || 'Invalid OTP. Please try again.')
+			}
 		} finally {
 			verifying.current = false
 			setLoading(false)
@@ -166,7 +178,8 @@ export default function OtpForm({
 		setError('')
 
 		try {
-			const response = await sendOtp(contactNumber)
+			// A failure shows inline below, not in the app-wide error dialog.
+			const response = await sendOtp(contactNumber, { skipGlobalError: true })
 
 			if (!response.success) {
 				throw new Error(response.message || 'Failed to resend OTP')

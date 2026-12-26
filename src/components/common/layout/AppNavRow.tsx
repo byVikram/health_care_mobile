@@ -1,6 +1,6 @@
 // src/components/common/layout/AppNavRow.tsx
 //
-// Tappable navigation row from the KarolaHealth drawer / list designs ("Appointments", "My wallet ₹[balance]",
+// Tappable navigation row from the KarolaHealth drawer / list designs ("Appointments", "Payments",
 // "Help centre", "See all doctors"): min-height 46, gap 12, 34px leading tile (radius 10, APP_COLORS.pageBg bg,
 // primary icon), 15/20 600 ink title, optional 12/16 inkMuted subtitle, optional right value, trailing 20px
 // APP_COLORS.inkDisabled chevron. tone 'danger' = danger title + icon (e.g. "Log out"), no tile bg.

@@ -28,18 +28,10 @@ import { ProfileScreen } from '../shared/components/ProfileScreen'
 import { showStatusModal } from '../../../services/apiService'
 
 interface Rules {
-	followUp: string
 	reschedule: string
 	payAtClinic: string
 }
 
-const FOLLOW_UP_OPTIONS = [
-	{ value: '0', label: 'No free follow-up' },
-	{ value: '3', label: '3 days' },
-	{ value: '7', label: '7 days' },
-	{ value: '14', label: '14 days' },
-	{ value: '30', label: '30 days' },
-]
 const RESCHEDULE_OPTIONS = [
 	{ value: '1', label: '1 hour before' },
 	{ value: '2', label: '2 hours before' },
@@ -59,7 +51,9 @@ const placeSubtitle = (h: DoctorHospitalLink) => {
 		h.hospital?.offline_consultation_fee ? `Clinic ${formatInr(h.hospital.offline_consultation_fee)}` : '',
 		h.hospital?.video_consultation_fee ? `Video ${formatInr(h.hospital.video_consultation_fee)}` : '',
 	].filter(Boolean)
-	return [h.hospital?.address, fees.join(' · ')].filter(Boolean).join(' · ')
+	const days = h.appointment_rules?.free_followup_validity_days
+	const followUp = days ? `Free follow-up ${days} days` : 'No free follow-up'
+	return [h.hospital?.address, fees.join(' · '), followUp].filter(Boolean).join(' · ')
 }
 
 export default function HospitalsPage() {
@@ -72,7 +66,6 @@ export default function HospitalsPage() {
 		setHospitals(list)
 		const rules = list[0]?.appointment_rules
 		return {
-			followUp: String(rules?.free_followup_validity_days ?? 7),
 			reschedule: String(rules?.reschedule_allowed_until_hours ?? 2),
 			payAtClinic: rules?.allow_pay_later ? 'yes' : 'no',
 		}
@@ -83,7 +76,6 @@ export default function HospitalsPage() {
 			await Promise.all(
 				hospitals.map((h) =>
 					updateDoctorHospital(h.id, {
-						free_followup_validity_days: Number(rules.followUp),
 						reschedule_allowed_until_hours: Number(rules.reschedule),
 						allow_pay_later: rules.payAtClinic === 'yes',
 					})
@@ -193,16 +185,6 @@ export default function HospitalsPage() {
 
 			{draft && hospitals.length > 0 && (
 				<AppFormCard title="Consultation rules" helper="These apply at every place you consult.">
-					<AppFormField label="Free follow-up within">
-						<AppSelect
-							{...FORM_SELECT_PROPS}
-							options={withValue(FOLLOW_UP_OPTIONS, draft.followUp, 'days')}
-							value={draft.followUp}
-							onSelect={(v) => set('followUp', v)}
-							presentation="sheet"
-							sheetTitle="Free follow-up within"
-						/>
-					</AppFormField>
 					<AppFormField label="Patients can reschedule until">
 						<AppSelect
 							{...FORM_SELECT_PROPS}

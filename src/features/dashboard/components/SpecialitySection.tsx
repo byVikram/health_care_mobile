@@ -1,30 +1,25 @@
 // src/features/dashboard/components/SpecialitySection.tsx
 //
-// Patient Home "Not feeling well?" ("1 · Home"): the first four symptoms as 64px circular tone tiles
-// with short labels. A tap resolves the symptom to its speciality and opens doctor search (unchanged
-// logic); "All symptoms" opens the specialities page. Falls back to a built-in symptom list when the
-// symptoms API is empty or fails.
+// Patient Home "Not feeling well?" ("1 · Home"): a rail of round symptom tiles (the first nine symptoms from the API) ending with a
+// "View all" tile that opens the Search tab on its Symptoms toggle. A tap resolves the symptom to its speciality and opens doctor search. Falls back to a
+// built-in symptom list when the symptoms API is empty or fails.
 import React, { useEffect, useState } from 'react'
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useNavigation, type NavigationProp } from '@react-navigation/native'
 
-import { AppIconTile, AppPathIcon, AppSection, AppSkeleton, AppTextLink } from '../../../components/common'
-import { APP_COLORS, TONES, toneForString, type ToneKey } from '../../../config/theme'
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { AppIconTile, AppPathIcon, AppSection, AppSkeleton, AppTypography } from '../../../components/common'
+import { APP_COLORS, TILE_SHADOW } from '../../../config/theme'
 import { ROUTES } from '../../../navigation/routes'
 import type { AppStackParamList } from '../../../navigation/types'
 import type { SpecialityItem, SymptomItem } from '../../../types/speciality'
 import { getSpecialities, getSymptoms } from '../../doctor/doctorService'
 import { HOME_ICONS, homeSectionProps } from '../homeTheme'
+import { symptomMeta } from '../symptomCardMeta'
 
-/** icon_key (symptoms API) -> short Home label, tone and glyph. */
-const SYMPTOM_META: Record<string, { label: string; tone: ToneKey; icon: string }> = {
-	acne: { label: 'Skin & acne', tone: 'peach', icon: HOME_ICONS.skin },
-	child: { label: 'Child unwell', tone: 'sky', icon: HOME_ICONS.child },
-	cough: { label: 'Cold & fever', tone: 'mint', icon: HOME_ICONS.thermometer },
-	depression: { label: 'Stress & anxiety', tone: 'lilac', icon: HOME_ICONS.brain },
-	pregnancy: { label: 'Periods & pregnancy', tone: 'sand', icon: HOME_ICONS.female },
-	performance: { label: 'Sexual health', tone: 'sky', icon: HOME_ICONS.pulse },
-}
+// Home shows the first nine symptoms; the rest are behind "View all" (the Search tab).
+const SHOWN = 9
+/** Longest name (characters) that fits under a Home tile without being cut; longer ones are only in "View all". */
+const MAX_LABEL = 13
 
 // Fallback symptoms when the symptoms API is empty or offline (design order first).
 const DEFAULT_SYMPTOMS: SymptomItem[] = [
@@ -138,12 +133,6 @@ export function resolveSpecialityForSymptom(
 	return specialities.find((s) => s.label.length > 3 && symptomText.includes(s.label.toLowerCase()))
 }
 
-const symptomMeta = (s: SymptomItem) => {
-	const meta = s.icon_key ? SYMPTOM_META[s.icon_key] : undefined
-	if (meta) return { label: meta.label, pair: TONES[meta.tone], icon: meta.icon }
-	return { label: s.label, pair: toneForString(s.label), icon: HOME_ICONS.pulse }
-}
-
 type Props = {
 	/** Specialities fetched once by the Home page (used to resolve a symptom's speciality). */
 	specialities?: SpecialityItem[]
@@ -161,7 +150,11 @@ function SpecialitySection({ specialities = [], refreshToken }: Props) {
 			try {
 				const res = await getSymptoms()
 				if (!active) return
-				setSymptoms(res?.success && res.data && res.data.length > 0 ? res.data : DEFAULT_SYMPTOMS)
+				if (res?.success && res.data && res.data.length > 0) {
+					setSymptoms(res.data)
+				} else {
+					setSymptoms(DEFAULT_SYMPTOMS)
+				}
 			} catch {
 				if (active) setSymptoms(DEFAULT_SYMPTOMS)
 			} finally {
@@ -199,70 +192,101 @@ function SpecialitySection({ specialities = [], refreshToken }: Props) {
 		})
 	}
 
+	const openAll = () =>
+		navigation.navigate(ROUTES.MAIN.TABS, { screen: ROUTES.MAIN.SEARCH, params: { tab: 'symptoms' } })
+
+	// Home shows the first few names that fit whole; the rest (long names too) are in "View all".
+	const shown = symptoms.filter((s) => symptomMeta(s).label.length <= MAX_LABEL).slice(0, SHOWN)
+
 	return (
-		<AppSection
-			title="Not feeling well?"
-			right={
-				<AppTextLink
-					label="All symptoms"
-					onPress={() => navigation.navigate(ROUTES.MAIN.TABS, { screen: ROUTES.MAIN.SEARCH })}
-				/>
-			}
-			{...homeSectionProps(12)}
-		>
-			<View style={styles.grid}>
+		<AppSection title="Book by symptoms" {...homeSectionProps(12)}>
+			<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail}>
 				{loading
-					? [0, 1, 2, 3].map((i) => (
+					? Array.from({ length: 5 }, (_, i) => (
 							<View key={i} style={styles.item}>
 								<AppSkeleton width={64} height={64} borderRadius={32} color={APP_COLORS.divider} />
-								<AppSkeleton width={56} height={12} color={APP_COLORS.divider} />
+								<AppSkeleton width={48} height={12} color={APP_COLORS.divider} />
 							</View>
 						))
-					: symptoms.slice(0, 4).map((s) => {
+					: shown.map((s) => {
 							const meta = symptomMeta(s)
 							return (
 								<TouchableOpacity
 									key={s.id}
 									style={styles.item}
 									activeOpacity={0.8}
-									onPress={() => handleConsult(s)}
 									accessibilityRole="button"
 									accessibilityLabel={meta.label}
 									accessibilityHint="Find doctors for this symptom"
+									onPress={() => void handleConsult(s)}
 								>
-									<AppIconTile size={64} circle backgroundColor={meta.pair.bg}>
-										<AppPathIcon d={meta.icon} size={28} strokeWidth={2} color={meta.pair.ink} />
+									<AppIconTile
+										size={64}
+										circle
+										backgroundColor={APP_COLORS.surface}
+										borderColor={APP_COLORS.cardBorder}
+										style={TILE_SHADOW}
+									>
+										<AppPathIcon
+											d={meta.icon}
+											size={28}
+											strokeWidth={2}
+											color={APP_COLORS.primary}
+										/>
 									</AppIconTile>
-									<Text style={styles.label} numberOfLines={2}>
+									<AppTypography
+										style={styles.label}
+										numberOfLines={1}
+										adjustsFontSizeToFit
+										minimumFontScale={0.8}
+									>
 										{meta.label}
-									</Text>
+									</AppTypography>
 								</TouchableOpacity>
 							)
 						})}
-			</View>
+				{!loading ? (
+					<TouchableOpacity
+						style={styles.item}
+						activeOpacity={0.8}
+						onPress={openAll}
+						accessibilityRole="button"
+						accessibilityLabel="View all symptoms"
+					>
+						<AppIconTile
+							size={64}
+							circle
+							backgroundColor="#F0F7F7"
+							borderColor="#CFE3E3"
+							style={styles.viewAllTile}
+						>
+							<AppIconTile size={30} circle backgroundColor={APP_COLORS.ink}>
+								<AppPathIcon
+									d={HOME_ICONS.plus}
+									size={16}
+									strokeWidth={2.6}
+									color={APP_COLORS.surface}
+								/>
+							</AppIconTile>
+							{symptoms.length > shown.length ? (
+								<Text style={styles.moreText}>{`${symptoms.length - shown.length} more`}</Text>
+							) : null}
+						</AppIconTile>
+						<AppTypography style={styles.label} numberOfLines={1}>
+							View all
+						</AppTypography>
+					</TouchableOpacity>
+				) : null}
+			</ScrollView>
 		</AppSection>
 	)
 }
 
-export default React.memo(SpecialitySection)
-
 const styles = StyleSheet.create({
-	grid: {
-		flexDirection: 'row',
-		gap: 8,
-		paddingHorizontal: 16,
-	},
-	item: {
-		flex: 1,
-		minWidth: 0,
-		alignItems: 'center',
-		gap: 6,
-	},
-	label: {
-		fontSize: 12,
-		lineHeight: 16,
-		fontWeight: '700',
-		color: APP_COLORS.ink,
-		textAlign: 'center',
-	},
+	rail: { paddingHorizontal: 16, paddingBottom: 2, gap: 10 },
+	item: { width: 76, alignItems: 'center', gap: 6 },
+	viewAllTile: { flexDirection: 'column', gap: 2 },
+	moreText: { fontSize: 10, lineHeight: 12, fontWeight: '700', color: APP_COLORS.primary },
+	label: { fontSize: 12, lineHeight: 16, fontWeight: '700', color: '#000000', textAlign: 'center' },
 })
+export default React.memo(SpecialitySection)

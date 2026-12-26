@@ -5,7 +5,7 @@
 // payment gateway yet -- online methods are UI-only; the CTA always books via
 // createAppointment, then runs the pre-intake step and opens Appointment Confirmed.
 
-import React, { useState } from 'react'
+import React, { useRef, useState } from 'react'
 import {
 	KeyboardAvoidingView,
 	Platform,
@@ -16,7 +16,7 @@ import {
 	TouchableOpacity,
 	View,
 } from 'react-native'
-import { useNavigation, useRoute } from '@react-navigation/native'
+import { CommonActions, useNavigation, useRoute } from '@react-navigation/native'
 import type { NavigationProp, RouteProp } from '@react-navigation/native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import AsyncStorage from '@react-native-async-storage/async-storage'
@@ -106,6 +106,8 @@ type BookedAppointment = {
 	start_time: string
 	end_time: string
 	fees: number
+	/** The server decided this visit is a free follow-up (fees is 0). */
+	is_free_followup: boolean
 	created_at: string
 	status: BookedAppointmentStatus
 	doctor: BookedAppointmentDoctor
@@ -140,6 +142,7 @@ const mapBookAppointmentResponse = (response: unknown): BookAppointmentResponse 
 			start_time: String(data.start_time || ''),
 			end_time: String(data.end_time || ''),
 			fees: Number(data.fees || 0),
+			is_free_followup: !!data.is_free_followup,
 			created_at: String(data.created_at || ''),
 			status: String(data.status || 'pending'),
 			doctor: {
@@ -202,6 +205,9 @@ export default function BookingDetailsScreen() {
 	const [method, setMethod] = useState<PaymentMethodId>('upi')
 	const [isBooking, setIsBooking] = useState(false)
 	const [bookedAppointment, setBookedAppointment] = useState<BookedAppointment | null>(null)
+	// Refs, not state, so they hold at once: a second tap before React re-renders must not send a second request.
+	const bookingInFlightRef = useRef(false)
+	const bookedRef = useRef(false)
 	const [symptomsOpen, setSymptomsOpen] = useState(false)
 	const [symptoms, setSymptoms] = useState(params?.reasonForVisit ?? '')
 	const [duration, setDuration] = useState('')
@@ -214,8 +220,10 @@ export default function BookingDetailsScreen() {
 	const bookingHospitalAddress = bookedAppointment?.hospital.address || selectedHospital?.hospital.address || ''
 	const bookingDate = appointmentDateDisplay || bookedAppointment?.appointment_date || appointmentDate
 	const bookingTime = startTimeDisplay || bookedAppointment?.start_time || startTime
-	const bookingFee = bookedAppointment?.fees || fee
-	const feeText = formatInr(bookingFee) === '--' ? `₹${bookingFee}` : formatInr(bookingFee)
+	// Once booked, the server's answer wins (a free follow-up has fees 0); before that, the fee the slot page showed.
+	const bookingFee = bookedAppointment ? bookedAppointment.fees : fee
+	const isFreeFollowup = bookedAppointment ? bookedAppointment.is_free_followup : !!params?.freeFollowup
+	const feeText = isFreeFollowup ? 'Free' : formatInr(bookingFee) === '--' ? `₹${bookingFee}` : formatInr(bookingFee)
 	const distanceText = formatDistance(selectedHospital?.hospital.distance)
 
 	const patientDisplayName = params?.patientName || bookedAppointment?.patient.name || user?.name || 'You'
@@ -223,10 +231,17 @@ export default function BookingDetailsScreen() {
 
 	const speciality = doctor?.specialities?.[0] || ''
 	const experienceText = doctor?.details?.experience_years != null ? `${doctor.details.experience_years} yrs` : ''
-	const ctaLabel = method === 'later' ? 'Confirm appointment' : `Pay ${feeText}`
+	const ctaLabel = method === 'later' || isFreeFollowup ? 'Confirm appointment' : `Pay ${feeText}`
 	const paymentMethods = buildPaymentMethods(isPayLaterDisabled)
 
 	const handleConfirm = async () => {
+		// Once the appointment exists, never send another request from this booking: just bring back the step the patient was on.
+		if (bookedRef.current) {
+			setSymptomsOpen(true)
+			return
+		}
+		// A request is already on its way (a repeated tap): wait for it.
+		if (bookingInFlightRef.current) return
 		if (!doctor || !hospitalId || !appointmentDate || !startTime) {
 			showStatusModal({
 				status: 'error',
@@ -237,6 +252,8 @@ export default function BookingDetailsScreen() {
 			return
 		}
 
+		// Taken only now (after the checks above that return early), and always released in the finally below.
+		bookingInFlightRef.current = true
 		setIsBooking(true)
 		try {
 			if (!(await hasSessionToken())) {
@@ -262,6 +279,7 @@ export default function BookingDetailsScreen() {
 			const bookingResponse = mapBookAppointmentResponse(res)
 
 			if (bookingResponse.success) {
+				bookedRef.current = true
 				setBookedAppointment(bookingResponse.data)
 				// Pre-intake step first, then the full Appointment Confirmed screen
 				// (see closeSymptomsForm below).
@@ -313,6 +331,7 @@ export default function BookingDetailsScreen() {
 				submitText: 'OK',
 			})
 		} finally {
+			bookingInFlightRef.current = false
 			setIsBooking(false)
 		}
 	}
@@ -324,7 +343,10 @@ export default function BookingDetailsScreen() {
 			return
 		}
 
-		navigation.navigate(ROUTES.STACK.APPOINTMENT_CONFIRMED, {
+		// Close the booking behind the patient: the stack becomes [MainTabs (Home), AppointmentConfirmed], so Back (Android's button,
+		// iOS's swipe) from the confirmation goes Home and never to the payment, slot or doctor screens. MainTabs is rebuilt on its
+		// Home tab, whichever tab the patient was on.
+		const confirmedParams = {
 			appointmentId: bookedAppointment.id,
 			doctorName: bookingDoctorName,
 			doctorAvatar: doctor?.details?.avatar_s3_key ?? null,
@@ -341,8 +363,18 @@ export default function BookingDetailsScreen() {
 			hospitalLongitude: selectedHospital?.hospital.longitude ?? null,
 			patientName: patientDisplayName,
 			fee: bookingFee,
+			freeFollowup: isFreeFollowup,
 			paymentMethodLabel: PAYMENT_METHOD_LABELS[method],
-		})
+		}
+		navigation.dispatch(
+			CommonActions.reset({
+				index: 1,
+				routes: [
+					{ name: ROUTES.MAIN.TABS, params: { screen: ROUTES.MAIN.HOME } },
+					{ name: ROUTES.STACK.APPOINTMENT_CONFIRMED, params: confirmedParams },
+				],
+			})
+		)
 	}
 
 	const handleSubmitSymptoms = async () => {
@@ -385,7 +417,7 @@ export default function BookingDetailsScreen() {
 
 	return (
 		<View style={styles.container}>
-			<StatusBar barStyle="light-content" backgroundColor={APP_COLORS.primary} />
+			<StatusBar barStyle="light-content" />
 
 			<AppScreenHeader
 				variant="bar"
@@ -467,7 +499,11 @@ export default function BookingDetailsScreen() {
 							dashedDividers
 							rowGap={8}
 							rows={[
-								{ label: 'Consultation fee', value: feeText },
+								{
+									label: isFreeFollowup ? 'Free follow-up' : 'Consultation fee',
+									value: feeText,
+									...(isFreeFollowup ? { tone: 'free' as const } : {}),
+								},
 								{ label: 'Booking fee', value: 'Free', tone: 'free' },
 								{ label: 'To pay', value: feeText, tone: 'total', dividerBefore: true },
 							]}
@@ -487,7 +523,7 @@ export default function BookingDetailsScreen() {
 					<AppButton
 						size="lg"
 						onPress={handleConfirm}
-						disabled={isBooking}
+						disabled={isBooking || !!bookedAppointment}
 						loading={isBooking}
 						icon={({ color }) => <AppIcon name="lock" size={18} color={color} />}
 						accessibilityLabel={ctaLabel}
