@@ -92,8 +92,12 @@ export function formatKm(distance: number): string {
 	return Number.isInteger(distance) ? String(distance) : distance.toFixed(1)
 }
 
-/** The short booking reference patients see ("KH-1A2B3C4D"): the first 8 characters of the appointment's public id. */
+/**
+ * A public id as patients and staff read it: a booking id ("7K3Q-9M2X-4D8R") as it is; a UUID (older bookings, patients)
+ * shortened to "KH-" and its first 8 characters.
+ */
 export function bookingRef(publicId: string | null | undefined): string {
 	if (!publicId) return ''
+	if (publicId.length !== 36) return publicId
 	return `KH-${publicId.replace(/-/g, '').slice(0, 8).toUpperCase()}`
 }
