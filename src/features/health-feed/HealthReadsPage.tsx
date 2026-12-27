@@ -6,7 +6,7 @@
 // bookmark), and a "Didn't find your answer? Ask a verified doctor" banner. Podcasts are not part of
 // this feed. Data: GET /api/blogs?content_type=article|blog.
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
 	Animated,
 	Image,
@@ -30,7 +30,8 @@ import type { AppStackParamList } from '../../navigation/types'
 import { getAllHealthReads, type HealthRead, type HealthReadType } from '../../services/homeService'
 import { getPatientDetails } from '../profile/patient/PatientProfileService'
 import { FeedHeader } from './FeedHeader'
-import HomeOffersSection from '../dashboard/components/HomeOffersSection'
+import AdCard from '../ads/AdCard'
+import { adAfterRow, useAds } from '../ads/useAds'
 import { FEED_ICONS, lookForRead } from './feedTheme'
 import { useSavedReads } from './savedReads'
 
@@ -206,7 +207,9 @@ export default function HealthReadsPage() {
 
 	const open = (r: HealthRead) => r.slug && navigation.navigate(ROUTES.STACK.BLOG_ARTICLE, { slug: r.slug })
 
-	// The topic chips sit above the offers, outside the pager (they belong to the open tab).
+	const ads = useAds('reads', refreshToken)
+
+	// The topic chips sit outside the pager (they belong to the open tab).
 	const chipsPending = loading || readyTab !== tab
 	const renderChips = () => (
 		<>
@@ -333,49 +336,56 @@ export default function HealthReadsPage() {
 								</Text>
 							</View>
 							{list.map((r, i) => {
+								const ad = adAfterRow(ads, i, list.length)
 								const look = lookForRead(r.category, r.tag, r.title)
 								const on = isSaved(r.id)
 								return (
-									<View key={r.id} style={[styles.row, i < list.length - 1 && styles.rowRule]}>
-										<Pressable onPress={() => open(r)} style={styles.rowMain}>
-											<View style={[styles.rowArt, { backgroundColor: look.tone.bg }]}>
-												{r.image_url ? (
-													<Image source={{ uri: r.image_url }} style={styles.rowImage} />
-												) : (
-													<AppPathIcon
-														d={look.icon}
-														size={28}
-														strokeWidth={1.8}
-														color={look.tone.ink}
-													/>
-												)}
-											</View>
-											<View style={styles.rowText}>
-												<Text numberOfLines={1} style={[styles.tag, { color: look.tone.ink }]}>
-													{tagOf(r).toUpperCase()}
-												</Text>
-												<Text style={styles.rowTitle}>{r.title}</Text>
-												<Text numberOfLines={1} style={styles.meta}>
-													{metaOf(r)}
-												</Text>
-											</View>
-										</Pressable>
-										<Pressable
-											onPress={() => toggle(r.id)}
-											accessibilityRole="button"
-											accessibilityState={{ selected: on }}
-											accessibilityLabel={`${on ? 'Remove from saved' : 'Save'}: ${r.title}`}
-											style={styles.saveBtn}
-										>
-											<AppPathIcon
-												d={FEED_ICONS.bookmark}
-												size={20}
-												strokeWidth={2}
-												color={APP_COLORS.primary}
-												fill={on ? APP_COLORS.primary : 'none'}
-											/>
-										</Pressable>
-									</View>
+									<Fragment key={r.id}>
+										<View style={[styles.row, i < list.length - 1 && styles.rowRule]}>
+											<Pressable onPress={() => open(r)} style={styles.rowMain}>
+												<View style={[styles.rowArt, { backgroundColor: look.tone.bg }]}>
+													{r.image_url ? (
+														<Image source={{ uri: r.image_url }} style={styles.rowImage} />
+													) : (
+														<AppPathIcon
+															d={look.icon}
+															size={28}
+															strokeWidth={1.8}
+															color={look.tone.ink}
+														/>
+													)}
+												</View>
+												<View style={styles.rowText}>
+													<Text
+														numberOfLines={1}
+														style={[styles.tag, { color: look.tone.ink }]}
+													>
+														{tagOf(r).toUpperCase()}
+													</Text>
+													<Text style={styles.rowTitle}>{r.title}</Text>
+													<Text numberOfLines={1} style={styles.meta}>
+														{metaOf(r)}
+													</Text>
+												</View>
+											</Pressable>
+											<Pressable
+												onPress={() => toggle(r.id)}
+												accessibilityRole="button"
+												accessibilityState={{ selected: on }}
+												accessibilityLabel={`${on ? 'Remove from saved' : 'Save'}: ${r.title}`}
+												style={styles.saveBtn}
+											>
+												<AppPathIcon
+													d={FEED_ICONS.bookmark}
+													size={20}
+													strokeWidth={2}
+													color={APP_COLORS.primary}
+													fill={on ? APP_COLORS.primary : 'none'}
+												/>
+											</Pressable>
+										</View>
+										{ad && <AdCard ad={ad} style={styles.ad} />}
+									</Fragment>
 								)
 							})}
 							{list.length === 0 && (
@@ -463,21 +473,6 @@ export default function HealthReadsPage() {
 
 				{!savedOnly && <View style={styles.chipsWrap}>{renderChips()}</View>}
 
-				{/* Outside the Articles / Blogs pager: a horizontal list may not sit inside another horizontal scroller. */}
-				{!savedOnly && (
-					<View style={styles.offers}>
-						{/* Kept mounted (no reload) but hidden while the page slides in: its placeholder shows instead. */}
-						{chipsPending && (
-							<View style={styles.offersSkeleton}>
-								<AppSkeleton shimmer height={124} borderRadius={12} color={APP_COLORS.divider} />
-							</View>
-						)}
-						<View style={chipsPending ? styles.hidden : undefined}>
-							<HomeOffersSection refreshToken={refreshToken} />
-						</View>
-					</View>
-				)}
-
 				{savedOnly ? (
 					renderPage(tab)
 				) : (
@@ -562,6 +557,7 @@ const styles = StyleSheet.create({
 	page: { alignSelf: 'flex-start' },
 	body: { gap: 18, paddingTop: 18 },
 	errorBox: { paddingVertical: 32 },
+	ad: { marginVertical: 8 },
 	chips: { gap: 8, paddingHorizontal: 16 },
 	chipsSkeleton: { flexDirection: 'row', overflow: 'hidden' },
 	chip: {
@@ -579,9 +575,6 @@ const styles = StyleSheet.create({
 	pressed: { opacity: 0.92 },
 
 	chipsWrap: { paddingTop: 18 },
-	offers: { paddingTop: 18 },
-	offersSkeleton: { paddingHorizontal: 16 },
-	hidden: { display: 'none' },
 	skelStrip: { flexDirection: 'row', gap: 10, paddingHorizontal: 16, marginBottom: 18 },
 	skelCard: { width: 200, padding: 12, borderRadius: 12, backgroundColor: '#FFFFFF', gap: 8 },
 	forYou: { gap: 10 },

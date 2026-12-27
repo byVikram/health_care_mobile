@@ -41,6 +41,7 @@ import { inr, plural } from './labFormat'
 import { LabRowsSkeleton } from './LabSkeletons'
 import { LAB_CONCERNS, LAB_ICONS, LAB_TYPES, type LabItem, type LabTypeId } from './labMock'
 import type { ApiCatalogueDetail } from './labService'
+import AdCarousel from '../ads/AdCarousel'
 
 type Nav = NativeStackNavigationProp<AppStackParamList>
 
@@ -323,6 +324,8 @@ export default function LabCatalogPage() {
 						{locationText}
 					</Text>
 				</View>
+
+				<AdCarousel placement="labs" />
 
 				<View style={styles.filters}>
 					<AppTabs tabs={typeTabs} value={type} onChange={pickType} accessibilityLabel="Show" />

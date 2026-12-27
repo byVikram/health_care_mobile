@@ -44,6 +44,8 @@ import {
 	type DoctorFilters,
 	type SortKey,
 } from './doctorFilters'
+import AdCard from '../../ads/AdCard'
+import { useAds } from '../../ads/useAds'
 
 const PAGE_LIMIT = 5
 const SEARCH_DEBOUNCE_MS = 300
@@ -292,17 +294,23 @@ export default function DoctorSearchPage() {
 		setSearchQuery('')
 	}
 
+	const ads = useAds('doctors')
+	const doctorCount = sortedDoctors.length
+
 	// Render item for FlatList
 	const renderItem = useCallback(
-		({ item }: { item: DoctorSearchItem }) => {
+		({ item, index }: { item: DoctorSearchItem; index: number }) => {
 			const itemWidth: DimensionValue = `${100 / numColumns}%`
+			// after the third doctor, or after the last one in a shorter list
+			const adHere = numColumns === 1 && index === Math.min(2, doctorCount - 1) ? ads[0] : undefined
 			return (
 				<View style={{ width: itemWidth }}>
 					<DoctorSearchCard doctor={item} />
+					{adHere && <AdCard ad={adHere} style={styles.ad} />}
 				</View>
 			)
 		},
-		[isMobile, numColumns]
+		[isMobile, numColumns, ads, doctorCount]
 	)
 
 	// Skeleton placeholder list when loading
@@ -433,6 +441,8 @@ export default function DoctorSearchPage() {
 				columnWrapperStyle={numColumns > 1 ? { paddingHorizontal: 12, gap: 8 } : undefined}
 				ListHeaderComponent={
 					<>
+						{/* a grid has no room between its cards, so the ad goes above it */}
+						{numColumns > 1 && ads[0] && doctorCount > 0 && <AdCard ad={ads[0]} style={styles.ad} />}
 						{fromAi ? (
 							<AppInfoBanner
 								icon="creation"
@@ -446,13 +456,13 @@ export default function DoctorSearchPage() {
 					</>
 				}
 				ItemSeparatorComponent={() => <View style={styles.separator} />}
-				renderItem={({ item }) =>
+				renderItem={({ item, index }) =>
 					isInitialLoading && !item.id ? (
 						<View style={{ width: `${100 / numColumns}%` }}>
 							<DoctorCardSkeleton />
 						</View>
 					) : (
-						renderItem({ item: item as DoctorSearchItem })
+						renderItem({ item: item as DoctorSearchItem, index })
 					)
 				}
 				ListEmptyComponent={
@@ -605,6 +615,7 @@ const styles = StyleSheet.create({
 	aiBanner: { marginHorizontal: 16, marginTop: 12 },
 	resultsList: { flexGrow: 1 },
 	separator: { height: 8 },
+	ad: { marginHorizontal: 16, marginTop: 8 },
 	emptyContainer: {
 		paddingVertical: 40,
 		paddingHorizontal: 24,

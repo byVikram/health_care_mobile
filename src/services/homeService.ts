@@ -5,7 +5,6 @@
 // every endpoint returns the backend's `{ success, message, data }` envelope.
 import ApiService from './apiService'
 import { API_ENDPOINTS } from '../constants/apiUrls'
-import type { ToneKey } from '../config/theme'
 
 type Envelope<T> = { success: boolean; message?: string; data: T }
 
@@ -19,50 +18,6 @@ export const getUnreadNotificationCount = async (): Promise<number> => {
 export const markAllNotificationsRead = async (): Promise<number> => {
 	const res = await ApiService.post<Envelope<{ updated: number }>>(API_ENDPOINTS.NOTIFICATIONS.READ_ALL, {})
 	return res.data?.data?.updated ?? 0
-}
-
-// ---- Offers carousel (ads placement "home_offers") ----
-
-export type HomeOfferTarget =
-	{ type: 'route'; route: string; params?: Record<string, unknown> } | { type: 'url'; url: string }
-
-export interface HomeOffer {
-	public_id: string
-	tag?: string | null
-	title: string
-	subtitle?: string | null
-	cta_label?: string | null
-	tone?: ToneKey | 'ink' | null
-	target?: HomeOfferTarget | null
-	image_url?: string | null
-}
-
-export const HOME_OFFERS_PLACEMENT = 'home_offers'
-
-interface AdPlacementConfig {
-	placement?: string
-	ads?: HomeOffer[]
-	items?: HomeOffer[]
-}
-
-/** Active offers for the Home carousel. Accepts either a list of placement configs or a flat ad list. */
-export const getHomeOffers = async (): Promise<HomeOffer[]> => {
-	const res = await ApiService.getWithParams<Envelope<AdPlacementConfig[] | HomeOffer[]>>(API_ENDPOINTS.ADS.ACTIVE, {
-		placement: HOME_OFFERS_PLACEMENT,
-	})
-	const data = res.data?.data ?? []
-	if (!Array.isArray(data)) return []
-	const configs = data as AdPlacementConfig[]
-	if (configs.some((c) => Array.isArray(c.ads) || Array.isArray(c.items))) {
-		return configs
-			.filter((c) => !c.placement || c.placement === HOME_OFFERS_PLACEMENT)
-			.flatMap((c) => c.ads ?? c.items ?? [])
-	}
-	return data as HomeOffer[]
-}
-
-export const trackAdClick = async (publicId: string): Promise<void> => {
-	await ApiService.post(API_ENDPOINTS.ADS.TRACK(publicId), { event: 'click' })
 }
 
 // ---- Health reads (blogs with content_type) ----
