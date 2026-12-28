@@ -24,7 +24,7 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#ffffff"
+        "backgroundColor": "#800020"
       },
       "predictiveBackGestureEnabled": false,
       "permissions": [
@@ -54,7 +54,7 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 288,
           "resizeMode": "contain",
-          "backgroundColor": "#2B6F71"
+          "backgroundColor": "#800020"
         }
       ],
       [
