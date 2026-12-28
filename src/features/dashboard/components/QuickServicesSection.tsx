@@ -33,7 +33,7 @@ import TherapeuticSelector from './TherapeuticSelector'
 // Medicines are ordered through LabStack now and no pincode is served yet: the tile stays and says so.
 const MEDICINES_SOON = 'Medicine delivery is coming soon in your area.'
 
-type Role = 'doctor' | 'patient' | 'ancillary' | 'nurse' | null
+type Role = 'doctor' | 'patient' | 'ancillary' | 'nurse' | 'icu_care_partner' | null
 type PopupSvgIconItem = {
 	title: string
 	type: 'svg'

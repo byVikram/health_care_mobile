@@ -102,6 +102,11 @@ import HospitalsPage from '../features/profile/doctor/HospitalsPage'
 import AchievementsPage from '../features/profile/doctor/AchievementsPage'
 import FavouriteDoctorsPage from '../features/profile/doctor/FavouriteDoctorsPage'
 import WorkDocumentsPage from '../features/profile/ancillary/WorkDocumentsPage'
+import IcuAvailabilityPage from '../features/icu/partner/IcuAvailabilityPage'
+import IcuHospitalPage from '../features/icu/partner/IcuHospitalPage'
+import IcuDocumentsPage from '../features/icu/partner/IcuDocumentsPage'
+import IcuHospitalsPage from '../features/icu/patient/IcuHospitalsPage'
+import IcuHospitalDetailPage from '../features/icu/patient/IcuHospitalDetailPage'
 
 import ErrorBoundary from '../components/common/feedback/ErrorBoundary'
 
@@ -410,6 +415,31 @@ function AuthenticatedNavigator() {
 				<AppStack.Screen name={ROUTES.STACK.DOCTOR_ACHIEVEMENTS} component={AchievementsPage} />
 				<AppStack.Screen name={ROUTES.STACK.DOCTOR_FAVOURITES} component={FavouriteDoctorsPage} />
 				<AppStack.Screen name={ROUTES.STACK.PROVIDER_WORK} component={WorkDocumentsPage} />
+				<AppStack.Screen
+					name={ROUTES.STACK.ICU_AVAILABILITY}
+					component={IcuAvailabilityPage}
+					options={{ headerShown: false }}
+				/>
+				<AppStack.Screen
+					name={ROUTES.STACK.ICU_HOSPITAL}
+					component={IcuHospitalPage}
+					options={{ headerShown: false }}
+				/>
+				<AppStack.Screen
+					name={ROUTES.STACK.ICU_DOCUMENTS}
+					component={IcuDocumentsPage}
+					options={{ headerShown: false }}
+				/>
+				<AppStack.Screen
+					name={ROUTES.STACK.ICU_HOSPITALS}
+					component={IcuHospitalsPage}
+					options={{ headerShown: false }}
+				/>
+				<AppStack.Screen
+					name={ROUTES.STACK.ICU_HOSPITAL_DETAIL}
+					component={IcuHospitalDetailPage}
+					options={{ headerShown: false }}
+				/>
 				<AppStack.Screen
 					name={ROUTES.STACK.CARE_AI}
 					component={CareAiPage}

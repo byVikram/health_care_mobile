@@ -32,6 +32,7 @@ const PATHS: Record<string, string> = {
 	help: HOME_CHROME_PATHS.help,
 	settings: HOME_CHROME_PATHS.settings,
 	notifications: HOME_CHROME_PATHS.bell,
+	bed: 'M3 19V6M3 15h18v4M21 15v-3a3 3 0 0 0-3-3h-7v6M7 13a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
 }
 
 /** Icons the shared path set has no drawing for. */

@@ -91,6 +91,7 @@ npx expo prebuild --platform android       # applies app.json + plugins/ to the 
 - [docs/health-questions.md](docs/health-questions.md): the patient's My questions and the doctor's My answers (the shared question card, `scope=mine` / `answered_by_me`, "new" tracking).
 - [docs/medical-records.md](docs/medical-records.md): the patient's records list, upload and viewer.
 - [docs/app-updates.md](docs/app-updates.md): the launch-time update check.
+- [docs/icu-care.md](docs/icu-care.md): the ICU care partner role (beds dashboard, hospital, documents) and the patient's Find ICU beds.
 - [docs/care-ai.md](docs/care-ai.md): the Care AI chat: how a message goes to the backend chatbot, how a reply is drawn, recent chats, and what is not built yet.
 - [docs/welcome.md](docs/welcome.md): the Welcome screen a new account sees after registering (patient, doctor, healthcare provider), and the hand-off from the OTP step.
 

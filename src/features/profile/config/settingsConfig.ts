@@ -68,6 +68,14 @@ export const SETTINGS_CONFIG: Record<HubRole, SettingsConfig> = {
 		privacySubtitle: 'What patients can see before booking you',
 		deleteMessage: `This closes your account and you’ll stop receiving bookings. ${DELETE_NOTE}`,
 	},
+	icu: {
+		toggles: [
+			{ key: 'reminders', title: 'Bed update reminders', subtitle: 'When your numbers are getting old', defaultOn: true },
+			{ key: 'news', title: 'Karolahealth updates', subtitle: 'New features and tips', defaultOn: false },
+		],
+		privacySubtitle: 'What families can see about your hospital',
+		deleteMessage: `This closes your account and removes your hospital from the ICU list. ${DELETE_NOTE}`,
+	},
 }
 
 export const LANGUAGE_CHOICES = ['English', 'हिन्दी', 'ಕನ್ನಡ', 'தமிழ்', 'മലയാളം']

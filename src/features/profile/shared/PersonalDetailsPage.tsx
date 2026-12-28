@@ -43,7 +43,8 @@ const toOptions = (options: Option[] | string[] = []): Option[] =>
 
 export default function PersonalDetailsPage() {
 	const { role, user } = useAuth()
-	const config = PERSONAL_DETAILS_CONFIG[hubRoleFor(role) ?? 'patient']
+	const hubRole = hubRoleFor(role)
+	const config = PERSONAL_DETAILS_CONFIG[hubRole && hubRole !== 'icu' ? hubRole : 'patient']
 	const schema = useMemo(() => personalSchemaFor(config.required), [config])
 	const form = useProfileForm<PersonalDraft>({ load: config.load, save: config.save, schema })
 	const { draft, set, errors } = form

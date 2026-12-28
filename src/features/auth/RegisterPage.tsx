@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
+import { roleVariant } from './roleDisplay'
 import React, { useState, useEffect } from 'react'
 import { StyleSheet, View } from 'react-native'
 import RegisterForm from './components/RegisterForm'
@@ -79,6 +80,8 @@ export default function RegisterPage({ navigation, route }: AuthScreenProps<type
 					contactNumber={contactNumber}
 					onVerify={() => {
 						// New account: the Welcome screen first (its Set up my profile goes on to the Profile tab to fill in the details).
+						// An ICU care partner goes straight to the Beds dashboard, which asks for the hospital's details.
+						if (roleVariant(roleId, roleLabel) === 'icu') return
 						setTimeout(() => {
 							resetNavigation(ROUTES.STACK.WELCOME)
 						}, 0)

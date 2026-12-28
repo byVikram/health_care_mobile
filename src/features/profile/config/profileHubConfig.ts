@@ -11,7 +11,7 @@ import { ROUTES } from '../../../navigation/routes'
 type IconName = keyof typeof MaterialCommunityIcons.glyphMap
 type StackRoute = (typeof ROUTES.STACK)[keyof typeof ROUTES.STACK]
 
-export type HubRole = 'patient' | 'doctor' | 'ancillary'
+export type HubRole = 'patient' | 'doctor' | 'ancillary' | 'icu'
 
 export interface HubData {
 	name: string
@@ -35,6 +35,8 @@ export interface HubData {
 	hasBio: boolean
 	// ancillary
 	roleTitle: string
+	// ICU care partner
+	helpdesk: string
 }
 
 export interface HubBadge {
@@ -313,11 +315,58 @@ export const PROFILE_HUB_CONFIG: Record<HubRole, HubConfig> = {
 			{ title: 'APP', rows: [SETTINGS_ROW, SECURITY_ROW] },
 		],
 	},
+
+	icu: {
+		roleLine: (d) => ['ICU care partner', d.roleDetail].filter(Boolean).join(' · '),
+		statusTag: (d) =>
+			d.verified
+				? { label: 'Verified partner', tone: 'confirmed', icon: 'check-decagram' }
+				: d.inReview
+					? { label: 'Verification pending', tone: 'pending', icon: 'clock-outline' }
+					: null,
+		completionHint: () => undefined,
+		showHealthQr: false,
+		banners: [],
+		sections: [
+			{
+				title: 'YOUR HOSPITAL',
+				rows: [
+					{
+						key: 'hospital',
+						title: 'Hospital details',
+						subtitle: 'Name, address, map location',
+						icon: 'hospital-building',
+						tone: 'mint',
+						route: ROUTES.STACK.ICU_HOSPITAL,
+					},
+					{
+						key: 'contact',
+						title: 'Contact for families',
+						subtitle: (d) => (d.helpdesk ? `ICU helpdesk +91 ${d.helpdesk}` : 'Add your ICU helpdesk number'),
+						icon: 'phone-outline',
+						tone: 'peach',
+						route: ROUTES.STACK.ICU_HOSPITAL,
+					},
+					{
+						key: 'documents',
+						title: 'Registration & documents',
+						subtitle: 'Hospital registration, ICU licence',
+						icon: 'file-document-outline',
+						tone: 'sky',
+						route: ROUTES.STACK.ICU_DOCUMENTS,
+						badge: (d) => (d.verified ? { label: 'Verified', tone: 'confirmed' } : null),
+					},
+				],
+			},
+			{ title: 'APP', rows: [SETTINGS_ROW, SECURITY_ROW] },
+		],
+	},
 }
 
 /** Which hub a signed-in role gets; null = role keeps its older profile screen. */
 export const hubRoleFor = (role?: string | null): HubRole | null => {
 	if (role === 'doctor') return 'doctor'
+	if (role === 'icu_care_partner') return 'icu'
 	if (role === 'ancillary' || role === 'nurse') return 'ancillary'
 	if (role === 'patient' || !role) return 'patient'
 	return null

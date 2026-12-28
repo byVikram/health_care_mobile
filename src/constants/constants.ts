@@ -3,6 +3,7 @@ export const USER_ROLES = {
 	PATIENT: 'patient',
 	ANCILLARY: 'ancillary',
 	NURSE: 'nurse',
+	ICU: 'icu_care_partner',
 }
 
 export const APPOINTMENT_STATUS = {

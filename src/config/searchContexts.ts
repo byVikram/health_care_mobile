@@ -76,6 +76,10 @@ export const SEARCH_CONTEXTS = {
 		placeholder: 'Search your Care AI chats',
 		hints: ['symptom', 'medicine', 'report'],
 	},
+	icuHospitals: {
+		placeholder: 'Search hospital, area or bed type',
+		hints: ['ventilator', 'NICU', 'cardiac', 'Indiranagar'],
+	},
 	homeCareTasks: {
 		placeholder: 'Search care tasks, e.g. bathing, walking',
 		hints: ['bathing', 'walking', 'meal preparation', 'medication reminder'],

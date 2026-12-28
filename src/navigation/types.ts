@@ -189,6 +189,11 @@ export type AppStackParamList = {
 	[ROUTES.STACK.DOCTOR_ACHIEVEMENTS]: undefined
 	[ROUTES.STACK.DOCTOR_FAVOURITES]: undefined
 	[ROUTES.STACK.PROVIDER_WORK]: undefined
+	[ROUTES.STACK.ICU_AVAILABILITY]: undefined
+	[ROUTES.STACK.ICU_HOSPITAL]: undefined
+	[ROUTES.STACK.ICU_DOCUMENTS]: undefined
+	[ROUTES.STACK.ICU_HOSPITALS]: undefined
+	[ROUTES.STACK.ICU_HOSPITAL_DETAIL]: { hospitalId: string }
 	/** No params = the welcome screen; `scenario` opens straight into the chat summary / in-chat booking. */
 	[ROUTES.STACK.CARE_AI]: CareAiLaunch | undefined
 	[ROUTES.STACK.MEDICAL_RECORDS]: undefined
