@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState, type ComponentRef } from 'react'
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { getRoles } from '../auth/authService'
 import type { AuthScreenProps } from '../../navigation/types'
 import { ROUTES } from '../../navigation/routes'
 import { APP_COLORS, TONES } from '../../config/theme'
 import { AuthFooter, AuthHero, CtaButton, ICON_PATHS, PathIcon } from '../auth/components/AuthKit'
+import AppFadeIn from '../../components/common/display/AppFadeIn'
 import { PROVIDER_KINDS, roleVariant, type RoleVariant } from '../auth/roleDisplay'
 
 type Role = {
@@ -57,11 +58,31 @@ const ROLE_CARD: Record<
 	},
 }
 
+/** The tick on the chosen card: pops in with a small spring each time a card is picked. */
+function SelectedTick() {
+	const [scale] = useState(() => new Animated.Value(0))
+	useEffect(() => {
+		Animated.spring(scale, { toValue: 1, friction: 5, tension: 160, useNativeDriver: true }).start()
+	}, [scale])
+	return (
+		<Animated.View style={[styles.selTick, { transform: [{ scale }] }]}>
+			<PathIcon d={ICON_PATHS.check} size={14} color={APP_COLORS.surface} strokeWidth={3} />
+		</Animated.View>
+	)
+}
+
+// The cards come in one after another once the screen is up: the title text first, then each card a little later than the one above.
+const CARD_STAGGER_MS = 110
+const CARDS_START_MS = 140
+
 type RoleSelectionProps = AuthScreenProps<typeof ROUTES.AUTH.ROLE_SELECTION>
 
 export default function RoleSelectionScreen({ navigation }: RoleSelectionProps) {
+	// The three cards show at once from the built-in list so the screen is not empty; the server's list (real role ids) replaces it
+	// when it answers, and Continue stays off until then because registration only accepts the server's ids.
 	const [roles, setRoles] = useState<Role[]>(DEFAULT_ROLES)
-	const [loading, setLoading] = useState(true)
+	const [rolesState, setRolesState] = useState<'loading' | 'ready' | 'failed'>('loading')
+	const [reloadKey, setReloadKey] = useState(0)
 	const [selectedId, setSelectedId] = useState<string | null>(null)
 	const [kind, setKind] = useState<string | null>(null)
 	// "What do you do?" sits below the role cards, off screen on most phones: scroll to it when Healthcare provider is picked, and
@@ -76,25 +97,51 @@ export default function RoleSelectionScreen({ navigation }: RoleSelectionProps) 
 	}
 
 	useEffect(() => {
+		let active = true
 		const fetchRoles = async () => {
 			try {
-				const res = await getRoles()
-				if (res.success && Array.isArray(res.data) && res.data.length > 0) {
-					setRoles(res.data)
+				const res = await getRoles({ skipGlobalError: true })
+				if (!active) return
+				if (!res.success || !Array.isArray(res.data) || res.data.length === 0) {
+					setRolesState('failed')
+					return
 				}
+				const next: Role[] = res.data
+				setRoles(next)
+				setRolesState('ready')
+				// A card picked before the answer came stays picked: the same kind of role in the new list (ids can differ).
+				setSelectedId((current) => {
+					if (!current) return current
+					const before = DEFAULT_ROLES.find((r) => r.id === current)
+					if (next.some((r) => r.id === current)) return current
+					const variant = before ? roleVariant(before.id, before.label) : null
+					return next.find((r) => roleVariant(r.id, r.label) === variant)?.id ?? null
+				})
 			} catch (error) {
 				console.error('Error fetching roles:', error)
-				setRoles(DEFAULT_ROLES)
-			} finally {
-				setLoading(false)
+				if (active) setRolesState('failed')
 			}
 		}
-		fetchRoles()
-	}, [])
+		void fetchRoles()
+		return () => {
+			active = false
+		}
+	}, [reloadKey])
+
+	const retryRoles = () => {
+		setRolesState('loading')
+		setReloadKey((k) => k + 1)
+	}
+
+	// First launch: this is the only screen in the stack, so Login goes on top of it only if there is something to go back to.
+	const goToLogin = () => {
+		if (navigation.canGoBack()) navigation.navigate(ROUTES.AUTH.LOGIN)
+		else navigation.replace(ROUTES.AUTH.LOGIN)
+	}
 
 	const selected = roles.find((r) => r.id === selectedId)
 	const isProvider = !!selected && roleVariant(selected.id, selected.label) === 'provider'
-	const ready = !!selected && (!isProvider || !!kind)
+	const ready = rolesState === 'ready' && !!selected && (!isProvider || !!kind)
 
 	const handleContinue = async () => {
 		if (!selected || !ready) return
@@ -118,7 +165,7 @@ export default function RoleSelectionScreen({ navigation }: RoleSelectionProps) 
 				title="Create your account"
 				subtitle="First, tell us how you'll use Karolahealth."
 				height={220}
-				onBack={() => navigation.navigate(ROUTES.AUTH.LOGIN)}
+				onBack={goToLogin}
 				backLabel="Go to login"
 			/>
 
@@ -146,19 +193,18 @@ export default function RoleSelectionScreen({ navigation }: RoleSelectionProps) 
 						updateMoreBelow()
 					}}
 				>
-					<Text style={styles.eyebrow}>I AM A</Text>
+					<AppFadeIn distance={10} fromScale={1}>
+						<Text style={styles.eyebrow}>I AM A</Text>
+					</AppFadeIn>
 
-					{loading ? (
-						<ActivityIndicator size="large" color={APP_COLORS.primary} style={styles.loader} />
-					) : (
-						<View accessibilityRole="radiogroup" style={styles.cards}>
-							{roles.map((role) => {
-								const variant = roleVariant(role.id, role.label)
-								const card = ROLE_CARD[variant]
-								const on = role.id === selectedId
-								return (
+					<View accessibilityRole="radiogroup" style={styles.cards}>
+						{roles.map((role, index) => {
+							const variant = roleVariant(role.id, role.label)
+							const card = ROLE_CARD[variant]
+							const on = role.id === selectedId
+							return (
+								<AppFadeIn key={index} delay={CARDS_START_MS + index * CARD_STAGGER_MS} distance={28}>
 									<Pressable
-										key={role.id}
 										onPress={() => {
 											setSelectedId(role.id)
 											if (variant !== 'provider') setKind(null)
@@ -184,24 +230,15 @@ export default function RoleSelectionScreen({ navigation }: RoleSelectionProps) 
 										<View style={styles.iconCircle}>
 											<PathIcon d={ICON_PATHS[card.icon]} size={30} color={card.tone.ink} />
 										</View>
-										{on ? (
-											<View style={styles.selTick}>
-												<PathIcon
-													d={ICON_PATHS.check}
-													size={14}
-													color={APP_COLORS.surface}
-													strokeWidth={3}
-												/>
-											</View>
-										) : null}
+										{on ? <SelectedTick /> : null}
 									</Pressable>
-								)
-							})}
-						</View>
-					)}
+								</AppFadeIn>
+							)
+						})}
+					</View>
 
 					{isProvider ? (
-						<View style={styles.kinds}>
+						<AppFadeIn style={styles.kinds} distance={14} fromScale={1} duration={300}>
 							<Text style={styles.kindsTitle}>What do you do?</Text>
 							<View accessibilityRole="radiogroup" style={styles.kindsRow}>
 								{PROVIDER_KINDS.map((k) => {
@@ -232,7 +269,7 @@ export default function RoleSelectionScreen({ navigation }: RoleSelectionProps) 
 									)
 								})}
 							</View>
-						</View>
+						</AppFadeIn>
 					) : null}
 				</ScrollView>
 				{isProvider && !kind && moreBelow ? (
@@ -249,14 +286,15 @@ export default function RoleSelectionScreen({ navigation }: RoleSelectionProps) 
 			</View>
 
 			<AuthFooter style={styles.footer}>
+				{rolesState === 'failed' ? (
+					<Text style={styles.rolesFailed} onPress={retryRoles} accessibilityRole="button">
+						Could not load the options. Tap to try again.
+					</Text>
+				) : null}
 				<CtaButton label="Continue" onPress={handleContinue} disabled={!ready} />
 				<Text style={styles.login}>
 					Already have an account?{' '}
-					<Text
-						style={styles.loginLink}
-						onPress={() => navigation.navigate(ROUTES.AUTH.LOGIN)}
-						accessibilityRole="link"
-					>
+					<Text style={styles.loginLink} onPress={goToLogin} accessibilityRole="link">
 						Log in
 					</Text>
 				</Text>
@@ -269,7 +307,6 @@ const styles = StyleSheet.create({
 	flex: { flex: 1 },
 	container: { flex: 1, backgroundColor: APP_COLORS.surface },
 	main: { padding: 16, paddingTop: 20, gap: 10 },
-	loader: { marginTop: 32 },
 	eyebrow: { fontSize: 13, lineHeight: 18, fontWeight: '800', letterSpacing: 0.5, color: APP_COLORS.inkMuted },
 	cards: { gap: 12 },
 	card: {
@@ -363,6 +400,7 @@ const styles = StyleSheet.create({
 	moreHintPressed: { opacity: 0.85 },
 	moreHintText: { fontSize: 13, lineHeight: 18, fontWeight: '800', color: APP_COLORS.surface },
 	footer: { paddingHorizontal: 16, borderTopColor: APP_COLORS.divider },
+	rolesFailed: { fontSize: 13, lineHeight: 18, fontWeight: '700', color: APP_COLORS.primary, textAlign: 'center' },
 	login: { fontSize: 14, lineHeight: 20, color: APP_COLORS.inkMuted, textAlign: 'center' },
 	loginLink: { fontWeight: '800', color: APP_COLORS.primary },
 })

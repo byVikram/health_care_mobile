@@ -15,6 +15,7 @@ import { purgeLocalSession } from '../utils/localSession'
 import { unregisterPushToken } from '../services/pushNotificationService'
 import { logout as logoutRequest } from '../features/auth/authService'
 import { clearSessionCaches } from '../utils/sessionCache'
+import { takeFirstLaunch } from '../utils/firstLaunch'
 
 export type UserRole = 'doctor' | 'patient' | 'ancillary' | 'nurse' | 'icu_care_partner'
 
@@ -73,6 +74,8 @@ export interface AuthState {
 	notificationPromptShown: boolean
 	setNotificationPromptShown: (val: boolean) => Promise<void>
 	isLoading: boolean
+	/** True when the app has just been installed and opened for the very first time, until someone signs in: the auth stack then opens on "Create your account". */
+	isFirstLaunch: boolean
 
 	// Ancillary specialty — persisted to AsyncStorage so it survives reload/restart
 	// Format: matches lookup_ancillary_specialties.public_id (e.g. "physiotherapy", "nursing-care")
@@ -108,6 +111,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 	const [refreshToken, setRefreshToken] = useState<string | null>(null)
 	const [notificationPromptShown, setNotificationPromptShownState] = useState<boolean>(false)
 	const [isLoading, setIsLoading] = useState(true)
+	const [isFirstLaunch, setIsFirstLaunch] = useState(false)
 	const [ancillarySpecialty, setAncillarySpecialtyState] = useState<AncillarySpecialty | null>(null)
 
 	const [selectedHospital, setSelectedHospitalState] = useState<string | null>(null)
@@ -180,7 +184,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 			if (__DEV__) console.log(`[AuthContext] restored session: access token ${token ? 'found' : 'MISSING'}, refresh token ${refresh ? 'found' : 'MISSING'}`)
 			// Load persisted specialty (survives restarts)
 			const savedSpecialty = await AsyncStorage.getItem('user_specialty')
+			// Asked even when signed in, so the install is marked as seen: a later logout opens the login screen.
+			const firstLaunch = await takeFirstLaunch()
 
+			setIsFirstLaunch(firstLaunch && !token)
 			setRole(savedRole as UserRole)
 			setUser(safeJsonParse(savedUser, null))
 			setAccessToken(token)
@@ -240,6 +247,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 		setAccessToken(accessToken)
 		setRefreshToken(refreshToken)
 		setNotificationPromptShownState(nps)
+		setIsFirstLaunch(false)
 	}, [])
 
 	const updateUser = useCallback(async (updates: Partial<AuthUser>) => {
@@ -283,6 +291,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 				notificationPromptShown,
 				setNotificationPromptShown,
 				isLoading,
+				isFirstLaunch,
 				ancillarySpecialty,
 				setAncillarySpecialty,
 				selectedHospital,
@@ -298,7 +307,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 				clearAuth,
 		}),
 		[
-			role, user, accessToken, refreshToken, notificationPromptShown, setNotificationPromptShown, isLoading,
+			role, user, accessToken, refreshToken, notificationPromptShown, setNotificationPromptShown, isLoading, isFirstLaunch,
 			ancillarySpecialty, setAncillarySpecialty, selectedHospital, setSelectedHospital, selectedHospitalId,
 			setSelectedHospitalId, currentLocation, setCurrentLocation, locationStatus, setAuth, updateUser, clearAuth,
 		]

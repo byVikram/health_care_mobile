@@ -61,7 +61,7 @@ npx expo prebuild --platform android       # applies app.json + plugins/ to the 
 
 ## Navigation and auth
 
-- `App.tsx` → `AppNavigator` shows `AuthNavigator` (login → role → onboarding → register) or the signed-in stack, from `useAuth().accessToken`. The signed-in stack starts on `MainTabNavigator` (tabs vary by role) with ~50 stack screens per domain.
+- `App.tsx` → `AppNavigator` shows `AuthNavigator` (login → role → onboarding → register; a fresh install opens on role selection, "Create your account", once: `AuthContext.isFirstLaunch`, marker `auth_entry_seen` in AsyncStorage, kept after logout) or the signed-in stack, from `useAuth().accessToken`. The signed-in stack starts on `MainTabNavigator` (tabs vary by role) with ~50 stack screens per domain.
 - The sidebar and bottom tabs come from `GET /api/lookup/navigation` by role (keys only, never routes); `navigation/menuConfig.ts` holds the built-in `DEFAULT_MENU` used until the first answer. Details: [docs/navigation.md](docs/navigation.md).
 - Auth is JWT access + refresh from `health_care_backend/app/auth`: `AuthContext` holds the session, `apiService.ts` attaches the token, refreshes it, keeps the session when only the network failed (offline, timeout, 5xx) and logs out on a real 401.
 

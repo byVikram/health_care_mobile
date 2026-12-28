@@ -2,6 +2,7 @@ import React from 'react'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import type { AuthStackParamList } from './types'
 import { ROUTES } from './routes'
+import { useAuth } from '../context/AuthContext'
 
 import LoginPage from '../features/auth/LoginPage'
 import RoleSelectionScreen from '../features/onboarding/RoleSelectionScreen'
@@ -12,8 +13,13 @@ import OnboardingPage from '../features/onboarding/OnboardingPage'
 const Stack = createNativeStackNavigator<AuthStackParamList>()
 
 export default function AuthNavigator() {
+	// A new install opens on "Create your account"; every later launch, and a logout, on the login screen.
+	const { isFirstLaunch } = useAuth()
 	return (
-		<Stack.Navigator screenOptions={{ headerShown: false }}>
+		<Stack.Navigator
+			initialRouteName={isFirstLaunch ? ROUTES.AUTH.ROLE_SELECTION : ROUTES.AUTH.LOGIN}
+			screenOptions={{ headerShown: false }}
+		>
 			<Stack.Screen name={ROUTES.AUTH.LOGIN} component={LoginPage} options={{ animation: 'none' }} />
 			<Stack.Screen name={ROUTES.AUTH.ROLE_SELECTION} component={RoleSelectionScreen} />
 			<Stack.Screen
