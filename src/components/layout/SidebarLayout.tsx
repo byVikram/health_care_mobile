@@ -176,14 +176,10 @@ export default function SidebarLayout({ children, showHeader = true }: SidebarLa
 	}
 
 	const handleSearchPress = () => {
-		if (role === 'radiology') {
-			navigation.navigate(ROUTES.STACK.RADIOLOGY_ORDERS as any)
-		} else {
-			navigation.navigate(ROUTES.MAIN.TABS, {
-				screen: ROUTES.MAIN.SEARCH as any,
-				params: { focusSearch: true },
-			})
-		}
+		navigation.navigate(ROUTES.MAIN.TABS, {
+			screen: ROUTES.MAIN.SEARCH as any,
+			params: { focusSearch: true },
+		})
 	}
 
 	const openSidebar = useCallback(() => setIsSidebarOpen(true), [])

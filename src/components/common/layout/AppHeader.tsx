@@ -494,8 +494,7 @@ function RoleHomeHeader({
 	}, [avatarUri])
 
 	const isDoctor = role === 'doctor'
-	const isRadiology = role === USER_ROLES.RADIOLOGY
-	const isPatient = !isDoctor && !isRadiology
+	const isPatient = !isDoctor
 
 	// A home-care provider has no stock picture: without a photo of their own they get their initials.
 	const isProvider = role === USER_ROLES.ANCILLARY || role === USER_ROLES.NURSE
@@ -534,26 +533,15 @@ function RoleHomeHeader({
 
 	const isNurse = role === USER_ROLES.ANCILLARY || role === USER_ROLES.NURSE
 
-	const searchContext: SearchContextKey = isRadiology ? 'home.radiology' : isNurse ? 'home.ancillary' : 'doctors'
+	const searchContext: SearchContextKey = isNurse ? 'home.ancillary' : 'doctors'
 
 	// ── Handlers ─────────────────────────────────────────────────────────────
 	const handleSearchPress = () => {
-		console.log('onSearchPress =', onSearchPress)
-		console.log('isRadiology =', isRadiology)
-
 		if (onSearchPress) {
-			console.log('Using parent onSearchPress')
 			onSearchPress()
 			return
 		}
-
-		if (isRadiology) {
-			console.log('RADIOLOGY_ORDERS')
-			navigation.navigate(ROUTES.STACK.RADIOLOGY_ORDERS)
-		} else {
-			console.log('SEARCH')
-			navigation.navigate(ROUTES.STACK.DOCTOR_SEARCH)
-		}
+		navigation.navigate(ROUTES.STACK.DOCTOR_SEARCH)
 	}
 
 	const renderSearchBar = () => {

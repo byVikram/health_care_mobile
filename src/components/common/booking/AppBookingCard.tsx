@@ -1,6 +1,6 @@
 // src/components/common/booking/AppBookingCard.tsx
 //
-// Cross-vertical booking card from "My bookings" (doctor / lab / ancillary / medicines / radiology):
+// Cross-vertical booking card from "My bookings" (doctor / lab / ancillary / medicines):
 //   card: white, 1px APP_COLORS.divider border, radius 12.
 //   head (padding 14 14 12, gap 12): 48px kind tile (radius 12, TONES pair per kind — or a photo), then
 //       kind label 11/14 800 caps in the tone ink + AppTag status (STATUS_TONES key), title 16/22 800, sub 13/18 muted.
@@ -23,7 +23,7 @@ import { AppActionChip } from '../buttons/AppActionChip'
 
 type IconName = keyof typeof MaterialCommunityIcons.glyphMap
 
-export type BookingKind = 'doctor' | 'lab' | 'ancillary' | 'medicine' | 'radiology'
+export type BookingKind = 'doctor' | 'lab' | 'ancillary' | 'medicine'
 
 /** Default caps label, MaterialCommunityIcons glyph and TONES key per booking kind (My bookings design). */
 export const BOOKING_KINDS: Record<BookingKind, { label: string; icon: IconName; tone: ToneKey }> = {
@@ -31,7 +31,6 @@ export const BOOKING_KINDS: Record<BookingKind, { label: string; icon: IconName;
 	lab: { label: 'Laboratory', icon: 'flask-outline', tone: 'lilac' },
 	ancillary: { label: 'Ancillary', icon: 'hand-heart-outline', tone: 'peach' },
 	medicine: { label: 'Pharmacy order', icon: 'pill', tone: 'sand' },
-	radiology: { label: 'Radiology', icon: 'radiology-box-outline', tone: 'mint' },
 }
 
 export type AppBookingCardAction = {

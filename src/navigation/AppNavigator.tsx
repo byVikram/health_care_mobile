@@ -55,10 +55,6 @@ import MyQuestionsPage from '../features/health-feed/MyQuestionsPage'
 import MyQuestionDetailPage from '../features/health-feed/MyQuestionDetailPage'
 import MyAnswersPage from '../features/doctor/dashboard/MyAnswersPage'
 import MyAnswerDetailPage from '../features/doctor/dashboard/MyAnswerDetailPage'
-import RadiologyBookingPage from '../features/radiology/RadiologyBookingPage'
-import RadiologyBookingDetailsPage from '../features/radiology/RadiologyBookingDetailsPage'
-import RadiologySearchPage from '../features/radiology/RadiologySearchPage'
-import OrderListRadiologyPage from '../features/radiology/OrderListRadiologyPage'
 
 // Switched off: SearchPage (the Search tab) is the specialities list now, and this page bundles 18 specialty images of about 2 MB each.
 // To bring it back, un-comment this import and the screen below, and restore ROUTES.STACK.ALL_SPECIALITIES ('AllSpecialitiesPage')
@@ -175,27 +171,6 @@ function AuthenticatedNavigator() {
 					name={ROUTES.STACK.DOCTOR_MY_ANSWER_DETAIL as keyof AppStackParamList}
 					component={MyAnswerDetailPage}
 					options={{ headerShown: false }}
-				/>
-
-				<AppStack.Screen
-					name={ROUTES.STACK.RADIOLOGY_ORDERS as keyof AppStackParamList}
-					component={OrderListRadiologyPage}
-					options={{ headerShown: true, title: 'Radiology Orders' }}
-				/>
-				<AppStack.Screen
-					name={ROUTES.STACK.RADIOLOGY_LIST as keyof AppStackParamList}
-					component={RadiologySearchPage}
-					options={{ headerShown: true, title: 'Radiology List' }}
-				/>
-				<AppStack.Screen
-					name={ROUTES.STACK.PLACE_RADIOLOGY_ORDER}
-					component={RadiologyBookingPage}
-					options={{ headerShown: true, title: 'Book Radiology Scan' }}
-				/>
-				<AppStack.Screen
-					name={ROUTES.STACK.RADIOLOGY_ORDER_DETAIL as keyof AppStackParamList}
-					component={RadiologyBookingDetailsPage}
-					options={{ headerShown: true, title: 'Radiology Detail' }}
 				/>
 
 				{/* Lab Tests Ordering flow: every screen renders its own header. */}

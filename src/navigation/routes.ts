@@ -51,8 +51,6 @@ export const ROUTES = {
 		PATIENT_PAYMENT: 'PatientPayment',
 
 		COMMUNITIES: 'Communities',
-		COMMUNITY_FORUM: 'CommunityForum',
-		COMMUNITY_THREAD: 'CommunityThread',
 		BLOG_LIST: 'BlogList',
 		BLOG_ARTICLE: 'BlogArticle',
 
@@ -62,12 +60,6 @@ export const ROUTES = {
 		PATIENT_MY_QUESTION_DETAIL: 'PatientMyQuestionDetail',
 		DOCTOR_MY_ANSWERS: 'DoctorMyAnswers',
 		DOCTOR_MY_ANSWER_DETAIL: 'DoctorMyAnswerDetail',
-
-		RADIOLOGY_LIST: 'RadiologySearchPage',
-		RADIOLOGY_ORDERS: 'OrderListRadiologyPage',
-		PLACE_RADIOLOGY_ORDER: 'PlaceRadiologyOrder',
-		RADIOLOGY_ORDER_DETAIL: 'BookingDetailsRadiologyPage',
-		RADIOLOGY_SCAN_TYPES: 'Scantypeselectormodal',
 
 		LABORATORY_LIST: 'LaboratorySearchPage',
 		LABORATORY_SAMPLE_COLLECTION: 'LaboratorySampleCollectionPage',

@@ -163,6 +163,7 @@ export default function ReadArticlePage() {
 	const look = lookForRead(post.category, post.tag, post.title)
 	const author = post.author_name || post.author?.name || ''
 	const bio = post.author?.bio?.trim()
+	const doctorId = post.author?.doctor_id
 	const saved = isSaved(post.id)
 	const byline = [
 		bio && bio.length <= BIO_MAX_CHARS ? bio.replace(/\.$/, '') : '',
@@ -240,7 +241,14 @@ export default function ReadArticlePage() {
 					<Text style={styles.title} accessibilityRole="header">
 						{post.title}
 					</Text>
-					<View style={styles.authorRow}>
+					{/* a doctor named as the author can be opened */}
+					<Pressable
+						style={styles.authorRow}
+						disabled={!doctorId}
+						onPress={() => doctorId && navigation.navigate(ROUTES.STACK.DOCTOR_DETAIL, { id: doctorId })}
+						accessibilityRole={doctorId ? 'link' : undefined}
+						accessibilityLabel={doctorId ? `View ${author}’s profile` : undefined}
+					>
 						<View style={styles.avatar}>
 							<Text style={styles.avatarText}>{initialsOf(author) || 'KH'}</Text>
 						</View>
@@ -248,7 +256,8 @@ export default function ReadArticlePage() {
 							<Text style={styles.authorName}>{author || 'KarolaHealth'}</Text>
 							{!!byline && <Text style={styles.byline}>{byline}</Text>}
 						</View>
-					</View>
+						{!!doctorId && <Text style={styles.profileLink}>View profile</Text>}
+					</Pressable>
 
 					<ArticleBody content={post.content} />
 
@@ -366,6 +375,7 @@ const styles = StyleSheet.create({
 	tag: { fontSize: 11, lineHeight: 14, fontWeight: '800', letterSpacing: 0.66 },
 	title: { fontSize: 26, lineHeight: 32, fontWeight: '800', color: APP_COLORS.ink },
 	authorRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+	profileLink: { fontSize: 12, fontWeight: '800', color: APP_COLORS.primary },
 	avatar: {
 		width: 40,
 		height: 40,

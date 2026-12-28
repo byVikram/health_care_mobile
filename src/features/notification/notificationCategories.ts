@@ -36,7 +36,7 @@ const CHAT_ICON = 'M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z'
 
 const PATIENT_CATEGORIES: NotificationCategory[] = [
 	{ id: 'appts', label: 'Appointments', desc: 'Reminders, confirmations and changes', icon: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', tone: 'teal' },
-	{ id: 'reports', label: 'Reports', desc: 'Lab and scan results when they are ready', icon: REPORTS_ICON, tone: 'blue' },
+	{ id: 'reports', label: 'Reports', desc: 'Lab results when they are ready', icon: REPORTS_ICON, tone: 'blue' },
 	{ id: 'meds', label: 'Medicines', desc: 'Dose reminders and refills', icon: 'M10.5 20.5a5 5 0 0 1-7-7l6-6a5 5 0 0 1 7 7zM8.5 8.5l7 7', tone: 'purple' },
 	{
 		id: 'care',

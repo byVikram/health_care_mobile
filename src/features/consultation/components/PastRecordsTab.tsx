@@ -1,7 +1,7 @@
 // src/features/consultation/components/PastRecordsTab.tsx
 //
 // "Past records" of the consultation: three folded sections, one open at a time. Prescriptions (the patient's earlier visits with the
-// doctor's notes and the prescription), Laboratory (the HbA1c trend and every lab / radiology / patient file) and Vitals (the readings
+// doctor's notes and the prescription), Laboratory (the HbA1c trend and every lab / patient file) and Vitals (the readings
 // taken on earlier days, one row per day). Everything is the patient's real record, passed in by the page, except the vitals history,
 // which this tab asks for once when it opens.
 
@@ -20,7 +20,7 @@ import { RATING_TONES, parseRecordedAt, ratingOf, type VitalRating } from '../vi
 
 export type PastReport = {
 	id: string
-	kind: 'lab' | 'radiology' | 'ancillary'
+	kind: 'lab' | 'ancillary'
 	name: string
 	meta: string
 	statusLabel: string
@@ -37,7 +37,9 @@ type Props = {
 	formatDate: (iso?: string | null) => string
 	onReportPress: (id: string) => void
 	onNotesExpired: () => void
-	/** A report is being fetched (a scan opens full screen once it is). */
+	/** Opens the bundled DICOM sample full screen. */
+	onOpenSample: () => void
+	/** The sample is being read. */
 	opening: boolean
 }
 
@@ -150,6 +152,7 @@ export function PastRecordsTab({
 	formatDate,
 	onReportPress,
 	onNotesExpired,
+	onOpenSample,
 	opening,
 }: Props) {
 	const [open, setOpen] = useState<Section>('rx')
@@ -351,11 +354,6 @@ export function PastRecordsTab({
 						</View>
 						{loading ? (
 							<AppSkeleton width="100%" height={100} borderRadius={12} />
-						) : opening ? (
-							<View style={styles.opening}>
-								<ActivityIndicator size="large" color={APP_COLORS.primary} />
-								<Text style={styles.muted}>Loading scan…</Text>
-							</View>
 						) : reports.length === 0 ? (
 							<Empty label="No reports yet" />
 						) : (
@@ -367,13 +365,7 @@ export function PastRecordsTab({
 									accessibilityRole="button"
 								>
 									<AppIconTile
-										icon={
-											r.kind === 'radiology'
-												? 'radioactive'
-												: r.kind === 'lab'
-													? 'flask-outline'
-													: 'file-document-outline'
-										}
+										icon={r.kind === 'lab' ? 'flask-outline' : 'file-document-outline'}
 										backgroundColor={
 											r.kind === 'ancillary' ? APP_COLORS.neutralBg : APP_COLORS.mint
 										}
@@ -397,6 +389,19 @@ export function PastRecordsTab({
 								</TouchableOpacity>
 							))
 						)}
+						<TouchableOpacity
+							style={[styles.report, !loading && reports.length > 0 && styles.reportRuleAbove]}
+							onPress={onOpenSample}
+							disabled={opening}
+							accessibilityRole="button"
+						>
+							<AppIconTile icon="image-outline" backgroundColor={APP_COLORS.neutralBg} />
+							<View style={styles.reportText}>
+								<Text style={styles.reportName}>Sample DICOM image</Text>
+								<Text style={styles.muted}>Viewer demo, not a patient record</Text>
+							</View>
+							{opening && <ActivityIndicator color={APP_COLORS.primary} />}
+						</TouchableOpacity>
 					</AppSoftCard>
 				</View>
 			)}
@@ -525,9 +530,9 @@ const styles = StyleSheet.create({
 		color: APP_COLORS.inkMuted,
 	},
 
-	opening: { alignItems: 'center', paddingVertical: 24, gap: 8 },
 	report: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
 	reportRule: { borderBottomWidth: 1, borderBottomColor: APP_COLORS.divider },
+	reportRuleAbove: { borderTopWidth: 1, borderTopColor: APP_COLORS.divider },
 	reportText: { flex: 1, minWidth: 0 },
 	reportName: { fontSize: 14, lineHeight: 20, fontWeight: '800', color: APP_COLORS.ink },
 	status: { paddingHorizontal: 8, paddingVertical: 1, borderRadius: 6, maxWidth: 110 },

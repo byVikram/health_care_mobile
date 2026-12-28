@@ -3,7 +3,7 @@
 // The dark "ink" header shared by the doctor dashboard's Home / Schedule / Engage / Verify-access
 // views (source: the "Doctor Dashboard" design — avatar + name + clinic switcher + search on Home, title
 // + subtitle + an optional segmented-control slot elsewhere). Deliberately kept as its own component
-// rather than folded into the shared (patient/pharmacy/radiology/lab/nurse) AppHeader: that component
+// rather than folded into the shared (patient/pharmacy/lab/nurse) AppHeader: that component
 // already carries patient-specific scroll-collapse animation and per-role branching, and doctor
 // screens don't share its ScrollContext wiring, so extending it here would risk every other role's
 // header for no real benefit. This file is the doctor-only equivalent, made properly configurable

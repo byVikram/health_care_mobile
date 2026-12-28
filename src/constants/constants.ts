@@ -1,7 +1,6 @@
 export const USER_ROLES = {
 	DOCTOR: 'doctor',
 	PATIENT: 'patient',
-	RADIOLOGY: 'radiology',
 	ANCILLARY: 'ancillary',
 	NURSE: 'nurse',
 }

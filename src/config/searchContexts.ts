@@ -20,10 +20,6 @@ export const SEARCH_CONTEXTS = {
 		placeholder: 'Search doctors, tests or symptoms',
 		hints: ['diabetologist', 'fever', 'full body checkup', 'nurse at home', 'thyroid test'],
 	},
-	'home.radiology': {
-		placeholder: 'Search scans by ID or patient',
-		hints: ['scan ID', 'patient name', 'MRI', 'X-ray'],
-	},
 	'home.doctor': {
 		placeholder: 'Search patients, reports or questions',
 		hints: ['patient name', 'lab report', 'patient question'],
@@ -59,10 +55,6 @@ export const SEARCH_CONTEXTS = {
 	favouriteDoctors: {
 		placeholder: 'Search saved doctors by name, speciality or location',
 		hints: ['doctor name', 'speciality', 'hospital'],
-	},
-	radiologyCenters: {
-		placeholder: 'Search scan centers by name, scan or city',
-		hints: ['center name', 'MRI', 'CT scan', 'your city'],
 	},
 	events: {
 		placeholder: 'Search events by name or topic',
@@ -105,14 +97,6 @@ export const SEARCH_CONTEXTS = {
 	'appointments.doctor': {
 		placeholder: 'Search appointments by patient name',
 		hints: ['patient name', 'phone number', 'booking ID'],
-	},
-	'radiologyOrders.patient': {
-		placeholder: 'Search by center, scan or reference ID',
-		hints: ['center name', 'MRI', 'reference ID'],
-	},
-	'radiologyOrders.radiology': {
-		placeholder: 'Search by patient name, scan or reference ID',
-		hints: ['patient name', 'CT scan', 'reference ID'],
 	},
 	patientBookings: {
 		placeholder: 'Search doctor, test, service or booking ID',

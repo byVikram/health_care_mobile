@@ -25,9 +25,6 @@ export const INDIAN_MOBILE_REGEX = /^(\+?91)?[6-9]\d{9}$/
 /** 10-digit Indian mobile, with or without +91 / spaces / dashes. */
 export const isValidIndianMobile = (value: string) => INDIAN_MOBILE_REGEX.test(value.replace(/[\s-]/g, ''))
 
-/** Loose phone check used by the radiology profile: at least 10 digits once non-digits are dropped. */
-export const isValidPhone = (value: string) => value.replace(/\D/g, '').length >= 10
-
 // ---- Pincode ----
 
 /** Six digits, any first digit (the address forms; they do not reject a leading 0). */

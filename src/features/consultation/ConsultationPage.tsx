@@ -78,7 +78,6 @@ import {
 	type DocterDetails,
 	type LaboratoryReportRecord,
 	type PatientDetails,
-	type RadiologyReportRecord,
 	type TreatmentRecord,
 } from './ConsultationService'
 import { getLatestVitals, getRecentVitals, type VitalRecord } from './VitalsService'
@@ -165,18 +164,17 @@ function ordinal(n: number): string {
 	return n + (s[(v - 20) % 10] || s[v] || s[0])
 }
 
-// ── Reports tab: merge lab / radiology / ancillary into one honest list ────
+// ── Reports tab: merge lab / ancillary into one honest list ────
 
 interface ReportItem {
 	id: string
-	kind: 'lab' | 'radiology' | 'ancillary'
+	kind: 'lab' | 'ancillary'
 	name: string
 	meta: string
 	statusLabel: string
 	statusTone: { bg: string; fg: string }
 	date: string
 	fileUrl?: string | null
-	dicomKeys?: string[] | null
 }
 
 const REPORT_TONES = {
@@ -196,20 +194,6 @@ function labToReportItem(r: LaboratoryReportRecord): ReportItem {
 		statusTone: r.summary_findings ? REPORT_TONES.amber : REPORT_TONES.grey,
 		date: r.uploaded_at,
 		fileUrl: r.report_pdf_s3_key,
-	}
-}
-
-function radToReportItem(r: RadiologyReportRecord): ReportItem {
-	return {
-		id: `rad-${r.id}`,
-		kind: 'radiology',
-		name: 'Radiology scan',
-		meta: `Karolahealth Radiology · ${formatDate(r.uploaded_at)}`,
-		statusLabel: r.summary_findings ? r.summary_findings : 'View images',
-		statusTone: REPORT_TONES.grey,
-		date: r.uploaded_at,
-		fileUrl: r.report_pdf_s3_key,
-		dicomKeys: r.dicom_images_s3_keys,
 	}
 }
 
@@ -317,7 +301,6 @@ function DoctorConsultation() {
 
 	const [treatmentHistory, setTreatmentHistory] = useState<TreatmentRecord[]>([])
 	const [labReports, setLabReports] = useState<LaboratoryReportRecord[]>([])
-	const [radReports, setRadReports] = useState<RadiologyReportRecord[]>([])
 	const [ancillaryReports, setAncillaryReports] = useState<any[]>([])
 	const [reportsLoading, setReportsLoading] = useState(false)
 
@@ -382,7 +365,7 @@ function DoctorConsultation() {
 	// const pulseAnim = useRef(new Animated.Value(1)).current
 	// const pulseLoop = useRef<Animated.CompositeAnimation | null>(null)
 
-	// DICOM viewer
+	// DICOM viewer (it shows the bundled sample only: nothing in a patient's records is a DICOM file)
 	const [dicomBase64, setDicomBase64] = useState<string | null>(null)
 	const [dicomLoading, setDicomLoading] = useState(false)
 
@@ -440,15 +423,13 @@ function DoctorConsultation() {
 		;(async () => {
 			setReportsLoading(true)
 			try {
-				const [treatments, labs, rads, ancilsRes] = await Promise.all([
+				const [treatments, labs, ancilsRes] = await Promise.all([
 					patientService.getPatientTreatmentHistory(patientId),
 					patientService.getPatientLaboratoryReports(patientId),
-					patientService.getPatientRadiologyReports(patientId),
 					ApiService.get(API_ENDPOINTS.PATIENT.REPORTS(patientId)).catch(() => ({ data: { data: [] } })),
 				])
 				setTreatmentHistory(treatments)
 				setLabReports(labs)
-				setRadReports(rads)
 				const rawReports = (ancilsRes as any)?.data?.data ?? (ancilsRes as any)?.data ?? []
 				setAncillaryReports(rawReports.filter((r: any) => r.report_type?.toLowerCase() === 'ancillary'))
 			} catch (err) {
@@ -642,56 +623,29 @@ function DoctorConsultation() {
 	}, [canvasVisible, sketch])
 
 	// ── DICOM ──
-	const openDicomFromKey = async (s3Key?: string | null) => {
+	const openSampleDicom = async () => {
 		setDicomLoading(true)
-		try {
-			if (s3Key) {
-				// Plain fetch on purpose: this is a signed file link, not an API route, and ApiService would add our
-				// Authorization header to a request for another host.
-				const response = await fetch(s3Key)
-				const blob = await response.blob()
-				const reader = new FileReader()
-				reader.onloadend = () => {
-					const base64data = reader.result as string
-					setDicomBase64(base64data.split(',')[1] || base64data)
-				}
-				reader.readAsDataURL(blob)
-			} else {
-				await loadSampleDicom()
-			}
-		} catch {
-			await loadSampleDicom()
-		} finally {
-			setDicomLoading(false)
-		}
-	}
-	const loadSampleDicom = async () => {
 		try {
 			const asset = Asset.fromModule(SAMPLE_DICOM_MODULE)
 			await asset.downloadAsync()
-			if (!asset.localUri) return
+			if (!asset.localUri) throw new Error('The sample file is not available')
 			const base64 = await FileSystem.readAsStringAsync(asset.localUri, {
 				encoding: FileSystem.EncodingType.Base64,
 			})
 			setDicomBase64(base64)
 		} catch (err) {
 			console.error('[ConsultationPage] failed to load sample DICOM:', err)
+			Toast.show({ type: 'error', text1: 'Could not open the sample image' })
+		} finally {
+			setDicomLoading(false)
 		}
 	}
 
 	// ── Report tap ──
 	const handleReportPress = (item: ReportItem) => {
-		if (item.kind === 'radiology' && item.dicomKeys && item.dicomKeys.length > 0) {
-			openDicomFromKey(item.dicomKeys[0])
-			return
-		}
 		const url = buildS3Url(item.fileUrl)
 		if (url) {
 			openWebUrl(url).catch(() => Toast.show({ type: 'error', text1: 'Could not open this file' }))
-			return
-		}
-		if (item.kind === 'radiology') {
-			openDicomFromKey(null)
 		}
 	}
 
@@ -951,13 +905,9 @@ function DoctorConsultation() {
 
 	// ── Derived: reports ──
 	const reportItems: ReportItem[] = useMemo(() => {
-		const items = [
-			...labReports.map(labToReportItem),
-			...radReports.map(radToReportItem),
-			...ancillaryReports.map(ancillaryToReportItem),
-		]
+		const items = [...labReports.map(labToReportItem), ...ancillaryReports.map(ancillaryToReportItem)]
 		return items.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-	}, [labReports, radReports, ancillaryReports])
+	}, [labReports, ancillaryReports])
 
 	const hba1cSeries = useMemo(() => extractHbA1cSeries(labReports), [labReports])
 
@@ -1079,6 +1029,7 @@ function DoctorConsultation() {
 							if (item) handleReportPress(item)
 						}}
 						onNotesExpired={refreshTreatmentHistory}
+						onOpenSample={openSampleDicom}
 						opening={dicomLoading}
 					/>
 				)}
@@ -1425,8 +1376,8 @@ function DoctorConsultation() {
 			<Modal visible={!!dicomBase64} animationType="slide" onRequestClose={() => setDicomBase64(null)}>
 				<View style={styles.dicomModal}>
 					<View style={[styles.dicomModalHeader, { paddingTop: insets.top + 8 }]}>
-						<Text style={styles.dicomModalTitle}>Radiology image</Text>
-						<TouchableOpacity onPress={() => setDicomBase64(null)}>
+						<Text style={styles.dicomModalTitle}>Sample image (not a patient record)</Text>
+						<TouchableOpacity onPress={() => setDicomBase64(null)} accessibilityLabel="Close">
 							<MaterialCommunityIcons name="close" size={22} color="#FFFFFF" />
 						</TouchableOpacity>
 					</View>
