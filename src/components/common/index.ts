@@ -31,6 +31,8 @@ export { default as NotificationPermissionPopup } from './feedback/NotificationP
 export { default as EventCard } from './display/EventCard'
 export { default as CommonCard } from './display/CommonCard'
 export { default as AppSoftCard } from './display/AppSoftCard'
+export { default as AppFadeIn } from './display/AppFadeIn'
+export type { AppFadeInProps } from './display/AppFadeIn'
 export { ConsultationNotesImage } from './display/ConsultationNotesImage'
 export { PrescriptionPreview } from './display/PrescriptionPreview'
 export type { AppSoftCardProps } from './display/AppSoftCard'
