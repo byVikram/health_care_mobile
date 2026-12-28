@@ -110,8 +110,11 @@ export const verifyOtp = async (data: VerifyOtpRequest): Promise<VerifyOtpRespon
 	return res.data
 }
 
-export const getRoles = async (): Promise<VerifyRolesResponse> => {
-	const res = await ApiService.get<VerifyRolesResponse>(API_ENDPOINTS.AUTH.GET_ROLES)
+/** `skipGlobalError`: the caller shows the failure itself (Create your account does, with a retry line), so no "API Error" dialog on top. */
+export const getRoles = async (options?: { skipGlobalError?: boolean }): Promise<VerifyRolesResponse> => {
+	const res = await ApiService.get<VerifyRolesResponse>(API_ENDPOINTS.AUTH.GET_ROLES, {
+		skipGlobalError: options?.skipGlobalError,
+	})
 	return res.data
 }
 
