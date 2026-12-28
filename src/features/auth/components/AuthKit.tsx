@@ -9,6 +9,7 @@ import {
 	ActivityIndicator,
 	Animated,
 	Easing,
+	Image,
 	Keyboard,
 	KeyboardEvent,
 	LayoutChangeEvent,
@@ -68,11 +69,13 @@ export function PathIcon({
 
 export function BrandMark() {
 	return (
-		<View style={styles.brand} accessibilityRole="image" accessibilityLabel="Karolahealth">
-			<View style={[styles.brandBar, { left: 20, top: 10, width: 8, height: 28 }]} />
-			<View style={[styles.brandBar, { left: 10, top: 20, width: 28, height: 8 }]} />
-			<View style={styles.brandDot} />
-		</View>
+		<Image
+			source={require('../../../../assets/icon.png')}
+			style={styles.brand}
+			accessible
+			accessibilityRole="image"
+			accessibilityLabel="Karolahealth"
+		/>
 	)
 }
 
@@ -509,17 +512,7 @@ export function OtpBoxes({
 /* ---------------------------------------------------------------- styles */
 
 const styles = StyleSheet.create({
-	brand: { width: 48, height: 48, borderRadius: 13, backgroundColor: APP_COLORS.surface },
-	brandBar: { position: 'absolute', borderRadius: 8, backgroundColor: APP_COLORS.primary },
-	brandDot: {
-		position: 'absolute',
-		left: 32,
-		top: 10,
-		width: 7,
-		height: 7,
-		borderRadius: 4,
-		backgroundColor: APP_COLORS.mintAccent,
-	},
+	brand: { width: 48, height: 48, borderRadius: 13 },
 
 	backSlot: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
 

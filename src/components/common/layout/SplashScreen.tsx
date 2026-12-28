@@ -2,13 +2,13 @@
 //
 // Animated launch screen — "Splash C · Services around the logo" in Offline & Models.html.
 // Mounted once by App.tsx over the navigator on cold start. Frame 0 is identical to the native splash
-// (assets/splash-icon.png: the logo tile at screen centre on primary teal), so the native splash is
-// hidden on first layout with no visible jump. The logo beats, service tiles fly out and orbit, then the
+// (assets/splash-icon.png at the same size in the screen centre, on primary teal), so the native splash is
+// hidden once this screen is laid out and the logo has loaded, with no visible jump. The logo beats, service tiles fly out and orbit, then the
 // wordmark reveals. The splash stays up until the app is `ready` AND the intro has played
 // (MIN_VISIBLE_MS) — or MAX_VISIBLE_MS passes — then fades out and calls `onFinish`.
 
 import React, { useEffect, useRef, useState } from 'react'
-import { StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native'
+import { Image, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { StatusBar } from 'expo-status-bar'
 import * as ExpoSplashScreen from 'expo-splash-screen'
@@ -37,7 +37,8 @@ const EXIT_MS = 250
 
 // Geometry (dp), from the design.
 const STAGE = 300
-const LOGO = 104
+// Must equal expo-splash-screen's imageWidth in app.json, or the logo jumps when this screen takes over from the native splash.
+const LOGO = 288
 const TILE = 52
 const RING_INSET = 18
 const WORDMARK_GAP = 36
@@ -99,6 +100,8 @@ export default function SplashScreen({ ready, onFinish }: SplashScreenProps) {
 	const [timedOut, setTimedOut] = useState(false)
 	const opacity = useSharedValue(1)
 	const nativeHidden = useRef(false)
+	const laidOut = useRef(false)
+	const logoLoaded = useRef(false)
 	const exitTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
 	useEffect(() => {
@@ -119,17 +122,28 @@ export default function SplashScreen({ ready, onFinish }: SplashScreenProps) {
 
 	const leaving = (ready && introDone) || timedOut
 
+	const hideNativeSplash = () => {
+		if (nativeHidden.current) return
+		nativeHidden.current = true
+		ExpoSplashScreen.hideAsync().catch(() => {})
+	}
+
 	useEffect(() => {
 		if (!leaving || exitTimer.current) return
+		// In case the logo never reported back: the native splash must not stay on top of the app.
+		hideNativeSplash()
 		opacity.value = withTiming(0, { duration: EXIT_MS })
 		exitTimer.current = setTimeout(onFinish, EXIT_MS)
 	}, [leaving, onFinish, opacity])
 
-	// Our first frame matches the native splash exactly, so swap them as soon as we've laid out.
+	// Our first frame matches the native splash exactly, so swap them as soon as we've laid out and the logo is drawn.
 	const handleLayout = () => {
-		if (nativeHidden.current) return
-		nativeHidden.current = true
-		ExpoSplashScreen.hideAsync().catch(() => {})
+		laidOut.current = true
+		if (logoLoaded.current) hideNativeSplash()
+	}
+	const handleLogoLoad = () => {
+		logoLoaded.current = true
+		if (laidOut.current) hideNativeSplash()
 	}
 
 	const rootStyle = useAnimatedStyle(() => ({ opacity: opacity.value }))
@@ -147,7 +161,7 @@ export default function SplashScreen({ ready, onFinish }: SplashScreenProps) {
 			<View style={styles.stage}>
 				<OrbitRing reduceMotion={reduceMotion} />
 				<ServiceOrbit reduceMotion={reduceMotion} />
-				<SplashLogo reduceMotion={reduceMotion} />
+				<SplashLogo reduceMotion={reduceMotion} onLoadEnd={handleLogoLoad} />
 			</View>
 			<View style={styles.wordmark}>
 				<Title reduceMotion={reduceMotion} />
@@ -195,11 +209,11 @@ function useSpin(periodMs: number, delay: number, reduceMotion: boolean) {
 
 // ── Pieces ─────────────────────────────────────────────────────────────────────
 
-function SplashLogo({ reduceMotion }: { reduceMotion: boolean }) {
+function SplashLogo({ reduceMotion, onLoadEnd }: { reduceMotion: boolean; onLoadEnd: () => void }) {
 	const scale = useSharedValue(1)
 	useEffect(() => {
 		if (reduceMotion) return
-		// Single heartbeat (design's spBeat) — the tile itself is already on screen from the native splash.
+		// Single heartbeat (design's spBeat) — the logo itself is already on screen from the native splash.
 		scale.value = withDelay(
 			T.beat,
 			withSequence(
@@ -213,9 +227,13 @@ function SplashLogo({ reduceMotion }: { reduceMotion: boolean }) {
 
 	return (
 		<Animated.View style={[styles.logo, style]}>
-			<View style={styles.logoBarV} />
-			<View style={styles.logoBarH} />
-			<View style={styles.logoDot} />
+			{/* No fade: the native splash is already showing this image. */}
+			<Image
+				source={require('../../../../assets/splash-icon.png')}
+				style={styles.logoImage}
+				fadeDuration={0}
+				onLoadEnd={onLoadEnd}
+			/>
 		</Animated.View>
 	)
 }
@@ -395,36 +413,10 @@ const styles = StyleSheet.create({
 		top: (STAGE - LOGO) / 2,
 		width: LOGO,
 		height: LOGO,
-		borderRadius: 29,
-		backgroundColor: '#FFFFFF',
-		overflow: 'hidden',
 	},
-	logoBarV: {
-		position: 'absolute',
-		left: 43,
-		top: 22,
-		width: 18,
-		height: 60,
-		borderRadius: 9,
-		backgroundColor: APP_COLORS.primary,
-	},
-	logoBarH: {
-		position: 'absolute',
-		left: 22,
-		top: 43,
-		width: 60,
-		height: 18,
-		borderRadius: 9,
-		backgroundColor: APP_COLORS.primary,
-	},
-	logoDot: {
-		position: 'absolute',
-		left: 69,
-		top: 21,
-		width: 16,
-		height: 16,
-		borderRadius: 8,
-		backgroundColor: APP_COLORS.ink,
+	logoImage: {
+		width: LOGO,
+		height: LOGO,
 	},
 	wordmark: {
 		position: 'absolute',
