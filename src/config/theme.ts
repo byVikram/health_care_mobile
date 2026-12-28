@@ -34,8 +34,6 @@ export const theme = {
 export const APP_COLORS = {
 	primary: '#2B6F71',
 	primaryDark: '#276668',
-	// The logo's burgundy: app icon and splash only (app.json repeats it, it cannot import from here).
-	brand: '#800020',
 	ink: '#12373E',
 	inkMuted: '#5B6B6E',
 	inkDisabled: '#A3B0B2',

@@ -2,7 +2,7 @@
 //
 // Animated launch screen — "Splash C · Services around the logo" in Offline & Models.html.
 // Mounted once by App.tsx over the navigator on cold start. Frame 0 is identical to the native splash
-// (assets/splash-icon.png at the same size in the screen centre, on the brand burgundy), so the native splash is
+// (assets/splash-icon.png at the same size in the screen centre, on primary teal), so the native splash is
 // hidden once this screen is laid out and the logo has loaded, with no visible jump. The logo beats, service tiles fly out and orbit, then the
 // wordmark reveals. The splash stays up until the app is `ready` AND the intro has played
 // (MIN_VISIBLE_MS) — or MAX_VISIBLE_MS passes — then fades out and calls `onFinish`.
@@ -38,7 +38,7 @@ const EXIT_MS = 250
 // Geometry (dp), from the design.
 const STAGE = 300
 // Must equal expo-splash-screen's imageWidth in app.json, or the logo jumps when this screen takes over from the native splash.
-const LOGO = 260
+const LOGO = 288
 const TILE = 52
 const RING_INSET = 18
 const WORDMARK_GAP = 36
@@ -371,7 +371,7 @@ const styles = StyleSheet.create({
 		left: 0,
 		zIndex: 2000,
 		elevation: 2000,
-		backgroundColor: APP_COLORS.brand,
+		backgroundColor: APP_COLORS.primary,
 	},
 	// Centred on the screen (not the safe area) so the logo lands exactly where the native splash drew it.
 	stage: {
@@ -441,10 +441,10 @@ const styles = StyleSheet.create({
 		fontSize: 14,
 		lineHeight: 20,
 		fontWeight: '600',
-		color: 'rgba(255,255,255,0.8)',
+		color: APP_COLORS.mint,
 	},
 	taglineCover: {
-		backgroundColor: APP_COLORS.brand,
+		backgroundColor: APP_COLORS.primary,
 	},
 	dots: {
 		position: 'absolute',
