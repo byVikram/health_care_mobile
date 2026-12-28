@@ -201,7 +201,8 @@ export default function SidebarLayout({ children, showHeader = true }: SidebarLa
 					) : (
 						<AppSidebar
 							visible={isSidebarOpen}
-							profileCompletion={user.profileCompletion}
+							// An ICU hospital has no completion percentage.
+							profileCompletion={role === 'icu_care_partner' ? undefined : user.profileCompletion}
 							onClose={closeSidebar}
 							onLogout={clearAuth}
 							onEditProfile={handleEditProfile}

@@ -310,6 +310,15 @@ export const API_ENDPOINTS = {
 			`${BASE_URL}/api/ancillary/patient/visits/${visitId}/no-show/reply`,
 		PATIENT_BOOKING_RESTRICTION: `${BASE_URL}/api/ancillary/patient/booking-restriction`,
 	},
+	// ICU care: the partner's hospital, and the hospitals patients see (see features/icu)
+	ICU: {
+		ME: `${BASE_URL}/api/icu/me`,
+		MY_HOSPITAL: `${BASE_URL}/api/icu/me/hospital`,
+		MY_AVAILABILITY: `${BASE_URL}/api/icu/me/availability`,
+		MY_DOCUMENTS: `${BASE_URL}/api/icu/me/documents`,
+		HOSPITALS: `${BASE_URL}/api/icu/hospitals`,
+		HOSPITAL: (id: string) => `${BASE_URL}/api/icu/hospitals/${id}`,
+	},
 	// Care AI: the health-assistant chat (see features/care-ai)
 	CHATBOT: {
 		SESSIONS: `${BASE_URL}/api/chatbot/sessions`,

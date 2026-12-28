@@ -5,7 +5,7 @@ import { ALREADY_REGISTERED_MESSAGE, createUser, isAlreadyRegisteredError } from
 import { ROUTES } from '../../../navigation/routes'
 import { registrationSchema, getFieldErrors } from '../../../validation/authSchemas'
 import { APP_COLORS } from '../../../config/theme'
-import { roleDisplayName } from '../roleDisplay'
+import { roleDisplayName, roleVariant } from '../roleDisplay'
 import { usePhoneNumberHint } from '../../../hooks/usePhoneNumberHint'
 import { AppTextLink } from '../../../components/common'
 import { AuthField, AuthFooter, AuthHeaderMint, CtaButton, InfoNote, KeyboardLiftView, TermsLine } from './AuthKit'
@@ -143,7 +143,7 @@ export default function RegisterForm({
 				showsVerticalScrollIndicator={false}
 			>
 				<AuthField
-					label="Full name"
+					label={roleVariant(roleId, roleLabel) === 'icu' ? 'Hospital name' : 'Full name'}
 					icon="person"
 					placeholder="As on your ID"
 					value={formData.name}

@@ -19,6 +19,7 @@ const DEFAULT_ROLES: Role[] = [
 	{ id: 'patient', label: 'Patient' },
 	{ id: 'doctor', label: 'Doctor' },
 	{ id: 'ancillary', label: 'Ancillary' },
+	{ id: 'icu_care_partner', label: 'ICU care partner' },
 ]
 
 const ROLE_CARD: Record<
@@ -42,6 +43,12 @@ const ROLE_CARD: Record<
 		description: 'Nurse, physio, care attendant or rehab · home visits',
 		tone: TONES.peach,
 		icon: 'home',
+	},
+	icu: {
+		title: 'ICU care partner',
+		description: 'Hospitals · share how many ICU beds are free',
+		tone: TONES.lilac,
+		icon: 'hospital',
 	},
 	generic: {
 		title: '',

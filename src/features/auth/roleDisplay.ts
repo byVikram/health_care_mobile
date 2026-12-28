@@ -3,7 +3,7 @@
 // Presentation helpers for the three sign-up roles (Patient, Doctor, Healthcare provider = "ancillary") so the
 // role screen, intro slides and register form agree on names and which design variant to use.
 
-export type RoleVariant = 'patient' | 'doctor' | 'provider' | 'generic'
+export type RoleVariant = 'patient' | 'doctor' | 'provider' | 'icu' | 'generic'
 
 /** Provider kinds shown as chips on the role screen; `key` is the specialty stored/sent to the backend. */
 export const PROVIDER_KINDS = [
@@ -19,6 +19,7 @@ const VARIANT_MATCH: Record<Exclude<RoleVariant, 'generic'>, string[]> = {
 	patient: ['patient'],
 	doctor: ['doctor'],
 	provider: ['ancillary', 'healthcare provider', 'provider'],
+	icu: ['icu_care_partner', 'icu care partner'],
 }
 
 export const roleVariant = (roleId?: string, roleLabel?: string): RoleVariant => {
@@ -35,6 +36,7 @@ export const roleDisplayName = (roleId?: string, roleLabel?: string, specialty?:
 	const variant = roleVariant(roleId, roleLabel)
 	if (variant === 'patient') return 'Patient'
 	if (variant === 'doctor') return 'Doctor'
+	if (variant === 'icu') return 'ICU care partner'
 	if (variant === 'generic') return roleLabel?.trim() || roleId?.trim() || 'Member'
 	return PROVIDER_KINDS.find((k) => k.key === specialty)?.label ?? 'Healthcare provider'
 }

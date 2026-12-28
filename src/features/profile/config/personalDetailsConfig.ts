@@ -130,7 +130,8 @@ const isoOrNull = (dob: string) => (dob ? formatDateStringForApi(dob) : null)
 const changed = <K extends keyof PersonalDraft>(draft: PersonalDraft, saved: PersonalDraft, keys: K[]) =>
 	keys.some((k) => JSON.stringify(draft[k]) !== JSON.stringify(saved[k]))
 
-export const PERSONAL_DETAILS_CONFIG: Record<HubRole, PersonalDetailsConfig> = {
+// The ICU care partner has no personal details page: its profile is the hospital's.
+export const PERSONAL_DETAILS_CONFIG: Record<Exclude<HubRole, 'icu'>, PersonalDetailsConfig> = {
 	patient: {
 		subtitle: 'Used on bookings and reports',
 		photoSubtitle: 'Shown to your doctors and care team',

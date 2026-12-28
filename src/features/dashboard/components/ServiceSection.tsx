@@ -163,7 +163,13 @@ function ServicesSection({ refreshToken }: Props) {
 			art: 'blood',
 			onPress: showServiceComingSoon,
 		},
-		{ key: 'icu', label: 'ICU care', icon: ICONS.icu, art: 'icu', onPress: showServiceComingSoon },
+		{
+			key: 'icu',
+			label: 'ICU care',
+			icon: ICONS.icu,
+			art: 'icu',
+			onPress: () => navigation.navigate(ROUTES.STACK.ICU_HOSPITALS),
+		},
 	]
 	const rowTiles: Tile[] = [
 		{

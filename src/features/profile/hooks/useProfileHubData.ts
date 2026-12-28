@@ -10,6 +10,8 @@ import { fetchPatientHub } from '../patient/PatientProfileService'
 import { patientSummaryStore } from '../patient/patientSummaryStore'
 import { fetchDoctorHub } from '../doctor/doctorProfileService'
 import { fetchProviderHub } from '../ancillary/ancillaryProfileService'
+import { fetchMyIcuHospital } from '../../../services/icuService'
+import { placeOf } from '../../icu/icuFormat'
 import { ancillaryConfigFor } from '../config/ancillaryProfileConfig'
 import type { HubData, HubRole } from '../config/profileHubConfig'
 
@@ -42,6 +44,7 @@ export function useProfileHubData(role: HubRole) {
 		hospitalCount: 0,
 		hasBio: false,
 		roleTitle: role === 'ancillary' ? ancillaryConfigFor(specialtyId).roleTitle : '',
+		helpdesk: '',
 	}))
 	const [loading, setLoading] = useState(true)
 
@@ -83,6 +86,19 @@ export function useProfileHubData(role: HubRole) {
 					hospitalCount: hub.hospital_count,
 					hasBio: hub.has_about,
 					newLogins: hub.new_logins,
+				}))
+			}
+		} else if (role === 'icu') {
+			const hospital = await settle(fetchMyIcuHospital())
+			if (hospital) {
+				setData((cur) => ({
+					...cur,
+					name: hospital.name || cur.name,
+					avatarUri: hospital.photo_url || cur.avatarUri,
+					roleDetail: placeOf(hospital),
+					verified: hospital.verification_status === 'approved',
+					inReview: hospital.verification_status === 'pending' && hospital.is_complete,
+					helpdesk: hospital.helpdesk_number ?? '',
 				}))
 			}
 		} else {

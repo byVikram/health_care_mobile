@@ -26,6 +26,7 @@ export const INTRO_EYEBROW: Record<RoleVariant, string> = {
 	patient: 'FOR PATIENTS',
 	doctor: 'FOR DOCTORS',
 	provider: 'FOR HEALTHCARE PROVIDERS',
+	icu: 'FOR ICU CARE PARTNERS',
 	generic: 'WELCOME TO KAROLAHEALTH',
 }
 
@@ -101,8 +102,29 @@ const GENERIC_SLIDES = neutralSlides([
 	{ ...VERIFY_SLIDE, body: 'Upload your ID and documents. Our team checks them before your account goes live.' },
 ])
 
+const ICU_SLIDES = neutralSlides([
+	{
+		title: 'Help families find an ICU bed',
+		body: 'Add your hospital once. Patients nearby can see it and call your ICU helpdesk.',
+		cardTitle: 'Your hospital',
+		cardSub: 'Name, address and helpdesk',
+		chip: 'Set up once',
+		action: 'Add',
+	},
+	{
+		title: 'Update free beds in seconds',
+		body: 'Tap plus or minus for each kind of ICU bed. Families see the numbers and when you updated them.',
+		cardTitle: 'General ICU',
+		cardSub: 'Adult critical care',
+		chip: '4 beds free',
+		action: 'Update',
+	},
+	{ ...VERIFY_SLIDE, body: 'Upload your hospital registration and ICU licence. Our team checks them before patients see you.' },
+])
+
 export const INTRO_SLIDES: Record<RoleVariant, IntroSlide[]> = {
 	generic: GENERIC_SLIDES,
+	icu: ICU_SLIDES,
 	patient: [
 		{
 			tint: '#DDEBFA',

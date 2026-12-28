@@ -34,12 +34,13 @@ export const lookupKey = <T>(map: Record<string, T>, key: string): T | undefined
 	Object.prototype.hasOwnProperty.call(map, key) ? map[key] : undefined
 
 /** The role a user gets a menu for: the backend's three menus, plus 'other' (any role without one). */
-export type MenuRole = 'patient' | 'doctor' | 'ancillary' | 'other'
+export type MenuRole = 'patient' | 'doctor' | 'ancillary' | 'icu_care_partner' | 'other'
 
 export const menuRoleFor = (role?: string | null): MenuRole => {
 	if (role === USER_ROLES.PATIENT) return 'patient'
 	if (role === USER_ROLES.DOCTOR) return 'doctor'
 	if (role === USER_ROLES.ANCILLARY || role === USER_ROLES.NURSE) return 'ancillary'
+	if (role === USER_ROLES.ICU) return 'icu_care_partner'
 	return 'other'
 }
 
@@ -128,6 +129,10 @@ export const DEFAULT_MENU: Record<MenuRole, NavigationConfig> = {
 			HELP,
 			SETTINGS,
 		],
+	},
+	icu_care_partner: {
+		bottomTabs: [tab('icu_beds', 'Beds', 'bed'), tab('profile', 'Profile', 'profile')],
+		sidebar: [row('notifications', 'Notifications', 'notifications'), HELP, SETTINGS],
 	},
 	// No server menu: the docked tab bar of MainTabNavigator stays, and the drawer lists the generic rows.
 	other: {

@@ -17,7 +17,7 @@ import { logout as logoutRequest } from '../features/auth/authService'
 import { clearSessionCaches } from '../utils/sessionCache'
 import { takeFirstLaunch } from '../utils/firstLaunch'
 
-export type UserRole = 'doctor' | 'patient' | 'ancillary' | 'nurse'
+export type UserRole = 'doctor' | 'patient' | 'ancillary' | 'nurse' | 'icu_care_partner'
 
 // Canonical specialty IDs from lookup_ancillary_specialties.public_id
 export type AncillarySpecialty =

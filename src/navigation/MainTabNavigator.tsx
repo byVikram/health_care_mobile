@@ -31,6 +31,7 @@ import ProviderSchedulePage from '../features/ancillary/staff/ProviderSchedulePa
 import DoctorHomeScreen from '../features/doctor/dashboard/DoctorHomeScreen'
 import DoctorScheduleScreen from '../features/doctor/dashboard/DoctorScheduleScreen'
 import DoctorEngageScreen from '../features/doctor/dashboard/DoctorEngageScreen'
+import IcuBedsScreen from '../features/icu/partner/IcuBedsScreen'
 import { HomeSheetsProvider, useHomeSheets } from '../features/dashboard/HomeSheetsContext'
 import HomeSheetsHost from '../features/dashboard/components/HomeSheetsHost'
 import { NavigationConfigProvider, useNavigationConfig } from './NavigationConfigContext'
@@ -49,10 +50,12 @@ function HomeWithSidebar() {
 		? PatientHomeScreen
 		: role === USER_ROLES.ANCILLARY
 			? ProviderTodayScreen
-			: DashboardPage
+			: role === USER_ROLES.ICU
+				? IcuBedsScreen
+				: DashboardPage
 	return (
-		// The provider's Today has its own header (see ProviderHomeHeader); the drawer is still this layout's.
-		<SidebarLayout showHeader={role !== USER_ROLES.ANCILLARY}>
+		// The provider's Today and the ICU Beds screen have their own headers; the drawer is still this layout's.
+		<SidebarLayout showHeader={role !== USER_ROLES.ANCILLARY && role !== USER_ROLES.ICU}>
 			<Home />
 		</SidebarLayout>
 	)
@@ -225,6 +228,7 @@ const TAB_TARGETS: Record<string, { route: string } | { sheet: HomeSheetKey }> =
 	provider_schedule: { route: ROUTES.MAIN.PORTAL },
 	provider_earnings: { route: ROUTES.MAIN.EARNINGS },
 	profile: { route: ROUTES.MAIN.PROFILE },
+	icu_beds: { route: ROUTES.MAIN.HOME },
 }
 
 function toFloatingTabs(tabs: NavTab[]): FloatingTab[] {
@@ -473,9 +477,11 @@ function MainTabs() {
 	const { refresh: refreshLocation } = useAutoLocation(isPatient && Platform.OS !== 'web')
 	// Doctor persona: Schedule + Engage replace Portal/Search/Ancillary (none of those apply to a
 	// doctor's own dashboard) — see the doctor bottom tabs (backend menu) / DoctorHomeScreen / DoctorScheduleScreen / DoctorEngageScreen.
-	const shouldShowSearch = role !== 'doctor'
-	const shouldShowAncillary = !isNurse && !isDoctor
-	const shouldShowPortal = !isDoctor
+	// The ICU care partner has Home (Beds) and Profile only.
+	const isIcu = role === USER_ROLES.ICU
+	const shouldShowSearch = !isDoctor && !isIcu
+	const shouldShowAncillary = !isNurse && !isDoctor && !isIcu
+	const shouldShowPortal = !isDoctor && !isIcu
 
 	return (
 		<>
