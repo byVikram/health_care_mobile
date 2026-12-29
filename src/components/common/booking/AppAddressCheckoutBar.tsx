@@ -6,7 +6,7 @@
 
 import React from 'react'
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
-import { MaterialCommunityIcons } from '@expo/vector-icons'
+import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { APP_COLORS } from '../../../config/theme'
 
@@ -76,7 +76,6 @@ const styles = StyleSheet.create({
 		width: 44,
 		height: 44,
 		borderRadius: 22,
-		backgroundColor: APP_COLORS.mint,
 		alignItems: 'center',
 		justifyContent: 'center',
 	},

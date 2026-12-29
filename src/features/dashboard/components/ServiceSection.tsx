@@ -1,8 +1,7 @@
 // src/features/dashboard/components/ServiceSection.tsx
 //
-// Patient Home "Find care" block ("1 · Home — new icons"): four equal columns. The card carousel (HomeHeroCarousel) spans
-// three columns and three rows; Ambulance, Blood bank and ICU care sit in the fourth column beside it, and Lab tests,
-// Pharmacy, Ancillary care and Emergency are the row below. Tiles carry a soft shadow.
+// Patient Home "Find care" block: the card carousel (HomeHeroCarousel) with Emergency, Ancillary care and Blood bank in
+// a column beside it, and Appointments, Lab tests, Pharmacy, ICU care and Ambulance in the row below. Tiles carry a soft shadow.
 import React, { useEffect, useState } from 'react'
 import { AccessibilityInfo, StyleSheet, TouchableOpacity, View, useWindowDimensions } from 'react-native'
 import Svg, { Path } from 'react-native-svg'
@@ -14,6 +13,7 @@ import { ROUTES } from '../../../navigation/routes'
 import type { AppStackParamList } from '../../../navigation/types'
 import { showComingSoon, showServiceComingSoon } from '../../../utils/toast'
 import { useHomeSheets } from '../HomeSheetsContext'
+import { FALLBACK_EMERGENCY_NUMBER, openContactUrl, telUrl, useAppConfig } from '../useHomeChromeData'
 import EmergencyArt from '../../../assets/quick-services/emergency.svg'
 import AmbulanceArt from '../../../assets/quick-services/ambulance.svg'
 import BloodBankArt from '../../../assets/quick-services/blood-bank.svg'
@@ -21,6 +21,7 @@ import IcuArt from '../../../assets/quick-services/icu.svg'
 import PharmacyArt from '../../../assets/quick-services/pharmacy.svg'
 import LabArt from '../../../assets/quick-services/lab.svg'
 import AncillaryArt from '../../../assets/quick-services/ancilary.svg'
+import AppointmentsArt from '../../../assets/quick-services/appointments.svg'
 import {
 	HOME_ILLUSTRATION_BG,
 	// eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -46,6 +47,8 @@ const LABEL_HEIGHT = 16
 const LABEL_GAP = 6
 /** The square icon box (the same wide and tall). */
 const BOX = 64
+/** Five tiles share the bottom row. */
+const COLUMNS = 5
 
 // Stroke icons (24x24) from the design.
 const ICONS = {
@@ -117,6 +120,7 @@ function SosIcon({ color }: { color: string }) {
 const TILE_ART: Record<HomeServiceIllustrationKey, React.ComponentType<{ width: number; height: number }>> = {
 	emergency: EmergencyArt,
 	ancillary: AncillaryArt,
+	appointments: AppointmentsArt,
 	blood: BloodBankArt,
 	lab: LabArt,
 	pharmacy: PharmacyArt,
@@ -137,55 +141,28 @@ type Tile = {
 function ServicesSection({ refreshToken }: Props) {
 	const navigation = useNavigation<NavigationProp<AppStackParamList>>()
 	const { open } = useHomeSheets()
+	const appConfig = useAppConfig()
+	const emergencyNumber = appConfig?.emergency_number || FALLBACK_EMERGENCY_NUMBER
 	const { width } = useWindowDimensions()
 
 	// Small square boxes (the same wide and tall). The card fills the rest of the width and spans three rows, so its gap to the side
 	// boxes and to the row below is the same GAP.
-	const box = BOX
+	const box = Math.min(BOX, Math.floor((width - SIDE_PADDING * 2 - GAP * (COLUMNS - 1)) / COLUMNS))
 	const contentWidth = width - SIDE_PADDING * 2
 	const cardWidth = contentWidth - box - GAP
 	const cardHeight = (box + LABEL_GAP + LABEL_HEIGHT) * 3 + GAP * 2
 
+	const openSearch = () =>
+		navigation.navigate(ROUTES.MAIN.TABS, { screen: ROUTES.MAIN.SEARCH, params: { mode: 'clinic' } })
+
 	const sideTiles: Tile[] = [
 		{
-			key: 'ambulance',
-
-			label: 'Ambulance',
-			icon: ICONS.ambulance,
-			art: 'ambulance',
-			onPress: showServiceComingSoon,
-		},
-		{
-			key: 'blood',
-
-			label: 'Blood bank',
-			icon: ICONS.bloodBank,
-			art: 'blood',
-			onPress: showServiceComingSoon,
-		},
-		{
-			key: 'icu',
-			label: 'ICU care',
-			icon: ICONS.icu,
-			art: 'icu',
-			onPress: () => navigation.navigate(ROUTES.STACK.ICU_HOSPITALS),
-		},
-	]
-	const rowTiles: Tile[] = [
-		{
-			key: 'lab',
-			label: 'Lab tests',
-			icon: ICONS.lab,
-			art: 'lab',
-			onPress: () => navigation.navigate(ROUTES.STACK.LABORATORY_LIST),
-		},
-		{
-			key: 'pharmacy',
-
-			label: 'Pharmacy',
-			icon: ICONS.pharmacy,
-			art: 'pharmacy',
-			onPress: () => showComingSoon(MEDICINES_SOON),
+			key: 'emergency',
+			label: 'Emergency',
+			icon: ICONS.emergency,
+			art: 'emergency',
+			danger: true,
+			onPress: () => void openContactUrl(telUrl(emergencyNumber)),
 		},
 		{
 			key: 'ancillary',
@@ -196,12 +173,47 @@ function ServicesSection({ refreshToken }: Props) {
 			onPress: () => open('ancillary'),
 		},
 		{
-			key: 'emergency',
-
-			label: 'Emergency',
-			icon: ICONS.emergency,
-			art: 'emergency',
-			danger: true,
+			key: 'blood',
+			label: 'Blood bank',
+			icon: ICONS.bloodBank,
+			art: 'blood',
+			onPress: showServiceComingSoon,
+		},
+	]
+	const rowTiles: Tile[] = [
+		{
+			key: 'appointments',
+			label: 'Appointments',
+			icon: ICONS.ancillary,
+			art: 'appointments',
+			onPress: openSearch,
+		},
+		{
+			key: 'lab',
+			label: 'Lab tests',
+			icon: ICONS.lab,
+			art: 'lab',
+			onPress: () => navigation.navigate(ROUTES.STACK.LABORATORY_LIST),
+		},
+		{
+			key: 'pharmacy',
+			label: 'Pharmacy',
+			icon: ICONS.pharmacy,
+			art: 'pharmacy',
+			onPress: () => showComingSoon(MEDICINES_SOON),
+		},
+		{
+			key: 'icu',
+			label: 'ICU care',
+			icon: ICONS.icu,
+			art: 'icu',
+			onPress: () => navigation.navigate(ROUTES.STACK.ICU_HOSPITALS),
+		},
+		{
+			key: 'ambulance',
+			label: 'Ambulance',
+			icon: ICONS.ambulance,
+			art: 'ambulance',
 			onPress: showServiceComingSoon,
 		},
 	]
@@ -210,7 +222,7 @@ function ServicesSection({ refreshToken }: Props) {
 		<TouchableOpacity
 			key={t.key}
 			// the tile (box + label) is wider than the box so a long label fits; the negative margin keeps the box where it was
-			style={[styles.tile, { width: box + GAP * 2, marginHorizontal: -GAP }]}
+			style={[styles.tile, { width: box + GAP, marginHorizontal: -GAP / 2 }]}
 			activeOpacity={0.8}
 			onPress={t.onPress}
 			accessibilityRole="button"

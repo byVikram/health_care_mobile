@@ -38,8 +38,7 @@ const titleCase = (s: string) => s.replace(/[_-]+/g, ' ').trim()
 export function DoctorAchievementCards({ items }: { items: DoctorAchievementItem[] }) {
 	const { width } = useWindowDimensions()
 	// One card plus a sliver of the next, so it reads as swipeable.
-	const cardWidth = Math.min(width - 48, 420)
-	const single = items.length === 1
+	const cardWidth = Math.min(width - 88, 300)
 
 	return (
 		<ScrollView
@@ -54,7 +53,7 @@ export function DoctorAchievementCards({ items }: { items: DoctorAchievementItem
 				const type = titleCase(item.achievement_type ?? '')
 				const { tone, icon } = lookOf(type)
 				const year = yearOf(item.achievement_date)
-				const cardStyle = [styles.card, { width: single ? width - SIDE * 2 : cardWidth }]
+				const cardStyle = [styles.card, { width: cardWidth }]
 				return (
 					<View key={item.id} style={cardStyle}>
 						<View style={[styles.hero, { backgroundColor: tone.bg }]}>

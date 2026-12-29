@@ -7,11 +7,12 @@
 import React from 'react'
 import Svg, { Circle, G, Path, Rect, Text as SvgText } from 'react-native-svg'
 
-export type HomeServiceIllustrationKey = 'emergency' | 'ancillary' | 'blood' | 'lab' | 'pharmacy' | 'icu' | 'ambulance'
+export type HomeServiceIllustrationKey = 'emergency' | 'ancillary' | 'appointments' | 'blood' | 'lab' | 'pharmacy' | 'icu' | 'ambulance'
 
 export const HOME_ILLUSTRATION_BG: Record<HomeServiceIllustrationKey, { bg: string; border: string }> = {
 	emergency: { bg: '#FDE3E1', border: '#F3C5BF' },
 	ancillary: { bg: '#EEF0D6', border: '#DDE1B5' },
+	appointments: { bg: '#E1EEED', border: '#C6DEDC' },
 	blood: { bg: '#FDE3E1', border: '#F3C5BF' },
 	lab: { bg: '#F7DFF1', border: '#EBC3E1' },
 	pharmacy: { bg: '#FDEBD2', border: '#F4D5AB' },

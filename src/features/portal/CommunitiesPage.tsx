@@ -6,12 +6,11 @@
 // Built from the shared pieces: AppScreenHeader (with AppSearchBar in its slot), AppSection, AppActionChip,
 // AppInfoBanner, AppCatalogEmpty, AppIconTile and AppSkeleton.
 import React, { useEffect, useMemo, useState } from 'react'
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useNavigation, type NavigationProp } from '@react-navigation/native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import {
-	AppActionChip,
 	AppCatalogEmpty,
 	AppIconTile,
 	AppInfoBanner,
@@ -144,15 +143,18 @@ export default function CommunitiesPage() {
 									{matching.map((g, i) => {
 										const v = communityVisual(g)
 										return (
-											<View
+											<Pressable
 												key={g.id}
-												style={[styles.row, i < matching.length - 1 && styles.rowRule]}
+												onPress={() => void openCommunity(g.link)}
+												accessibilityRole="link"
+												accessibilityLabel={`${g.name}. ${g.description}. Opens outside the app`}
+												style={({ pressed }) => [
+													styles.row,
+													i < matching.length - 1 && styles.rowRule,
+													pressed && styles.rowPressed,
+												]}
 											>
-												<View
-													style={styles.rowMain}
-													accessible
-													accessibilityLabel={`${g.name}. ${g.description}`}
-												>
+												<View style={styles.rowMain}>
 													<AppIconTile size={48} radius={14} backgroundColor={v.bg}>
 														<AppPathIcon
 															d={v.icon}
@@ -172,13 +174,15 @@ export default function CommunitiesPage() {
 														)}
 													</View>
 												</View>
-												<AppActionChip
-													label="Join ↗"
-													onPress={() => void openCommunity(g.link)}
-													accessibilityLabel={`Join ${g.name}, opens outside the app`}
-													style={styles.joinChip}
-												/>
-											</View>
+												<View style={styles.linkButton}>
+													<AppPathIcon
+														d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3"
+														size={20}
+														strokeWidth={2}
+														color={APP_COLORS.primary}
+													/>
+												</View>
+											</Pressable>
 										)
 									})}
 								</View>
@@ -187,7 +191,7 @@ export default function CommunitiesPage() {
 
 						{/* NOTE */}
 						<AppInfoBanner
-							title="Join opens the group outside KarolaHealth."
+							title="Communities open outside KarolaHealth."
 							icon={null}
 							subtitle="The group’s own rules apply there. Advice there doesn’t replace a consultation."
 							style={styles.note}
@@ -210,19 +214,15 @@ const styles = StyleSheet.create({
 	scroll: { flex: 1 },
 	content: { paddingTop: 16, gap: 20, flexGrow: 1 },
 
-	row: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 12 },
+	row: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 12, paddingHorizontal: 16 },
+	rowPressed: { opacity: 0.6 },
 	rowRule: { borderBottomWidth: 1, borderBottomColor: APP_COLORS.divider },
 	rowMain: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
 	skeletonCol: { flex: 1, gap: 8 },
 	textCol: { flex: 1, minWidth: 0, gap: 2 },
 	name: { fontSize: 15, lineHeight: 20, fontWeight: '800', color: APP_COLORS.ink },
 	desc: { fontSize: 13, lineHeight: 18, color: APP_COLORS.inkMuted },
-	joinChip: {
-		paddingHorizontal: 14,
-		marginTop: 6,
-		borderColor: APP_COLORS.primary,
-		backgroundColor: APP_COLORS.surface,
-	},
+	linkButton: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', marginTop: 6 },
 
 	note: { marginHorizontal: 16 },
 })
