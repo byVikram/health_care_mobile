@@ -316,6 +316,8 @@ export const API_ENDPOINTS = {
 		MY_HOSPITAL: `${BASE_URL}/api/icu/me/hospital`,
 		MY_AVAILABILITY: `${BASE_URL}/api/icu/me/availability`,
 		MY_DOCUMENTS: `${BASE_URL}/api/icu/me/documents`,
+		MY_REGISTRATION: `${BASE_URL}/api/icu/me/registration`,
+		MY_REMINDERS: `${BASE_URL}/api/icu/me/reminders`,
 		HOSPITALS: `${BASE_URL}/api/icu/hospitals`,
 		HOSPITAL: (id: string) => `${BASE_URL}/api/icu/hospitals/${id}`,
 	},

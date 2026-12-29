@@ -115,6 +115,7 @@ export function AskQuestionSheet({ visible, onClose, onPosted, onViewQuestion }:
 	// Reset every time the sheet opens, and pick up the patient's city for the post.
 	useEffect(() => {
 		if (!visible) return
+		// eslint-disable-next-line react-hooks/set-state-in-effect
 		setWho(SELF_MEMBER_KEY)
 		setWhoOpen(false)
 		setTagsOpen(false)

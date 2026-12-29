@@ -14,10 +14,11 @@ import {
 	AppSelect,
 	AppTag,
 	FORM_SELECT_PROPS,
+	sheetErrorMessage,
+	LocationCard,
 } from '../../../components/common'
 import { APP_COLORS } from '../../../config/theme'
 import {
-	icuErrorMessage,
 	saveMyIcuHospital,
 	type HospitalDetails,
 	type HospitalType,
@@ -25,9 +26,9 @@ import {
 } from '../../../services/icuService'
 import { ProfileScreen } from '../../profile/shared/components/ProfileScreen'
 import { useAvatarChange } from '../../profile/hooks/useAvatarChange'
-import { LocationCard } from '../components/LocationCard'
 import { PinSheet, type Pin } from '../components/PinSheet'
 import { HOSPITAL_TYPE_OPTIONS } from '../icuFormat'
+import { HospitalFormSkeleton } from '../components/IcuSkeletons'
 import { useMyHospital } from './useMyHospital'
 
 type Form = {
@@ -123,7 +124,7 @@ export default function IcuHospitalPage() {
 			Toast.show({ type: 'success', text1: 'Hospital details saved' })
 			navigation.goBack()
 		} catch (e) {
-			setSaveError(icuErrorMessage(e))
+			setSaveError(sheetErrorMessage(e))
 		} finally {
 			setSaving(false)
 		}
@@ -134,6 +135,7 @@ export default function IcuHospitalPage() {
 			title="Hospital details"
 			subtitle="Shown to families looking for ICU beds"
 			loading={loading}
+			skeleton={<HospitalFormSkeleton />}
 			loadError={loadError}
 			onRetry={retry}
 			saveError={saveError}

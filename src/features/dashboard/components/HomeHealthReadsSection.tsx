@@ -118,7 +118,9 @@ function HomeHealthReadsSection({ refreshToken }: Props) {
 	}
 	// The tab row follows the page as soon as the swipe passes the middle, so the underline moves with your finger.
 	const onPagerScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-		const index = Math.max(0, Math.min(TABS.length - 1, Math.round(e.nativeEvent.contentOffset.x / width)))
+		const x = e.nativeEvent.contentOffset.x
+		scrollX.setValue(x)
+		const index = Math.max(0, Math.min(TABS.length - 1, Math.round(x / width)))
 		if (index === pageRef.current) return
 		pageRef.current = index
 		setTab(TABS[index].key)
@@ -249,6 +251,7 @@ function HomeHealthReadsSection({ refreshToken }: Props) {
 				showsHorizontalScrollIndicator={false}
 				decelerationRate="fast"
 				scrollEventThrottle={16}
+				// eslint-disable-next-line react-hooks/refs
 				onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], {
 					useNativeDriver: true,
 					listener: onPagerScroll,

@@ -4,17 +4,24 @@ import React, { useCallback, useState } from 'react'
 import { Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, View } from 'react-native'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
-import { AppButton, AppEmptyCard, AppFooterBar, AppScreenHeader, AppSkeleton } from '../../../components/common'
+import {
+	AppButton,
+	AppEmptyCard,
+	AppFooterBar,
+	AppScreenHeader,
+	sheetErrorMessage,
+	LocationCard,
+} from '../../../components/common'
 import { useAuth } from '../../../context/AuthContext'
 import type { ROUTES } from '../../../navigation/routes'
 import type { AppStackParamList } from '../../../navigation/types'
-import { fetchIcuHospital, icuErrorMessage, type IcuHospital } from '../../../services/icuService'
+import { fetchIcuHospital, type IcuHospital } from '../../../services/icuService'
 import { APP_COLORS } from '../../../config/theme'
 import { formatKm } from '../../../utils/formatters'
 import { callPhone, openDirections } from '../../../utils/maps'
 import { AmbulanceBanner } from '../components/AmbulanceBanner'
 import { BedRows } from '../components/BedRows'
-import { LocationCard } from '../components/LocationCard'
+import { HospitalDetailSkeleton } from '../components/IcuSkeletons'
 import { fullAddress, hospitalTypeLabel, phoneLabel, updatedLabel } from '../icuFormat'
 import { useLiveRefresh } from './useLiveRefresh'
 
@@ -34,7 +41,7 @@ export default function IcuHospitalDetailPage({ route }: Props) {
 			setHospital(await fetchIcuHospital(hospitalId, lat, lng))
 			setError(null)
 		} catch (e) {
-			setError(icuErrorMessage(e, 'Check your connection and try again.'))
+			setError(sheetErrorMessage(e, 'Check your connection and try again.'))
 		}
 	}, [hospitalId, lat, lng])
 
@@ -80,12 +87,7 @@ export default function IcuHospitalDetailPage({ route }: Props) {
 				contentContainerStyle={styles.content}
 				refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
 			>
-				{!hospital && !error ? (
-					<>
-						<AppSkeleton width="100%" height={72} borderRadius={14} color={APP_COLORS.mint} />
-						<AppSkeleton width="100%" height={300} borderRadius={14} color={APP_COLORS.mint} />
-					</>
-				) : null}
+				{!hospital && !error ? <HospitalDetailSkeleton /> : null}
 
 				{!hospital && error ? (
 					<>
