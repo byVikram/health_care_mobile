@@ -119,7 +119,7 @@ const ICU_SLIDES = neutralSlides([
 		chip: '4 beds free',
 		action: 'Update',
 	},
-	{ ...VERIFY_SLIDE, body: 'Upload your hospital registration and ICU licence. Our team checks them before patients see you.' },
+	{ ...VERIFY_SLIDE, body: 'Upload your registration and ownership documents. Our team checks them before patients see you.' },
 ])
 
 export const INTRO_SLIDES: Record<RoleVariant, IntroSlide[]> = {

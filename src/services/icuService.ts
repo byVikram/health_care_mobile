@@ -31,7 +31,8 @@ export type IcuHospital = {
 	distance_km: number | null
 }
 
-export type IcuDocumentType = 'hospital_registration' | 'icu_licence'
+export type IcuDocumentType =
+	'hospital_registration' | 'hfr_id' | 'photo_id' | 'authorisation_letter' | 'ownership_proof'
 
 export type IcuDocument = {
 	type: IcuDocumentType
@@ -49,6 +50,10 @@ export type MyIcuHospital = IcuHospital & {
 	verification_status: IcuVerification
 	is_listed: boolean
 	documents: IcuDocument[]
+	bed_reminders_enabled: boolean
+	registration_number: string | null
+	/** YYYY-MM-DD */
+	registration_expires_on: string | null
 }
 
 export type HospitalDetails = {
@@ -107,6 +112,24 @@ export const saveIcuAvailability = async (payload: AvailabilityPayload): Promise
 		})
 	).data.data
 
+export const saveIcuRegistration = async (number: string, expiresOn: string): Promise<MyIcuHospital> =>
+	(
+		await ApiService.put<Envelope<MyIcuHospital>>(
+			API_ENDPOINTS.ICU.MY_REGISTRATION,
+			{ registration_number: number, registration_expires_on: expiresOn },
+			{ skipGlobalError: true }
+		)
+	).data.data
+
+export const saveIcuBedReminders = async (enabled: boolean): Promise<MyIcuHospital> =>
+	(
+		await ApiService.put<Envelope<MyIcuHospital>>(
+			API_ENDPOINTS.ICU.MY_REMINDERS,
+			{ bed_reminders_enabled: enabled },
+			{ skipGlobalError: true }
+		)
+	).data.data
+
 export const uploadIcuDocument = async (type: IcuDocumentType, file: PickedFile): Promise<MyIcuHospital> => {
 	const form = new FormData()
 	form.append('document_type', type)
@@ -149,10 +172,6 @@ export const fetchIcuHospital = async (id: string, lat?: number | null, lng?: nu
 	})
 	return res.data.data
 }
-
-/** The server's message for a failed ICU call, or `fallback`. */
-export const icuErrorMessage = (error: unknown, fallback = 'Please try again.'): string =>
-	(error as { response?: { data?: { message?: string } } })?.response?.data?.message || fallback
 
 // The Beds screen says "Availability updated" once, after the update screen saved and went back to it.
 let justSaved = false

@@ -8,7 +8,7 @@ Two sides of one feature, both in `src/features/icu/`, talking to `health_care_b
 - Tabs: **Beds** (`partner/IcuBedsScreen`, on the Home route) and **Profile** (the shared profile hub, `HubRole` `icu`).
 - Beds asks for the hospital's details until they are complete, then shows free beds and ventilators, "Update availability" and one row per bed type (3+ Available, 1–2 Few left, 0 Full).
 - `IcuHospitalPage`: photo (the shared avatar upload), name, type, helpdesk numbers, address and map pin. There is no map view: the pin comes from the phone's position or an address search (`components/PinSheet`).
-- `IcuDocumentsPage`: hospital registration and ICU licence. An admin approves them on the web portal (Verification > ICU hospitals) before patients see the hospital. Later changes to details apply at once.
+- `IcuDocumentsPage`: the registration number and expiry date, and five documents (clinical establishment registration, HFR ID, government photo ID or staff ID, authorisation letter, proof of ownership), all required. An admin approves them on the web portal (Verification > ICU hospitals) before patients see the hospital. Later changes to details apply at once.
 
 ## Patient
 

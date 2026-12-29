@@ -12,6 +12,8 @@ export type ProfileScreenProps = {
 	title: string
 	subtitle?: string
 	loading?: boolean
+	/** Shown while loading, in the page's own shape. Left out: three plain cards. */
+	skeleton?: React.ReactNode
 	loadError?: string | null
 	onRetry?: () => void
 	footer?: React.ReactNode
@@ -42,6 +44,7 @@ export function ProfileScreen({
 	title,
 	subtitle,
 	loading = false,
+	skeleton,
 	loadError,
 	onRetry,
 	footer,
@@ -69,7 +72,7 @@ export function ProfileScreen({
 			<KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
 				{fixedTop}
 				{loading ? (
-					<LoadingCards />
+					skeleton ?? <LoadingCards />
 				) : loadError ? (
 					<View style={styles.errorBox}>
 						<Text style={styles.errorTitle}>Couldn't load this page</Text>

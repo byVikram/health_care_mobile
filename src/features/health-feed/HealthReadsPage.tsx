@@ -23,7 +23,7 @@ import {
 } from 'react-native'
 import { useNavigation } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
-import { AppPathIcon, AppSkeleton, AppSlidingTabs } from '../../components/common'
+import { AppChip, AppPathIcon, AppSkeleton, AppSlidingTabs } from '../../components/common'
 import { APP_COLORS, TONES } from '../../config/theme'
 import { ROUTES } from '../../navigation/routes'
 import type { AppStackParamList } from '../../navigation/types'
@@ -239,19 +239,14 @@ export default function HealthReadsPage() {
 						{views[tab].pageTopics.map((c) => {
 							const on = c === views[tab].pageTopic
 							return (
-								<Pressable
+								<AppChip
 									key={c}
-									accessibilityState={{ selected: on }}
+									label={c}
+									size="sm"
+									selected={on}
+									accessibilityRole="radio"
 									onPress={() => setTopic(c)}
-									style={[styles.chip, on && styles.chipOn]}
-								>
-									<Text
-										numberOfLines={1}
-										style={[styles.chipText, { color: on ? '#FFFFFF' : APP_COLORS.ink }]}
-									>
-										{c}
-									</Text>
-								</Pressable>
+								/>
 							)
 						})}
 					</ScrollView>
@@ -311,16 +306,18 @@ export default function HealthReadsPage() {
 															color={look.tone.ink}
 														/>
 													</View>
-													<Text
-														numberOfLines={1}
-														style={[styles.tag, { color: look.tone.ink }]}
-													>
-														{tagOf(r).toUpperCase()}
-													</Text>
-													<Text style={styles.forYouTitle}>{r.title}</Text>
-													<Text numberOfLines={1} style={styles.meta}>
-														{metaOf(r)}
-													</Text>
+													<View style={styles.forYouBody}>
+														<Text
+															numberOfLines={1}
+															style={[styles.tag, { color: look.tone.ink }]}
+														>
+															{tagOf(r).toUpperCase()}
+														</Text>
+														<Text style={styles.forYouTitle}>{r.title}</Text>
+														<Text numberOfLines={1} style={styles.meta}>
+															{metaOf(r)}
+														</Text>
+													</View>
 												</Pressable>
 											)
 										})}
@@ -560,18 +557,6 @@ const styles = StyleSheet.create({
 	ad: { marginVertical: 8 },
 	chips: { gap: 8, paddingHorizontal: 16 },
 	chipsSkeleton: { flexDirection: 'row', overflow: 'hidden' },
-	chip: {
-		height: 36,
-		paddingHorizontal: 14,
-		borderRadius: 9999,
-		borderWidth: 1,
-		borderColor: APP_COLORS.divider,
-		backgroundColor: '#FFFFFF',
-		alignItems: 'center',
-		justifyContent: 'center',
-	},
-	chipOn: { backgroundColor: APP_COLORS.ink, borderColor: APP_COLORS.ink },
-	chipText: { fontSize: 13, fontWeight: '700' },
 	pressed: { opacity: 0.92 },
 
 	chipsWrap: { paddingTop: 18 },
@@ -584,14 +569,15 @@ const styles = StyleSheet.create({
 	forYouRow: { gap: 10, paddingHorizontal: 16 },
 	forYouCard: {
 		width: 200,
-		padding: 12,
 		borderRadius: 12,
 		backgroundColor: '#FFFFFF',
 		borderWidth: 1,
 		borderColor: APP_COLORS.divider,
-		gap: 8,
+		overflow: 'hidden',
 	},
-	forYouArt: { width: '100%', height: 84, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+	// the art runs edge to edge across the top of the card; only the text below is padded
+	forYouArt: { width: '100%', height: 96, alignItems: 'center', justifyContent: 'center' },
+	forYouBody: { padding: 12, gap: 8 },
 	forYouTitle: { fontSize: 14, lineHeight: 19, fontWeight: '700', color: APP_COLORS.ink },
 	tag: { fontSize: 11, lineHeight: 14, fontWeight: '700', letterSpacing: 0.4 },
 	meta: { fontSize: 12, lineHeight: 16, color: APP_COLORS.inkMuted },

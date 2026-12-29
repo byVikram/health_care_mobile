@@ -13,7 +13,6 @@ import AskDoctorSection from './components/AskDoctorSection'
 import ConsultSection from './components/ConsultSection'
 import HomeCommunitiesSection from './components/HomeCommunitiesSection'
 import HomeHealthReadsSection from './components/HomeHealthReadsSection'
-import HomeOffersSection from './components/HomeOffersSection'
 import HomeScrollView from './components/HomeScrollView'
 import UpcomingEventsSection from './components/EventSection'
 import PatientUpcomingAppointments from './components/PatientUpcomingAppointments'
@@ -74,7 +73,6 @@ export default function PatientHomeScreen() {
 					specialitiesLoading={specialitiesLoading}
 					refreshToken={refreshToken}
 				/>
-				<HomeOffersSection refreshToken={refreshToken} />
 				<ConsultSection specialities={specialities} loading={specialitiesLoading} />
 				<SpecialitySection specialities={specialities} refreshToken={refreshToken} />
 				<PatientUpcomingAppointments

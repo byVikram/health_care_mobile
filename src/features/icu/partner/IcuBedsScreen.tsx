@@ -6,22 +6,29 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'r
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { useFocusEffect, useNavigation, type NavigationProp } from '@react-navigation/native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { AppAvatar, AppButton, AppHeaderBackdrop, AppSkeleton } from '../../../components/common'
+import { AppAvatar, AppButton, AppHeaderBackdrop, sheetErrorMessage } from '../../../components/common'
 import { useSidebarDrawer } from '../../../components/layout/SidebarLayout'
 import { useAuth } from '../../../context/AuthContext'
 import { useTabBarClearance } from '../../../navigation/tabBar'
 import { ROUTES } from '../../../navigation/routes'
 import type { AppStackParamList } from '../../../navigation/types'
 import { getUnreadNotificationCount } from '../../../services/homeService'
-import {
-	fetchMyIcuHospital,
-	icuErrorMessage,
-	takeAvailabilitySaved,
-	type MyIcuHospital,
-} from '../../../services/icuService'
+import { fetchMyIcuHospital, takeAvailabilitySaved, type MyIcuHospital } from '../../../services/icuService'
 import { APP_COLORS, CARD_SHADOW, HEADER_TEAL } from '../../../config/theme'
 import { BedRows } from '../components/BedRows'
+import { BedsDashboardSkeleton } from '../components/IcuSkeletons'
 import { bedsFreeLabel, placeOf, updatedLabel } from '../icuFormat'
+
+/** Numbers older than this are flagged: families see the age next to the beds. */
+const STALE_AFTER_MINUTES = 240
+
+/** "20 minutes ago", "6 hours ago", "2 days ago". */
+const agoLabel = (minutes: number) => {
+	const unit = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'} ago`
+	if (minutes < 60) return unit(Math.max(minutes, 1), 'minute')
+	if (minutes < 1440) return unit(Math.floor(minutes / 60), 'hour')
+	return unit(Math.floor(minutes / 1440), 'day')
+}
 
 type Notice = { icon: 'clock-outline' | 'alert-circle-outline'; title: string; text: string; danger?: boolean }
 
@@ -40,7 +47,7 @@ const verificationNotice = (hospital: MyIcuHospital): Notice | null => {
 		return {
 			icon: 'alert-circle-outline',
 			title: missing.length ? 'Upload your documents' : 'Changes requested',
-			text: 'We need your hospital registration and ICU licence before patients can see you.',
+			text: 'We need your registration details and documents before patients can see you.',
 			danger: hospital.verification_status === 'changes_requested',
 		}
 	}
@@ -68,7 +75,7 @@ export default function IcuBedsScreen() {
 			setHospital(await fetchMyIcuHospital())
 			setError(null)
 		} catch (e) {
-			setError(icuErrorMessage(e, 'Check your connection and try again.'))
+			setError(sheetErrorMessage(e, 'Check your connection and try again.'))
 		}
 		try {
 			setUnread(await getUnreadNotificationCount())
@@ -95,6 +102,7 @@ export default function IcuBedsScreen() {
 	const complete = !!hospital?.is_complete
 	const notice = hospital && complete ? verificationNotice(hospital) : null
 	const reported = hospital?.updated_minutes_ago != null
+	const stale = reported && (hospital?.updated_minutes_ago ?? 0) >= STALE_AFTER_MINUTES
 
 	return (
 		<View style={styles.screen}>
@@ -154,13 +162,7 @@ export default function IcuBedsScreen() {
 				contentContainerStyle={[styles.content, { paddingBottom: clearance }]}
 				refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
 			>
-				{!hospital && !error ? (
-					<>
-						<AppSkeleton width="100%" height={188} borderRadius={16} color={APP_COLORS.mint} />
-						<AppSkeleton width="100%" height={72} borderRadius={14} color={APP_COLORS.mint} />
-						<AppSkeleton width="100%" height={72} borderRadius={14} color={APP_COLORS.mint} />
-					</>
-				) : null}
+				{!hospital && !error ? <BedsDashboardSkeleton /> : null}
 
 				{!hospital && error ? (
 					<View style={styles.card}>
@@ -199,6 +201,27 @@ export default function IcuBedsScreen() {
 					</View>
 				) : null}
 
+				{hospital && complete && stale ? (
+					<View style={styles.stale}>
+						<View style={styles.flex}>
+							<Text style={styles.staleTitle}>
+								Last updated {agoLabel(hospital.updated_minutes_ago ?? 0)}
+							</Text>
+							<Text style={styles.staleText}>
+								Families see this time next to your beds. Update so they get the right picture.
+							</Text>
+						</View>
+						<Pressable
+							style={styles.staleButton}
+							onPress={() => navigation.navigate(ROUTES.STACK.ICU_AVAILABILITY)}
+							accessibilityRole="button"
+							accessibilityLabel="Update availability"
+						>
+							<Text style={styles.staleButtonText}>Update</Text>
+						</Pressable>
+					</View>
+				) : null}
+
 				{notice ? (
 					<Pressable
 						style={[styles.notice, notice.danger && styles.noticeDanger]}
@@ -231,16 +254,28 @@ export default function IcuBedsScreen() {
 								<View>
 									<Text style={styles.statLabel}>VENTILATORS</Text>
 									<Text style={styles.statSmall}>
-										{reported ? `${hospital.ventilators_free} free` : '–'}
+										{reported ? hospital.ventilators_free : '–'}
+										{reported ? <Text style={styles.statUnit}> free</Text> : null}
 									</Text>
 								</View>
 							</View>
 							{reported && !hospital.accepting_admissions ? (
 								<Text style={styles.closed}>Not accepting new admissions</Text>
 							) : null}
+							{reported && hospital.total_free === 0 ? (
+								<View style={styles.full}>
+									<Text style={styles.fullTitle}>All ICU beds are full</Text>
+									<Text style={styles.fullText}>
+										Families see “Currently full” and aren’t sent to you. Update as soon as a bed
+										frees up.
+									</Text>
+								</View>
+							) : null}
 							<AppButton
 								variant="primary"
 								formAction
+								style={styles.fullButton}
+								contentStyle={styles.fullButtonContent}
 								onPress={() => navigation.navigate(ROUTES.STACK.ICU_AVAILABILITY)}
 							>
 								Update availability
@@ -284,7 +319,7 @@ const styles = StyleSheet.create({
 		paddingHorizontal: 8,
 		paddingVertical: 2,
 		borderRadius: 10,
-		backgroundColor: '#FFFFFF1F',
+		backgroundColor: APP_COLORS.headerTile,
 	},
 	placeText: { flexShrink: 1, fontSize: 12, lineHeight: 16, fontWeight: '600', color: APP_COLORS.surface },
 	bell: {
@@ -293,7 +328,7 @@ const styles = StyleSheet.create({
 		borderRadius: 12,
 		alignItems: 'center',
 		justifyContent: 'center',
-		backgroundColor: '#FFFFFF1F',
+		backgroundColor: APP_COLORS.headerTile,
 	},
 	bellDot: {
 		position: 'absolute',
@@ -315,7 +350,32 @@ const styles = StyleSheet.create({
 	stats: { flexDirection: 'row', alignItems: 'flex-end', gap: 16 },
 	statLabel: { fontSize: 11, lineHeight: 16, fontWeight: '800', letterSpacing: 0.6, color: APP_COLORS.inkMuted },
 	statBig: { fontSize: 28, lineHeight: 34, fontWeight: '800', color: APP_COLORS.ink },
-	statSmall: { fontSize: 18, lineHeight: 26, fontWeight: '800', color: APP_COLORS.ink },
+	statSmall: { fontSize: 22, lineHeight: 30, fontWeight: '800', color: APP_COLORS.ink },
+	statUnit: { fontSize: 13, fontWeight: '600', color: APP_COLORS.inkMuted },
+	stale: {
+		flexDirection: 'row',
+		alignItems: 'center',
+		gap: 12,
+		padding: 12,
+		borderRadius: 14,
+		backgroundColor: APP_COLORS.warningBg,
+	},
+	staleTitle: { fontSize: 14, lineHeight: 20, fontWeight: '800', color: APP_COLORS.ink },
+	staleText: { fontSize: 12, lineHeight: 16, color: APP_COLORS.inkMuted },
+	staleButton: {
+		minHeight: 36,
+		paddingHorizontal: 16,
+		borderRadius: 10,
+		alignItems: 'center',
+		justifyContent: 'center',
+		backgroundColor: APP_COLORS.primary,
+	},
+	staleButtonText: { fontSize: 13, fontWeight: '800', color: APP_COLORS.surface },
+	full: { gap: 2, padding: 12, borderRadius: 12, backgroundColor: APP_COLORS.dangerBg },
+	fullTitle: { fontSize: 14, lineHeight: 20, fontWeight: '800', color: APP_COLORS.danger },
+	fullText: { fontSize: 12, lineHeight: 16, color: APP_COLORS.inkMuted },
+	fullButton: { alignSelf: 'stretch', marginTop: 0, borderRadius: 12 },
+	fullButtonContent: { minHeight: 52 },
 	closed: { fontSize: 13, lineHeight: 18, fontWeight: '700', color: APP_COLORS.danger },
 	section: { marginTop: 4, fontSize: 15, lineHeight: 20, fontWeight: '800', color: APP_COLORS.ink },
 	savedBanner: {
