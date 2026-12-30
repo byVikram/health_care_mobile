@@ -75,6 +75,33 @@ const PLAUSIBLE: Record<VitalFieldId, { min: number; max: number }> = {
 	height: { min: 30, max: 260 },
 }
 
+// Readings that are usually typed with one decimal ("98.6", "72.5"): they are finished at the decimal digit, never at the whole number,
+// so the cursor does not leave while the doctor is still typing ".6".
+const ONE_DECIMAL: VitalFieldId[] = ['temp', 'weight']
+
+// Readings that are always three digits in practice: the cursor waits for the third, so "90" is not taken as finished while "95" or
+// "110" is still being typed. A two-digit one is moved past with Next.
+const MIN_DIGITS: Partial<Record<VitalFieldId, number>> = { sugar: 3 }
+
+/**
+ * Is what is typed a finished reading, so the cursor can move on to the next field by itself? It is when the number is inside the
+ * field's range AND no further digit could keep it inside (120 for systolic: 1200 is out of range; but 26 is not finished, it may be
+ * 260). A reading with a decimal (temperature, weight) is finished at its one decimal digit. Anything else (empty, "98.", a value out of
+ * range) is not finished: the cursor stays and the doctor corrects it.
+ */
+export function isReadingComplete(id: VitalFieldId, text: string): boolean {
+	const raw = text.trim()
+	const { min, max } = PLAUSIBLE[id]
+	if (ONE_DECIMAL.includes(id)) {
+		if (!/^[1-9]\d*\.\d$/.test(raw)) return false
+		const n = Number(raw)
+		return n >= min && n <= max
+	}
+	if (!/^[1-9]\d*$/.test(raw) || raw.length < (MIN_DIGITS[id] ?? 1)) return false
+	const n = Number(raw)
+	return n >= min && n <= max && n * 10 > max
+}
+
 /**
  * How a typed reading rates by the backend's bands: 'unset' when it is empty or not a number, when the field is not rated (weight,
  * height), or when the bands are not known (not fetched, or the request failed: the field is simply not coloured).
