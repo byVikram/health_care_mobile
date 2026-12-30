@@ -1,7 +1,14 @@
 // Puts the hospital's pin on the map without a map view: the phone's current position, or a place searched by name / address.
 
 import React, { useEffect, useState } from 'react'
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import {
+	ActivityIndicator,
+	Pressable,
+	StyleSheet,
+	Text,
+	View,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../../../components/common/layout/AppScroll'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { AppBottomSheet, AppButton, AppSearchBar } from '../../../components/common'
 import { getCurrentLocation, searchPlaces, type PlaceResult } from '../../../services/locationService'

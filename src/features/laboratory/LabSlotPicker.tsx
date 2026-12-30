@@ -7,7 +7,13 @@
 // each lab's logo.
 
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import {
+	StyleSheet,
+	Text,
+	TouchableOpacity,
+	View,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../../components/common/layout/AppScroll'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { AppButton, AppTag, SlotChipGrid, type SlotChipItem } from '../../components/common'
 import { APP_COLORS } from '../../config/theme'

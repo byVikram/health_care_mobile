@@ -1,5 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ActivityIndicator, Pressable, StyleSheet, TextInput, View, ScrollView } from 'react-native'
+import {
+	ActivityIndicator,
+	Pressable,
+	StyleSheet,
+	TextInput,
+	View,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../../../components/common/layout/AppScroll'
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native'
 import type { NavigationProp, RouteProp } from '@react-navigation/native'
 import {

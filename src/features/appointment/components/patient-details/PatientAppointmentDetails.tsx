@@ -6,7 +6,15 @@
 // to the doctor's "Appointment" page.
 
 import React, { useCallback, useEffect, useState } from 'react'
-import { Linking, ScrollView, Share, StatusBar, StyleSheet, Text, View } from 'react-native'
+import {
+	Linking,
+	Share,
+	StatusBar,
+	StyleSheet,
+	Text,
+	View,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../../../../components/common/layout/AppScroll'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { useNavigation } from '@react-navigation/native'
 import type { NavigationProp } from '@react-navigation/native'

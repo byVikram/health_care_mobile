@@ -1,5 +1,14 @@
 import React, { useEffect, useState } from 'react'
-import { View, Text, FlatList, TouchableOpacity, Image, StyleSheet, ActivityIndicator, useWindowDimensions } from 'react-native'
+import {
+	View,
+	Text,
+	TouchableOpacity,
+	Image,
+	StyleSheet,
+	ActivityIndicator,
+	useWindowDimensions,
+} from 'react-native'
+import { AppFlatList as FlatList } from '../../../components/common/layout/AppScroll'
 import { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { useNavigation, useRoute } from '@react-navigation/native'
 

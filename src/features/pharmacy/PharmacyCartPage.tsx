@@ -4,7 +4,14 @@
 // prices it and says what no pharmacy delivers there), the medicines with a stepper, the estimated bill and the footer CTA to Review.
 
 import React, { useEffect, useState } from 'react'
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import {
+	ActivityIndicator,
+	StyleSheet,
+	Text,
+	TouchableOpacity,
+	View,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../../components/common/layout/AppScroll'
 import { useNavigation } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import {

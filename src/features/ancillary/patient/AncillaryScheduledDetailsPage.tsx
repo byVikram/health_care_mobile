@@ -10,7 +10,12 @@
 // booking is cancelled. Also the target of the Bookings tab for scheduled orders (just the request id).
 
 import React, { useState } from 'react'
-import { ScrollView, StyleSheet, Text, View } from 'react-native'
+import {
+	StyleSheet,
+	Text,
+	View,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../../../components/common/layout/AppScroll'
 import { useNavigation, useRoute } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import type { RouteProp } from '@react-navigation/native'

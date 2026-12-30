@@ -1,14 +1,14 @@
 import React, { useState, useEffect } from 'react'
 import {
-  Modal,
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  useWindowDimensions,
-  ActivityIndicator,
+	Modal,
+	View,
+	Text,
+	StyleSheet,
+	TouchableOpacity,
+	useWindowDimensions,
+	ActivityIndicator,
 } from 'react-native'
+import { AppScrollView as ScrollView } from '../../../components/common/layout/AppScroll'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { StackActions, useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'

@@ -1,5 +1,10 @@
 import React from 'react'
-import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native'
+import {
+	StyleSheet,
+	TouchableOpacity,
+	View,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../layout/AppScroll'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { AppSelect } from '../inputs/AppSelect'
 import { AppTypography } from '../display/AppTypography'

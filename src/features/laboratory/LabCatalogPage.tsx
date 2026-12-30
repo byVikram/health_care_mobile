@@ -8,7 +8,12 @@
 // prices are the lab's MRP ("from": the lowest across the labs that offer the item).
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import {
+	StyleSheet,
+	Text,
+	View,
+} from 'react-native'
+import { AppAnimatedScrollView } from '../../components/common/layout/AppScroll'
 import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
@@ -20,11 +25,13 @@ import {
 	AppCatalogEmpty,
 	AppCatalogHeader,
 	AppCatalogItemRow,
+	AppCarousel,
 	AppCatalogSection,
 	AppConcernGrid,
 	AppConcernRows,
+	AppPromoCard,
+	type AppPromoCardProps,
 	AppTabs,
-	AppTrustStrip,
 	LocationSelector,
 	ServiceDetailsSheet,
 	type AppTabItem,
@@ -58,19 +65,6 @@ const MORE_TILES_PER_ROW = 4
 const SEARCH_DEBOUNCE_MS = 350
 const LOAD_MORE_DISTANCE = 600
 
-const TRUST_CHIPS = [
-	{ key: 'home', label: 'Home collection', icon: LAB_ICONS.home },
-	{
-		key: 'phleb',
-		label: 'Accredited labs',
-		icon: 'M10 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 21a7 7 0 0 1 14 0M16 11l2 2 4-4',
-	},
-	{
-		key: 'reports',
-		label: 'Reports in the app',
-		icon: 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6',
-	},
-]
 
 const priceLabelOf = (item: LabItem) => (item.price > 0 ? `From ${inr(item.price)}` : 'Price shown at checkout')
 
@@ -223,6 +217,37 @@ export default function LabCatalogPage() {
 		[]
 	)
 
+	// Offer slides, as on the home-care catalogue (AppPromoCard in an AppCarousel).
+	const slides: (AppPromoCardProps & { key: string })[] = [
+		{
+			key: 'checkup',
+			tone: 'ink',
+			eyebrow: 'UP TO 32% OFF',
+			title: 'Full body checkup at home',
+			subtitle: '62+ tests · Reports in 24 hrs',
+			ctaLabel: 'Book now',
+			onPress: () => onSearch('full body checkup'),
+		},
+		{
+			key: 'home',
+			tone: 'mint',
+			eyebrow: 'HOME COLLECTION',
+			title: 'Sample collected at home',
+			subtitle: 'Trained phlebotomist · Reports in the app',
+			ctaLabel: 'View tests',
+			onPress: () => pickType('tests'),
+		},
+		{
+			key: 'packages',
+			tone: 'lilac',
+			eyebrow: 'HEALTH PACKAGES',
+			title: 'Bundled checkups',
+			subtitle: 'Save more than single tests',
+			ctaLabel: 'View packages',
+			onPress: () => pickType('packages'),
+		},
+	]
+
 	const listed = detailId ? labItemById(detailId) : undefined
 	const {
 		detail,
@@ -310,7 +335,7 @@ export default function LabCatalogPage() {
 				/>
 			</View>
 
-			<Animated.ScrollView
+			<AppAnimatedScrollView
 				style={styles.scroll}
 				contentContainerStyle={[styles.scrollContent, { paddingTop: headerH + 16 }]}
 				showsVerticalScrollIndicator={false}
@@ -325,8 +350,6 @@ export default function LabCatalogPage() {
 					</Text>
 				</View>
 
-				<AdCarousel placement="labs" />
-
 				<View style={styles.filters}>
 					<AppTabs tabs={typeTabs} value={type} onChange={pickType} accessibilityLabel="Show" />
 					<AppConcernGrid
@@ -340,6 +363,22 @@ export default function LabCatalogPage() {
 						moreIconPath={LAB_TYPES[0].icon}
 					/>
 				</View>
+
+				<View>
+					<AppCarousel
+						data={slides}
+						autoPlay
+						autoPlayInterval={4500}
+						accessibilityLabel="Offers"
+						keyExtractor={(s) => s.key}
+						renderItem={({ item }) => {
+							const { key: _key, ...cardProps } = item
+							return <AppPromoCard {...cardProps} />
+						}}
+					/>
+				</View>
+
+				<AdCarousel placement="labs" />
 
 				{catalogue.loading && packages.length === 0 && tests.length === 0 && <LabRowsSkeleton count={5} />}
 
@@ -367,7 +406,6 @@ export default function LabCatalogPage() {
 					</AppCatalogSection>
 				)}
 
-				<AppTrustStrip chips={homeAvailable ? TRUST_CHIPS : TRUST_CHIPS.filter((c) => c.key !== 'home')} />
 
 				{tests.length > 0 && (
 					<AppCatalogSection title="Lab tests" subtitle="Sample collected at your home by the lab">
@@ -385,7 +423,7 @@ export default function LabCatalogPage() {
 						onAction={resetFilters}
 					/>
 				)}
-			</Animated.ScrollView>
+			</AppAnimatedScrollView>
 
 			{items.length > 0 && (
 				<AppCartFooter

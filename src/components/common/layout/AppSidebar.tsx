@@ -15,13 +15,13 @@ import {
 	PanResponder,
 	Platform,
 	Pressable,
-	ScrollView,
 	StyleSheet,
 	Text,
 	TouchableOpacity,
 	useWindowDimensions,
 	View,
 } from 'react-native'
+import { AppScrollView as ScrollView } from './AppScroll'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Constants from 'expo-constants'

@@ -1,5 +1,12 @@
 import React, { useEffect, useState } from 'react'
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView, useWindowDimensions } from 'react-native'
+import {
+	View,
+	Text,
+	TouchableOpacity,
+	StyleSheet,
+	useWindowDimensions,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../layout/AppScroll'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { AppTypography } from '../display/AppTypography'
 import { AppSkeleton } from '../display/AppSkeleton'

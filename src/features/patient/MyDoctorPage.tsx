@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
 	ActivityIndicator,
-	FlatList,
 	StyleSheet,
 	TouchableOpacity,
 	View,
 	useWindowDimensions,
 } from 'react-native'
+import { AppFlatList as FlatList } from '../../components/common/layout/AppScroll'
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons'
 import Toast from 'react-native-toast-message'
 import { useNavigation } from '@react-navigation/native'

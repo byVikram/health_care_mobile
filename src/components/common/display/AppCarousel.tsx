@@ -11,7 +11,6 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-	FlatList,
 	LayoutChangeEvent,
 	ListRenderItemInfo,
 	NativeScrollEvent,
@@ -23,6 +22,7 @@ import {
 	View,
 	ViewStyle,
 } from 'react-native'
+import { AppFlatList as FlatList } from '../layout/AppScroll'
 import { APP_COLORS } from '../../../config/theme'
 
 

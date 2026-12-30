@@ -2,12 +2,12 @@
 // refreshes the "last updated" time, so it is allowed with nothing changed (it confirms the numbers are current).
 
 import React, { useState } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { useNavigation } from '@react-navigation/native'
-import { AppButton, AppFooterBar, AppQuantityStepper, AppToggle } from '../../../components/common'
+import { AppButton, AppFooterBar, AppQuantityStepper, AppToggle, sheetErrorMessage } from '../../../components/common'
 import { APP_COLORS } from '../../../config/theme'
 import {
-	icuErrorMessage,
 	markAvailabilitySaved,
 	saveIcuAvailability,
 	type BedType,
@@ -15,6 +15,7 @@ import {
 } from '../../../services/icuService'
 import { ProfileScreen } from '../../profile/shared/components/ProfileScreen'
 import { BED_INFO, BED_TYPES } from '../icuFormat'
+import { AvailabilitySkeleton } from '../components/IcuSkeletons'
 import { useMyHospital } from './useMyHospital'
 
 type Draft = { beds: Record<BedType, number>; ventilators: number; accepting: boolean }
@@ -52,6 +53,7 @@ export default function IcuAvailabilityPage() {
 	const save = async () => {
 		if (!draft) return
 		setSaving(true)
+		setSaveError(null)
 		try {
 			await saveIcuAvailability({
 				beds: draft.beds,
@@ -61,7 +63,9 @@ export default function IcuAvailabilityPage() {
 			markAvailabilitySaved()
 			navigation.goBack()
 		} catch (e) {
-			setSaveError(icuErrorMessage(e))
+			// no response at all means the phone is offline (or the server is unreachable)
+			const offline = !(e as { response?: unknown } | null)?.response
+			setSaveError(offline ? 'You’re offline. Your changes are kept on this phone.' : sheetErrorMessage(e))
 		} finally {
 			setSaving(false)
 		}
@@ -84,15 +88,14 @@ export default function IcuAvailabilityPage() {
 			title="Update availability"
 			subtitle="Set how many beds are free right now"
 			loading={loading}
+			skeleton={<AvailabilitySkeleton />}
 			loadError={loadError}
 			onRetry={retry}
-			saveError={saveError}
-			onDismissSaveError={() => setSaveError(null)}
 			footer={
 				draft ? (
 					<AppFooterBar>
 						<View style={styles.footerRow}>
-							<View style={styles.flex}>
+							<View style={styles.footerInfo}>
 								<Text style={styles.name}>
 									{changes ? `${changes} change${changes > 1 ? 's' : ''} to save` : 'No changes'}
 								</Text>
@@ -103,6 +106,8 @@ export default function IcuAvailabilityPage() {
 								formAction
 								loading={saving}
 								disabled={saving}
+								style={styles.saveButton}
+								contentStyle={styles.saveButtonContent}
 								onPress={() => void save()}
 							>
 								{'Save & update'}
@@ -114,6 +119,26 @@ export default function IcuAvailabilityPage() {
 		>
 			{draft && saved ? (
 				<>
+					{saveError ? (
+						<View style={styles.errorBanner} accessibilityLiveRegion="polite">
+							<MaterialCommunityIcons name="wifi-off" size={20} color={APP_COLORS.warning} />
+							<View style={styles.flex}>
+								<Text style={styles.errorText}>
+									<Text style={styles.name}>Couldn’t save. </Text>
+									{saveError}
+								</Text>
+							</View>
+							<Pressable
+								style={styles.retry}
+								onPress={() => void save()}
+								disabled={saving}
+								accessibilityRole="button"
+								accessibilityLabel="Retry saving"
+							>
+								<Text style={styles.retryText}>Retry</Text>
+							</Pressable>
+						</View>
+					) : null}
 					<View style={styles.card}>
 						{BED_TYPES.map((type, index) => (
 							<View key={type} style={[styles.row, index < BED_TYPES.length - 1 && styles.divider]}>
@@ -170,5 +195,27 @@ const styles = StyleSheet.create({
 	name: { fontSize: 15, lineHeight: 20, fontWeight: '700', color: APP_COLORS.ink },
 	hint: { fontSize: 12, lineHeight: 16, color: APP_COLORS.inkMuted },
 	hintChanged: { color: APP_COLORS.primary, fontWeight: '700' },
-	footerRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+	errorBanner: {
+		flexDirection: 'row',
+		alignItems: 'center',
+		gap: 10,
+		margin: 16,
+		padding: 12,
+		borderRadius: 14,
+		backgroundColor: APP_COLORS.warningBg,
+	},
+	errorText: { fontSize: 13, lineHeight: 18, color: APP_COLORS.ink },
+	retry: {
+		minHeight: 36,
+		paddingHorizontal: 16,
+		borderRadius: 10,
+		alignItems: 'center',
+		justifyContent: 'center',
+		backgroundColor: APP_COLORS.primary,
+	},
+	retryText: { fontSize: 13, fontWeight: '800', color: APP_COLORS.surface },
+	footerRow: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+	footerInfo: { flex: 1, minWidth: 0 },
+	saveButton: { flexShrink: 0, alignSelf: 'center', minWidth: 170, marginTop: 0, borderRadius: 12 },
+	saveButtonContent: { minHeight: 52, paddingHorizontal: 16 },
 })

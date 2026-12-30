@@ -1,7 +1,8 @@
 // Loads the partner's own hospital once for a form screen (with a retry).
 
 import { useCallback, useEffect, useState } from 'react'
-import { fetchMyIcuHospital, icuErrorMessage, type MyIcuHospital } from '../../../services/icuService'
+import { fetchMyIcuHospital, type MyIcuHospital } from '../../../services/icuService'
+import { sheetErrorMessage } from '../../../components/common'
 
 export function useMyHospital() {
 	const [hospital, setHospital] = useState<MyIcuHospital | null>(null)
@@ -16,7 +17,7 @@ export function useMyHospital() {
 				const data = await fetchMyIcuHospital()
 				if (active) setHospital(data)
 			} catch (e) {
-				if (active) setLoadError(icuErrorMessage(e, 'Check your connection and try again.'))
+				if (active) setLoadError(sheetErrorMessage(e, 'Check your connection and try again.'))
 			} finally {
 				if (active) setLoading(false)
 			}

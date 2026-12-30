@@ -1,5 +1,11 @@
 import React, { useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import {
+	Pressable,
+	StyleSheet,
+	Text,
+	View,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../../../components/common/layout/AppScroll'
 import axios from 'axios'
 import { ALREADY_REGISTERED_MESSAGE, createUser, isAlreadyRegisteredError } from '../authService'
 import { ROUTES } from '../../../navigation/routes'

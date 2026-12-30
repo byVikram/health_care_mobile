@@ -3,7 +3,11 @@
 // AppProfileHeader, config banners, config sections, then Log out.
 
 import React, { useState } from 'react'
-import { ScrollView, StyleSheet, View } from 'react-native'
+import {
+	StyleSheet,
+	View,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../../components/common/layout/AppScroll'
 import { useNavigation } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { AppProfileHeader } from '../../components/common'

@@ -70,7 +70,12 @@ export const SETTINGS_CONFIG: Record<HubRole, SettingsConfig> = {
 	},
 	icu: {
 		toggles: [
-			{ key: 'reminders', title: 'Bed update reminders', subtitle: 'When your numbers are getting old', defaultOn: true },
+			{
+				key: 'reminders',
+				title: 'Bed update reminders',
+				subtitle: 'When your numbers are getting old',
+				defaultOn: true,
+			},
 			{ key: 'news', title: 'Karolahealth updates', subtitle: 'New features and tips', defaultOn: false },
 		],
 		privacySubtitle: 'What families can see about your hospital',

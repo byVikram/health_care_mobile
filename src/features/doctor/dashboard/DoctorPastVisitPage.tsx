@@ -15,7 +15,13 @@
 // Dr. ..." and "Advice given", the Patient file, Message and Reschedule buttons (a missed appointment cannot be moved).
 
 import React, { useEffect, useState } from 'react'
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native'
+import {
+	ActivityIndicator,
+	StyleSheet,
+	Text,
+	View,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../../../components/common/layout/AppScroll'
 import { useNavigation, useRoute } from '@react-navigation/native'
 import type { NavigationProp, RouteProp } from '@react-navigation/native'
 import { AppAvatar, AppInfoBanner, AppSoftCard, AppTag } from '../../../components/common'

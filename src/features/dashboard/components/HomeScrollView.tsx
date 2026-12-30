@@ -5,7 +5,12 @@
 // collapse. Each Home (patient, provider "Today", staff) is its own screen and passes only what differs.
 
 import React from 'react'
-import { Animated, RefreshControl, StyleSheet } from 'react-native'
+import {
+	Animated,
+	RefreshControl,
+	StyleSheet,
+} from 'react-native'
+import { AppAnimatedScrollView } from '../../../components/common/layout/AppScroll'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { APP_COLORS } from '../../../config/theme'
@@ -50,7 +55,7 @@ export function HomeScrollView({
 		scrollData?.headerHeight && scrollData.headerHeight > 0 ? scrollData.headerHeight : insets.top + headerOffset
 
 	return (
-		<Animated.ScrollView
+		<AppAnimatedScrollView
 			style={[styles.container, paleBackground && styles.paleBackground]}
 			contentContainerStyle={[
 				styles.content,
@@ -77,7 +82,7 @@ export function HomeScrollView({
 			}
 		>
 			{children}
-		</Animated.ScrollView>
+		</AppAnimatedScrollView>
 	)
 }
 

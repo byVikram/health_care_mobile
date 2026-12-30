@@ -166,7 +166,6 @@ export default function AncillaryServicesSheet({ visible, onClose }: AncillarySe
 				</View>
 
 				<View style={styles.trust}>
-					<AppPathIcon d={HOME_CHROME_PATHS.shield} size={18} color={APP_COLORS.primary} strokeWidth={2} />
 					<Text style={styles.trustText}>Background-verified staff · Pay after the visit</Text>
 				</View>
 			</View>

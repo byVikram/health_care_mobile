@@ -7,7 +7,6 @@
 import React, { useState } from 'react'
 import {
 	Pressable,
-	ScrollView,
 	StyleSheet,
 	Text,
 	TouchableOpacity,
@@ -15,6 +14,7 @@ import {
 	type NativeScrollEvent,
 	type NativeSyntheticEvent,
 } from 'react-native'
+import { AppScrollView as ScrollView } from '../../../../components/common/layout/AppScroll'
 import { AppPathIcon } from '../../../../components/common'
 import { APP_COLORS } from '../../../../config/theme'
 import { canReportRunningLate } from '../schedule/RunningLateSheet'

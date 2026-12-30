@@ -5,7 +5,13 @@
 // with her schedule starts unticked). Footer: "Not for me" and "Pick up N days". The job comes from providerOpenJobsService
 // (GET /provider/me/open-jobs), so this view opens only once there is a job to show.
 import React, { useMemo, useState } from 'react'
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import {
+	StyleSheet,
+	Text,
+	TouchableOpacity,
+	View,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../../../../components/common/layout/AppScroll'
 import { AppButton, AppFooterBar, AppPathIcon, AppScreenHeader } from '../../../../components/common'
 import { APP_COLORS, formatInr } from '../../../../config/theme'
 import { TAB_BAR_CLEARANCE } from '../../../../navigation/tabBar'

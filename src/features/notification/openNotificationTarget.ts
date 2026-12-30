@@ -44,6 +44,9 @@ export function openNotificationTarget(navigate: NavigateFn, target: Notificatio
 			screen: ROUTES.MAIN.SCHEDULE,
 			params: { segment: id === 'req' ? 'req' : 'today' },
 		})
+	} else if (type === 'icu_beds') {
+		// An ICU care partner's Beds screen ("Update your ICU beds"): the Home tab of their tab bar.
+		navigate(ROUTES.MAIN.TABS, { screen: ROUTES.MAIN.HOME })
 	} else if (type === 'doctor_engage') {
 		navigate(ROUTES.MAIN.TABS, { screen: ROUTES.MAIN.ENGAGE })
 	} else if (type === 'provider_today') {

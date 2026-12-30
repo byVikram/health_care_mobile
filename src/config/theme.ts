@@ -43,6 +43,8 @@ export const APP_COLORS = {
 	surface: '#FFFFFF',
 	mint: '#E3EFEF',
 	mintAccent: '#9FD3D1',
+	/** 12% white tile on a teal header (the bell, the place chip). */
+	headerTile: '#FFFFFF1F',
 	disabledBtn: '#C9E0E0',
 	success: '#1E7A4E',
 	successBg: '#E6F4EC',

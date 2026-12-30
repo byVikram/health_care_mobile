@@ -342,7 +342,8 @@ export const PROFILE_HUB_CONFIG: Record<HubRole, HubConfig> = {
 					{
 						key: 'contact',
 						title: 'Contact for families',
-						subtitle: (d) => (d.helpdesk ? `ICU helpdesk +91 ${d.helpdesk}` : 'Add your ICU helpdesk number'),
+						subtitle: (d) =>
+							d.helpdesk ? `ICU helpdesk +91 ${d.helpdesk}` : 'Add your ICU helpdesk number',
 						icon: 'phone-outline',
 						tone: 'peach',
 						route: ROUTES.STACK.ICU_HOSPITAL,
@@ -350,7 +351,7 @@ export const PROFILE_HUB_CONFIG: Record<HubRole, HubConfig> = {
 					{
 						key: 'documents',
 						title: 'Registration & documents',
-						subtitle: 'Hospital registration, ICU licence',
+						subtitle: 'Registration, HFR ID, photo ID, letters',
 						icon: 'file-document-outline',
 						tone: 'sky',
 						route: ROUTES.STACK.ICU_DOCUMENTS,

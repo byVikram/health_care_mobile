@@ -7,7 +7,11 @@
 // shared component.
 
 import React from 'react'
-import { ScrollView, StyleSheet, Text } from 'react-native'
+import {
+	StyleSheet,
+	Text,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../../components/common/layout/AppScroll'
 import {
 	AppButton,
 	AppFooterBar,
@@ -36,7 +40,7 @@ export default function WelcomePage({ navigation }: AppStackScreenProps<typeof R
 	return (
 		<>
 			<AuthHero title={content.greeting} subtitle={content.subtitle} height={188} />
-			<ScrollView style={styles.page} showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
+			<ScrollView style={styles.page} showsVerticalScrollIndicator={false}>
 				<AppSection title="Set up your profile" titleSize="sm" gap={6} marginTop={0}>
 					<Text style={styles.intro}>{content.intro}</Text>
 					{content.items.length > 0 && (

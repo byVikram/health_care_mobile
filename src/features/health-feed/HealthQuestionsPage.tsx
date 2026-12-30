@@ -10,7 +10,14 @@
 // sorted on the phone.
 
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
+import {
+	Pressable,
+	RefreshControl,
+	StyleSheet,
+	Text,
+	View,
+} from 'react-native'
+import { AppFlatList as FlatList, AppScrollView as ScrollView } from '../../components/common/layout/AppScroll'
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'

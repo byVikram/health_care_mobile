@@ -2,7 +2,13 @@
 // chips and filters. The numbers refresh while the screen is open and on pull-down.
 
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { FlatList, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
+import {
+	RefreshControl,
+	StyleSheet,
+	Text,
+	View,
+} from 'react-native'
+import { AppFlatList as FlatList, AppScrollView as ScrollView } from '../../../components/common/layout/AppScroll'
 import { useNavigation, type NavigationProp } from '@react-navigation/native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
@@ -12,9 +18,9 @@ import {
 	AppFilterSheet,
 	AppScreenHeader,
 	AppSearchBar,
-	AppSkeleton,
 	LocationSelector,
 	type AppFilterGroup,
+	sheetErrorMessage,
 } from '../../../components/common'
 import { AppOptionSheet } from '../../../components/common/inputs/AppOptionSheet'
 import { useAuth } from '../../../context/AuthContext'
@@ -22,7 +28,6 @@ import { ROUTES } from '../../../navigation/routes'
 import type { AppStackParamList } from '../../../navigation/types'
 import {
 	fetchIcuHospitals,
-	icuErrorMessage,
 	type BedType,
 	type HospitalPage,
 	type HospitalSort,
@@ -30,6 +35,7 @@ import {
 } from '../../../services/icuService'
 import { APP_COLORS } from '../../../config/theme'
 import { AmbulanceBanner } from '../components/AmbulanceBanner'
+import { HospitalCardSkeleton } from '../components/IcuSkeletons'
 import { BED_INFO, BED_TYPES, HOSPITAL_TYPE_OPTIONS } from '../icuFormat'
 import { IcuHospitalCard } from './IcuHospitalCard'
 import { useLiveRefresh } from './useLiveRefresh'
@@ -121,7 +127,7 @@ export default function IcuHospitalsPage() {
 			setError(null)
 		} catch (e) {
 			if (request !== latest.current) return
-			setError(icuErrorMessage(e, 'Check your connection and try again.'))
+			setError(sheetErrorMessage(e, 'Check your connection and try again.'))
 		}
 	}, [search, filters, sort, limit, lat, lng])
 
@@ -239,8 +245,9 @@ export default function IcuHospitalsPage() {
 						</View>
 					) : (
 						<View style={styles.retry}>
-							<AppSkeleton width="100%" height={180} borderRadius={16} color={APP_COLORS.mint} />
-							<AppSkeleton width="100%" height={180} borderRadius={16} color={APP_COLORS.mint} />
+							<HospitalCardSkeleton />
+							<HospitalCardSkeleton />
+							<HospitalCardSkeleton />
 						</View>
 					)
 				}

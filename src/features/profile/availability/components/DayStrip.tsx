@@ -2,7 +2,12 @@
 // primary fill; days with hours = mint; days off = white with a divider border.
 
 import React from 'react'
-import { ScrollView, StyleSheet, Text, TouchableOpacity } from 'react-native'
+import {
+	StyleSheet,
+	Text,
+	TouchableOpacity,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../../../../components/common/layout/AppScroll'
 import { APP_COLORS } from '../../../../config/theme'
 import { DAY_FULL, DAY_SHORT, WEEK_ORDER, dayRanges, daySummary, type WeekSections } from '../availabilityUtils'
 

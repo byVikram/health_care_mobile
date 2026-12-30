@@ -6,7 +6,12 @@
 // appointment sheets use too. Both call our API (/api/laboratory/orders/{id}/cancel | reschedule | slots).
 
 import React, { useEffect, useMemo, useState } from 'react'
-import { ScrollView, StyleSheet, Text, TouchableOpacity } from 'react-native'
+import {
+	StyleSheet,
+	Text,
+	TouchableOpacity,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../../components/common/layout/AppScroll'
 import {
 	AppCancelSheet,
 	type AppCancelResult,

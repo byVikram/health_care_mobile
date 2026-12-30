@@ -1,5 +1,12 @@
 import React from 'react'
-import { ScrollView, StyleProp, StyleSheet, TouchableOpacity, View, ViewStyle } from 'react-native'
+import {
+	StyleProp,
+	StyleSheet,
+	TouchableOpacity,
+	View,
+	ViewStyle,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../layout/AppScroll'
 import { AppTypography } from '../display/AppTypography'
 import { APP_COLORS } from '../../../config/theme'
 import { DOW_LABELS, MONTH_LONG, formatDateForApi } from '../../../utils/date'

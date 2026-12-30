@@ -3,7 +3,6 @@ import {
   KeyboardAvoidingView,
   Modal,
   Platform,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -11,6 +10,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+import { AppScrollView as ScrollView } from "../../../components/common/layout/AppScroll";
 
 export type PreIntakeSeverity = "mild" | "moderate" | "severe" | "";
 

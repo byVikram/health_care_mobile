@@ -11,7 +11,14 @@
 // over, "Patient not available" (the patient is asked what happened) next to "Enter start code" for a patient who turns
 // up. A reported visit can still be started with the patient's code the same day.
 import React, { useCallback, useState } from 'react'
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import {
+	ActivityIndicator,
+	Pressable,
+	StyleSheet,
+	Text,
+	View,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../../../../components/common/layout/AppScroll'
 import Svg, { Circle, Path, Rect } from 'react-native-svg'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { useFocusEffect, useIsFocused, useNavigation, useRoute, type RouteProp } from '@react-navigation/native'

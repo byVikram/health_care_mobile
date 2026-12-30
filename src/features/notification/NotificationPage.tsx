@@ -6,7 +6,14 @@
 // critical alerts pinned to the top of their day with an URGENT chip, and a settings sheet (UI only).
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
-import { RefreshControl, SectionList, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import {
+	RefreshControl,
+	StyleSheet,
+	Text,
+	TouchableOpacity,
+	View,
+} from 'react-native'
+import { AppSectionList as SectionList } from '../../components/common/layout/AppScroll'
 import { useNavigation } from '@react-navigation/native'
 import type { NavigationProp } from '@react-navigation/native'
 

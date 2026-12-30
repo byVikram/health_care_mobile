@@ -16,7 +16,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
 	ActivityIndicator,
 	Modal,
-	ScrollView,
 	ScrollViewInstance,
 	StyleSheet,
 	Text,
@@ -24,6 +23,7 @@ import {
 	TouchableOpacity,
 	View,
 } from 'react-native'
+import { AppScrollView as ScrollView } from '../../components/common/layout/AppScroll'
 import { useNavigation, useRoute } from '@react-navigation/native'
 import { useAuth } from '../../context/AuthContext'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'

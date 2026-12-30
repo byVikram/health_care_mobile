@@ -1,8 +1,8 @@
-// Settings for patients, doctors and ancillary providers (content from SETTINGS_CONFIG). Notification
-// toggles and the app language are screen-only for now: they change on screen but aren't saved and the
-// language doesn't switch. Delete account is real: a soft delete on the backend, then local logout.
+// Settings for every role (content from SETTINGS_CONFIG). Notification toggles and the app language are
+// screen-only for now (they change on screen but aren't saved, and the language doesn't switch), except
+// the ICU care partner's "Bed update reminders", which is saved on the server. Delete account is real: a soft delete on the backend, then local logout.
 
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { useNavigation } from '@react-navigation/native'
@@ -13,11 +13,13 @@ import {
 	AppNavRow,
 	AppSelect,
 	AppToggle,
+	sheetErrorMessage,
 } from '../../../components/common'
 import { APP_COLORS, TONES } from '../../../config/theme'
 import { useAuth } from '../../../context/AuthContext'
 import { showComingSoon } from '../../../utils/toast'
 import { deleteMyAccount } from '../../auth/authService'
+import { fetchMyIcuHospital, saveIcuBedReminders } from '../../../services/icuService'
 import { ROUTES } from '../../../navigation/routes'
 import { hubRoleFor } from '../config/profileHubConfig'
 import { LANGUAGE_CHOICES, SETTINGS_CONFIG } from '../config/settingsConfig'
@@ -33,6 +35,49 @@ export default function SettingsPage() {
 	)
 	const [language, setLanguage] = useState(LANGUAGE_CHOICES[0])
 	const [confirmDelete, setConfirmDelete] = useState(false)
+
+	const isIcu = hubRoleFor(role) === 'icu'
+	// the saved value of the bed reminder switch: the switch is held still until it is known
+	const [remindersReady, setRemindersReady] = useState(false)
+	const [savingReminders, setSavingReminders] = useState(false)
+
+	useEffect(() => {
+		if (!isIcu) return
+		let active = true
+		const load = async () => {
+			try {
+				const hospital = await fetchMyIcuHospital()
+				if (!active) return
+				setToggles((cur) => ({ ...cur, reminders: hospital.bed_reminders_enabled }))
+				setRemindersReady(true)
+			} catch (e) {
+				if (active)
+					Toast.show({ type: 'error', text1: sheetErrorMessage(e, "Couldn't load your reminder setting") })
+			}
+		}
+		load()
+		return () => {
+			active = false
+		}
+	}, [isIcu])
+
+	const handleToggle = async (key: string, value: boolean) => {
+		if (!isIcu || key !== 'reminders') {
+			setToggles((cur) => ({ ...cur, [key]: value }))
+			return
+		}
+		if (!remindersReady || savingReminders) return
+		setSavingReminders(true)
+		setToggles((cur) => ({ ...cur, reminders: value }))
+		try {
+			await saveIcuBedReminders(value)
+		} catch (e) {
+			setToggles((cur) => ({ ...cur, reminders: !value }))
+			Toast.show({ type: 'error', text1: sheetErrorMessage(e, "Couldn't save your reminder setting") })
+		} finally {
+			setSavingReminders(false)
+		}
+	}
 
 	const handleDelete = async () => {
 		try {
@@ -72,8 +117,12 @@ export default function SettingsPage() {
 			<AppInfoBanner
 				tone="info"
 				icon={null}
-				title="Notification and language settings are coming soon"
-				subtitle="You can look around; changes here aren't saved yet."
+				title={isIcu ? 'More settings are coming soon' : 'Notification and language settings are coming soon'}
+				subtitle={
+					isIcu
+						? 'Only "Bed update reminders" is saved for now.'
+						: "You can look around; changes here aren't saved yet."
+				}
 				style={styles.banner}
 			/>
 
@@ -87,7 +136,7 @@ export default function SettingsPage() {
 						</View>
 						<AppToggle
 							value={toggles[t.key]}
-							onValueChange={(v) => setToggles((cur) => ({ ...cur, [t.key]: v }))}
+							onValueChange={(v) => handleToggle(t.key, v)}
 							accessibilityLabel={t.title}
 						/>
 					</View>

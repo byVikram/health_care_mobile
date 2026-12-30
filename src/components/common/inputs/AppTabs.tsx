@@ -6,7 +6,14 @@
 // horizontal ScrollView for longer sets. Exposed as a tablist of tabs.
 
 import React from 'react'
-import { ScrollView, StyleProp, StyleSheet, TouchableOpacity, View, ViewStyle } from 'react-native'
+import {
+	StyleProp,
+	StyleSheet,
+	TouchableOpacity,
+	View,
+	ViewStyle,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../layout/AppScroll'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { AppTypography } from '../display/AppTypography'
 import { APP_COLORS } from '../../../config/theme'

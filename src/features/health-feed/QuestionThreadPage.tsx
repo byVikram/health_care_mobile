@@ -5,7 +5,15 @@
 // "Ask your own question, free" bar that opens the ask sheet. Data: GET /api/qa/questions/{id}.
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
-import { Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, View } from 'react-native'
+import {
+	Pressable,
+	RefreshControl,
+	Share,
+	StyleSheet,
+	Text,
+	View,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../../components/common/layout/AppScroll'
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'

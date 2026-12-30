@@ -3,7 +3,14 @@
 // load failed, an optional footer (usually AppSaveFooter) and a toast for save errors.
 
 import React, { useEffect } from 'react'
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native'
+import {
+	KeyboardAvoidingView,
+	Platform,
+	StyleSheet,
+	Text,
+	View,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../../../../components/common/layout/AppScroll'
 import { AppButton, AppScreenHeader, AppSkeleton } from '../../../../components/common'
 import { APP_COLORS } from '../../../../config/theme'
 import { showStatusModal } from '../../../../services/apiService'
@@ -12,6 +19,8 @@ export type ProfileScreenProps = {
 	title: string
 	subtitle?: string
 	loading?: boolean
+	/** Shown while loading, in the page's own shape. Left out: three plain cards. */
+	skeleton?: React.ReactNode
 	loadError?: string | null
 	onRetry?: () => void
 	footer?: React.ReactNode
@@ -42,6 +51,7 @@ export function ProfileScreen({
 	title,
 	subtitle,
 	loading = false,
+	skeleton,
 	loadError,
 	onRetry,
 	footer,
@@ -69,7 +79,7 @@ export function ProfileScreen({
 			<KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
 				{fixedTop}
 				{loading ? (
-					<LoadingCards />
+					skeleton ?? <LoadingCards />
 				) : loadError ? (
 					<View style={styles.errorBox}>
 						<Text style={styles.errorTitle}>Couldn't load this page</Text>

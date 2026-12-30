@@ -12,7 +12,6 @@ import {
 	AppButton,
 	AppCarousel,
 	AppHeaderBackdrop,
-	AppPathIcon,
 	AppTypography,
 } from '../../../components/common'
 import type { AppAvatarStackItem } from '../../../components/common'
@@ -21,12 +20,9 @@ import { ROUTES } from '../../../navigation/routes'
 import type { AppStackParamList } from '../../../navigation/types'
 import { getDoctors } from '../../doctor/doctorService'
 import { useHomeSheets } from '../HomeSheetsContext'
-import { HOME_ICONS } from '../homeTheme'
 
 /** The dots and their space under the card (AppCarousel). */
 const DOTS_HEIGHT = 26
-
-const SYRINGE = 'M18 2l4 4M17 7l3-3M19 9l-9.5 9.5a2 2 0 0 1-2.8 0l-1.2-1.2a2 2 0 0 1 0-2.8L15 5M9 11l4 4M6 18l-4 4'
 
 type Slide = {
 	key: 'doctor' | 'homeCare' | 'checkup' | 'video'
@@ -37,7 +33,6 @@ type Slide = {
 	subtitle: string
 	chips?: string[]
 	cta: string
-	watermark: string
 	/** Soft card colours; the doctor slide has none (teal gradient). */
 	tone?: { bg: string; ink: string }
 }
@@ -50,7 +45,6 @@ const SLIDES: Slide[] = [
 		title: 'Find doctors\nnear you',
 		subtitle: 'Verified doctors · Slots open today',
 		cta: 'Book a visit',
-		watermark: HOME_ICONS.stethoscope,
 	},
 	{
 		key: 'homeCare',
@@ -59,7 +53,6 @@ const SLIDES: Slide[] = [
 		subtitle: 'Visits at home · From ₹199',
 		chips: ['Injections', 'Dressing', 'IV drip'],
 		cta: 'Explore',
-		watermark: SYRINGE,
 		tone: TONES.peach,
 	},
 	{
@@ -70,7 +63,6 @@ const SLIDES: Slide[] = [
 		subtitle: '62+ tests · Reports in 24 hrs',
 		chips: ['Sugar', 'Thyroid', 'Lipids', 'Liver'],
 		cta: 'Book now',
-		watermark: HOME_ICONS.clipboard,
 		tone: TONES.mint,
 	},
 	{
@@ -79,7 +71,6 @@ const SLIDES: Slide[] = [
 		title: 'Talk to a\ndoctor now',
 		subtitle: 'From ₹600 · No waiting room',
 		cta: 'Start consult',
-		watermark: HOME_ICONS.video,
 		tone: TONES.sky,
 	},
 ]
@@ -128,14 +119,6 @@ function HomeHeroCarousel({ width, height, refreshToken }: Props) {
 		return (
 			<View style={[styles.card, { height: height - DOTS_HEIGHT }, tone && { backgroundColor: tone.bg }]}>
 				{tone ? <View style={styles.circle} pointerEvents="none" /> : <AppHeaderBackdrop variant="teal" />}
-				<View style={styles.watermark} importantForAccessibility="no-hide-descendants" pointerEvents="none">
-					<AppPathIcon
-						d={slide.watermark}
-						size={140}
-						strokeWidth={1.2}
-						color={tone ? tone.ink : APP_COLORS.surface}
-					/>
-				</View>
 
 				<View style={styles.head}>
 					{slide.badge ? (
@@ -246,12 +229,6 @@ const styles = StyleSheet.create({
 		height: 140,
 		borderRadius: 70,
 		backgroundColor: 'rgba(255,255,255,0.55)',
-	},
-	watermark: {
-		position: 'absolute',
-		right: -28,
-		bottom: 36,
-		opacity: 0.1,
 	},
 	head: {
 		gap: 4,

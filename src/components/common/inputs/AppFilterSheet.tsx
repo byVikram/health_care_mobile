@@ -10,13 +10,13 @@ import React, { useEffect, useRef, useState } from 'react'
 import {
 	Animated,
 	Easing,
-	ScrollView,
 	StyleSheet,
 	Text,
 	TouchableOpacity,
 	useWindowDimensions,
 	View,
 } from 'react-native'
+import { AppScrollView as ScrollView } from '../layout/AppScroll'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { AppBottomSheet } from '../layout/AppBottomSheet'
 import { AppButton } from '../buttons/AppButton'

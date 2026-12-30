@@ -1,10 +1,10 @@
 import React from 'react'
 import {
-	ScrollView,
 	StyleSheet,
 	View,
 	useWindowDimensions,
 } from 'react-native'
+import { AppScrollView as ScrollView } from '../../../components/common/layout/AppScroll'
 import { useNavigation } from '@react-navigation/native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ROUTES } from '../../../navigation/routes'

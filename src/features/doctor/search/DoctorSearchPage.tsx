@@ -2,15 +2,14 @@ import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import {
 	View,
 	StyleSheet,
-	FlatList,
 	RefreshControl,
 	ActivityIndicator,
 	useWindowDimensions,
 	DimensionValue,
 	TouchableOpacity,
-	ScrollView,
 	Text,
 } from 'react-native'
+import { AppFlatList as FlatList, AppScrollView as ScrollView } from '../../../components/common/layout/AppScroll'
 import { useRoute, useNavigation } from '@react-navigation/native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 

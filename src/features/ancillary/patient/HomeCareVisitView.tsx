@@ -6,7 +6,14 @@
 // live arrival map, visit details, tips, the live "What's happening" checklist, payment, a help row
 // and the Cancel / Call footer. Presentational only -- TrackAppointmentPage owns the data, socket and polling.
 import React from 'react'
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View, type ViewStyle } from 'react-native'
+import {
+	StyleSheet,
+	Text,
+	TouchableOpacity,
+	View,
+	type ViewStyle,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../../../components/common/layout/AppScroll'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { AppCodeDisplay, AppScreenHeader } from '../../../components/common'
