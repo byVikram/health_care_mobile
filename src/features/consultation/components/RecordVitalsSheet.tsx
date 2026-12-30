@@ -5,13 +5,14 @@
 // re-renders only the sheet); the page's useRecordVitals hook owns the save.
 
 import React, { useEffect, useRef, useState } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import { Keyboard, StyleSheet, Text, View, type TextInputInstance } from 'react-native'
 import { AppBottomSheet, AppButton } from '../../../components/common'
 import { APP_COLORS } from '../../../config/theme'
 import {
 	RATING_TONES,
 	VITAL_FIELDS,
 	countFilled,
+	isReadingComplete,
 	rateTyped,
 	toNumberText,
 	type VitalFieldId,
@@ -60,8 +61,20 @@ export function RecordVitalsSheet({ visible, patientName, initial, ranges, savin
 		// eslint-disable-next-line react-hooks/exhaustive-deps -- reacts to the readings changing, not to the sheet opening
 	}, [initial])
 
-	const setField = (id: VitalFieldId, text: string) =>
-		setDraft((previous) => ({ ...previous, [id]: toNumberText(text) }))
+	// The tiles' inputs, to move the cursor on when a reading is finished.
+	const inputs = useRef<Partial<Record<VitalFieldId, TextInputInstance | null>>>({})
+	const focusNext = (id: VitalFieldId) => {
+		const next = VITAL_FIELDS[VITAL_FIELDS.findIndex((field) => field.id === id) + 1]
+		if (next) inputs.current[next.id]?.focus()
+		else Keyboard.dismiss() // the last reading: the Save button is what comes next
+	}
+
+	const setField = (id: VitalFieldId, text: string) => {
+		const clean = toNumberText(text)
+		setDraft((previous) => ({ ...previous, [id]: clean }))
+		// Only when typing forward: backspacing to a finished-looking value must not jump away
+		if (clean.length > draft[id].length && isReadingComplete(id, clean)) focusNext(id)
+	}
 	const filled = countFilled(draft)
 
 	return (
@@ -95,6 +108,10 @@ export function RecordVitalsSheet({ visible, patientName, initial, ranges, savin
 						value={draft[field.id]}
 						rating={rateTyped(ranges, field.id, draft[field.id])}
 						onChangeText={(text) => setField(field.id, text)}
+						registerInput={(input) => {
+							inputs.current[field.id] = input
+						}}
+						onSubmit={() => focusNext(field.id)}
 						style={styles.cell}
 					/>
 				))}

@@ -24,10 +24,14 @@ type Props = {
 	/** How the typed value rates ('unset' while the bands are not known: the tile is then not coloured). */
 	rating: VitalRating
 	onChangeText: (text: string) => void
+	/** Hands the sheet this tile's input, so it can move the cursor to the next field when a reading is finished. */
+	registerInput?: (input: TextInputInstance | null) => void
+	/** The keyboard's Next / Done key. */
+	onSubmit?: () => void
 	style?: StyleProp<ViewStyle>
 }
 
-export function VitalFieldTile({ field, value, rating, onChangeText, style }: Props) {
+export function VitalFieldTile({ field, value, rating, onChangeText, registerInput, onSubmit, style }: Props) {
 	const inputRef = useRef<TextInputInstance>(null)
 	const tone = RATING_TONES[rating]
 
@@ -43,13 +47,22 @@ export function VitalFieldTile({ field, value, rating, onChangeText, style }: Pr
 				</View>
 				<View style={styles.valueRow}>
 					<TextInput
-						ref={inputRef}
+						ref={(input) => {
+							inputRef.current = input
+							registerInput?.(input)
+						}}
 						value={value}
 						onChangeText={onChangeText}
 						placeholder={field.placeholder}
 						placeholderTextColor={APP_COLORS.inkDisabled}
 						keyboardType="decimal-pad"
 						maxLength={6}
+						returnKeyType="next"
+						// Next moves the cursor itself: the input must not blur (and close the keyboard) on submit. A value already in the
+						// field is selected when the cursor arrives, so the new reading replaces it instead of being added to it.
+						submitBehavior="submit"
+						selectTextOnFocus
+						onSubmitEditing={onSubmit}
 						accessibilityLabel={`${field.label} (${field.unit})${RATING_LABELS[rating] ? `, ${RATING_LABELS[rating]}` : ''}`}
 						style={styles.input}
 					/>

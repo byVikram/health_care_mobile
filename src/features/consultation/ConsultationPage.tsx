@@ -58,7 +58,7 @@ import { FollowUpCard, ReferralBlock } from './components/ReferralFollowUp'
 import { TrackSwitch } from './components/RxControls'
 import { RxPreview } from './components/RxPreview'
 import { TestsCard } from './components/TestsCard'
-import { VisitOverview } from './components/VisitOverview'
+import { VisitOverview, type HistoryFact } from './components/VisitOverview'
 import { usePrescriptionLook } from './usePrescriptionLook'
 import {
 	buildPrescription,
@@ -133,10 +133,13 @@ function asText(v: unknown): string {
 	return v ? String(v) : ''
 }
 
-function asList(v: unknown): string[] {
-	if (Array.isArray(v)) return v.filter(Boolean).map(String)
-	if (typeof v === 'string' && v.trim()) return [v.trim()]
-	return []
+/**
+ * The medicines as separate entries. The profile keeps them as a list; an older record may hold one text, which is split at line
+ * breaks and semicolons only: a comma stays inside its entry because it is usually the dose ("Amlodipine 5mg, 1-0-1").
+ */
+function splitList(v: unknown): string[] {
+	const parts = Array.isArray(v) ? v.map(String) : typeof v === 'string' ? v.split(/[\n;]+/) : []
+	return parts.map((part) => part.trim()).filter(Boolean)
 }
 
 function parseNumeric(v?: string | null): number | null {
@@ -895,13 +898,20 @@ function DoctorConsultation() {
 	].filter(Boolean)
 
 	// ── Derived: medical summary ──
-	const lifestyle = [
-		patient?.smoking_status ? `${patient.smoking_status} smoker` : '',
-		patient?.occupation,
-		patient?.activity_level ? `${patient.activity_level} activity` : '',
-	]
-		.filter(Boolean)
-		.join(' · ')
+	// Each answer under its own label ("Smoking: Former smoker", "Exercise: 3-4 days/week"): the profile's choices read as answers
+	// to a question, not as words to glue onto a sentence.
+	const lifestyle: HistoryFact[] = [
+		{ label: 'Smoking', value: asText(patient?.smoking_status) },
+		{ label: 'Alcohol', value: asText(patient?.alcohol_consumption) },
+		{ label: 'Exercise', value: asText(patient?.activity_level) },
+		{ label: 'Diet', value: asText(patient?.diet_type) },
+		{
+			label: 'Sleep',
+			value: patient?.sleep_hours
+				? `${patient.sleep_hours} ${Number(patient.sleep_hours) === 1 ? 'hour' : 'hours'}`
+				: '',
+		},
+	].filter((fact) => !!fact.value)
 
 	// ── Derived: reports ──
 	const reportItems: ReportItem[] = useMemo(() => {
@@ -1074,8 +1084,10 @@ function DoctorConsultation() {
 							<VisitOverview
 								reasonText={reasonText}
 								reasonTags={reasonTags}
+								allergies={patient.allergies ?? []}
 								conditions={patient.chronic_diseases ?? []}
-								medicines={asList(patient.current_medications)}
+								medicines={splitList(patient.current_medications)}
+								pastSurgeries={asText(patient.past_surgeries)}
 								familyHistory={asText(patient.family_history)}
 								lifestyle={lifestyle}
 							/>
