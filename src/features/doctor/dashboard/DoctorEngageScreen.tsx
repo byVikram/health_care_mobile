@@ -16,13 +16,13 @@ import React, { useMemo, useState } from 'react'
 import {
 	ActivityIndicator,
 	RefreshControl,
-	ScrollView,
 	StyleSheet,
 	Text,
 	TextInput,
 	TouchableOpacity,
 	View,
 } from 'react-native'
+import { AppScrollView as ScrollView } from '../../../components/common/layout/AppScroll'
 import { useNavigation } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { AppChip, AppPathIcon, AppTag } from '../../../components/common'

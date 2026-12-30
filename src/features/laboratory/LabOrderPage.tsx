@@ -11,7 +11,16 @@
 // a banner with Book again / Contact support.
 
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { AppState, Linking, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import {
+	AppState,
+	Linking,
+	RefreshControl,
+	StyleSheet,
+	Text,
+	TouchableOpacity,
+	View,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../../components/common/layout/AppScroll'
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { MaterialCommunityIcons } from '@expo/vector-icons'

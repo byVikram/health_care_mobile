@@ -1,6 +1,12 @@
 import React from 'react'
-import { FlatList, Image, StyleSheet, TouchableOpacity, useWindowDimensions, View } from 'react-native'
-
+import {
+	Image,
+	StyleSheet,
+	TouchableOpacity,
+	useWindowDimensions,
+	View,
+} from 'react-native'
+import { AppFlatList as FlatList } from '../../../components/common/layout/AppScroll'
 import { AppTypography } from '../../../components/common'
 
 const TEAL = '#0c7c7c'

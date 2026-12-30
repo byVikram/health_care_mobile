@@ -6,7 +6,14 @@
 // Built from the shared pieces: AppScreenHeader (with AppSearchBar in its slot), AppSection, AppActionChip,
 // AppInfoBanner, AppCatalogEmpty, AppIconTile and AppSkeleton.
 import React, { useEffect, useMemo, useState } from 'react'
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
+import {
+	Pressable,
+	RefreshControl,
+	StyleSheet,
+	Text,
+	View,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../../components/common/layout/AppScroll'
 import { useNavigation, type NavigationProp } from '@react-navigation/native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 

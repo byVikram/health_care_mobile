@@ -8,7 +8,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import {
 	ActivityIndicator,
-	FlatList,
 	Pressable,
 	RefreshControl,
 	StyleSheet,
@@ -16,6 +15,7 @@ import {
 	View,
 	useWindowDimensions,
 } from 'react-native'
+import { AppFlatList as FlatList } from '../../components/common/layout/AppScroll'
 import { useNavigation } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 

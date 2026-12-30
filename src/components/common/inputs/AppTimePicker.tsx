@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
-	FlatList,
 	Modal,
 	NativeScrollEvent,
 	NativeSyntheticEvent,
@@ -10,6 +9,7 @@ import {
 	View,
 	ViewStyle,
 } from 'react-native'
+import { AppFlatList as FlatList } from '../layout/AppScroll'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { useTheme } from 'react-native-paper'
 import { AppTypography } from '../display/AppTypography'

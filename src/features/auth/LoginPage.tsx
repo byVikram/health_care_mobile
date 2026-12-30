@@ -1,5 +1,11 @@
 import React, { useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import {
+	Pressable,
+	StyleSheet,
+	Text,
+	View,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../../components/common/layout/AppScroll'
 import OtpForm from './components/OtpForm'
 import { AuthField, AuthFooter, AuthHero, CtaButton, InfoNote, KeyboardLiftView, TermsLine } from './components/AuthKit'
 import { NOT_REGISTERED_MESSAGE, isNotRegisteredError, sendOtp } from './authService'

@@ -14,7 +14,15 @@
 // stack screens. (The old doctor-appointments list screen is gone: a notification, like a tap here, opens AppointmentDetails.)
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ActivityIndicator, RefreshControl, SectionList, StatusBar, StyleSheet, Text, View } from 'react-native'
+import {
+	ActivityIndicator,
+	RefreshControl,
+	StatusBar,
+	StyleSheet,
+	Text,
+	View,
+} from 'react-native'
+import { AppSectionList as SectionList } from '../../components/common/layout/AppScroll'
 import {
 	useFocusEffect,
 	useIsFocused,

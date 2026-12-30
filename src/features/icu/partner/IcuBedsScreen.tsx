@@ -2,7 +2,14 @@
 // hospital's details are filled in it asks for them, and it says where the admin's verification stands.
 
 import React, { useCallback, useState } from 'react'
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
+import {
+	Pressable,
+	RefreshControl,
+	StyleSheet,
+	Text,
+	View,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../../../components/common/layout/AppScroll'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { useFocusEffect, useNavigation, type NavigationProp } from '@react-navigation/native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'

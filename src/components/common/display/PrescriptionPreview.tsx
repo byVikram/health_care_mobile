@@ -9,7 +9,17 @@
 // reload the record for a fresh link; if that does not help, the row offers "Tap to retry" (one more reload each).
 
 import React, { useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, Image, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native'
+import {
+	ActivityIndicator,
+	Image,
+	Modal,
+	StyleSheet,
+	Text,
+	TouchableOpacity,
+	useWindowDimensions,
+	View,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../layout/AppScroll'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { APP_COLORS } from '../../../config/theme'

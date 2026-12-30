@@ -1,5 +1,11 @@
 import React, { useEffect, useState } from 'react'
-import { View, StyleSheet, ScrollView, TouchableOpacity, Image } from 'react-native'
+import {
+	View,
+	StyleSheet,
+	TouchableOpacity,
+	Image,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../../../components/common/layout/AppScroll'
 import { Text, Card } from 'react-native-paper'
 import { useNavigation } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'

@@ -3,7 +3,14 @@
 // load failed, an optional footer (usually AppSaveFooter) and a toast for save errors.
 
 import React, { useEffect } from 'react'
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native'
+import {
+	KeyboardAvoidingView,
+	Platform,
+	StyleSheet,
+	Text,
+	View,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../../../../components/common/layout/AppScroll'
 import { AppButton, AppScreenHeader, AppSkeleton } from '../../../../components/common'
 import { APP_COLORS } from '../../../../config/theme'
 import { showStatusModal } from '../../../../services/apiService'

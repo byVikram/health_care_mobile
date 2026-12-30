@@ -5,7 +5,14 @@
 // already holds appointments). The picked chip is filled with the primary colour.
 
 import React, { useEffect, useRef } from 'react'
-import { ScrollViewInstance, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import {
+	ScrollViewInstance,
+	StyleSheet,
+	Text,
+	TouchableOpacity,
+	View,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../../../components/common/layout/AppScroll'
 import { AppPathIcon } from '../../../components/common'
 import { APP_COLORS } from '../../../config/theme'
 

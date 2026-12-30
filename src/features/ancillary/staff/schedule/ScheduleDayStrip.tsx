@@ -4,7 +4,13 @@
 // (weekday, date number). The picked chip is filled with the primary colour; a small orange dot at the corner of a day means
 // open jobs near the provider on that day.
 import React, { useEffect, useRef } from 'react'
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import {
+	StyleSheet,
+	Text,
+	TouchableOpacity,
+	View,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../../../../components/common/layout/AppScroll'
 import { AppPathIcon } from '../../../../components/common'
 import { APP_COLORS } from '../../../../config/theme'
 import { parseDateOnly } from '../../../../utils/date'

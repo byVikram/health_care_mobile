@@ -9,7 +9,13 @@
 // Report an issue). Everything is saved to the visit as the provider goes (PATCH /progress, debounced). "Complete visit"
 // unlocks once every task is ticked.
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native'
+import {
+	ActivityIndicator,
+	StyleSheet,
+	Text,
+	View,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../../../../components/common/layout/AppScroll'
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
 import Toast from 'react-native-toast-message'
 import {

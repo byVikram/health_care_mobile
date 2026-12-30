@@ -16,7 +16,13 @@
 // The confirm button is pinned under the scrolling content, so it stays in reach however far the doctor list was scrolled.
 
 import React, { useState } from 'react'
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native'
+import {
+	ActivityIndicator,
+	StyleSheet,
+	Text,
+	View,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../../../components/common/layout/AppScroll'
 import {
 	AppAvatar,
 	AppBottomSheet,

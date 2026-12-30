@@ -4,11 +4,11 @@ import {
 	View,
 	Text,
 	TouchableOpacity,
-	ScrollView,
 	Share,
 	Linking,
 	StyleSheet,
 } from 'react-native'
+import { AppScrollView as ScrollView } from '../../components/common/layout/AppScroll'
 import { useNavigation } from '@react-navigation/native'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'

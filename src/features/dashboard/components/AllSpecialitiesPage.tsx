@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import {
 	ActivityIndicator,
-	FlatList,
 	Image,
 	ImageSourcePropType,
 	Platform,
@@ -12,6 +11,7 @@ import {
 	useWindowDimensions,
 	View,
 } from 'react-native'
+import { AppFlatList as FlatList } from '../../../components/common/layout/AppScroll'
 import { useNavigation } from '@react-navigation/native'
 
 import { getSpecialities } from '../../doctor/doctorService'

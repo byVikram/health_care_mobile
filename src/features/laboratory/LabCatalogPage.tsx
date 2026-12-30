@@ -8,7 +8,12 @@
 // prices are the lab's MRP ("from": the lowest across the labs that offer the item).
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import {
+	StyleSheet,
+	Text,
+	View,
+} from 'react-native'
+import { AppAnimatedScrollView } from '../../components/common/layout/AppScroll'
 import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
@@ -330,7 +335,7 @@ export default function LabCatalogPage() {
 				/>
 			</View>
 
-			<Animated.ScrollView
+			<AppAnimatedScrollView
 				style={styles.scroll}
 				contentContainerStyle={[styles.scrollContent, { paddingTop: headerH + 16 }]}
 				showsVerticalScrollIndicator={false}
@@ -418,7 +423,7 @@ export default function LabCatalogPage() {
 						onAction={resetFilters}
 					/>
 				)}
-			</Animated.ScrollView>
+			</AppAnimatedScrollView>
 
 			{items.length > 0 && (
 				<AppCartFooter

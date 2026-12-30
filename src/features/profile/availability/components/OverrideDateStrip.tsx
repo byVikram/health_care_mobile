@@ -2,7 +2,13 @@
 // (red = unavailable, amber = a break, blue = different hours); tapping a date adds a special day on it or opens the one it has.
 
 import React from 'react'
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import {
+	StyleSheet,
+	Text,
+	TouchableOpacity,
+	View,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../../../../components/common/layout/AppScroll'
 import { APP_COLORS, TONES } from '../../../../config/theme'
 import { DAY_SHORT, toIsoDate, upcomingDates, type DateOverride } from '../availabilityUtils'
 

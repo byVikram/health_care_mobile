@@ -6,7 +6,13 @@
 import React, { useEffect, useState } from 'react'
 import { useNavigation, type NavigationProp } from '@react-navigation/native'
 
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import {
+	StyleSheet,
+	Text,
+	TouchableOpacity,
+	View,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../../../components/common/layout/AppScroll'
 import { AppIconTile, AppPathIcon, AppSection, AppSkeleton, AppTypography } from '../../../components/common'
 import { APP_COLORS, TILE_SHADOW } from '../../../config/theme'
 import { ROUTES } from '../../../navigation/routes'

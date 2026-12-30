@@ -12,13 +12,13 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
 	ActivityIndicator,
 	RefreshControl,
-	ScrollView,
 	StyleSheet,
 	Text,
 	TouchableOpacity,
 	Vibration,
 	View,
 } from 'react-native'
+import { AppScrollView as ScrollView } from '../../../../components/common/layout/AppScroll'
 import { useFocusEffect, useNavigation } from '@react-navigation/native'
 import Toast from 'react-native-toast-message'
 import { AppInfoBanner } from '../../../../components/common'

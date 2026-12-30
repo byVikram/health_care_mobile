@@ -2,7 +2,13 @@
 // chips and filters. The numbers refresh while the screen is open and on pull-down.
 
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { FlatList, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
+import {
+	RefreshControl,
+	StyleSheet,
+	Text,
+	View,
+} from 'react-native'
+import { AppFlatList as FlatList, AppScrollView as ScrollView } from '../../../components/common/layout/AppScroll'
 import { useNavigation, type NavigationProp } from '@react-navigation/native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {

@@ -2,12 +2,12 @@ import React, { useEffect, useMemo, useState } from 'react'
 import {
 	Image,
 	Pressable,
-	ScrollView,
 	StyleSheet,
 	View,
 	useWindowDimensions,
 	type ImageSourcePropType,
 } from 'react-native'
+import { AppScrollView as ScrollView } from '../../../components/common/layout/AppScroll'
 import { IconButton } from 'react-native-paper'
 import { AppModal, AppSearchBar, AppSkeleton, AppTypography } from '../../../components/common'
 

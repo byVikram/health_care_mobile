@@ -5,7 +5,13 @@
 // follows edits before they are saved.
 
 import React, { useState } from 'react'
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import {
+	StyleSheet,
+	Text,
+	TouchableOpacity,
+	View,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../../../../components/common/layout/AppScroll'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { AppButton } from '../../../../components/common'
 import { VIDEO_CONSULTATION_ENABLED } from '../../../../config/features'

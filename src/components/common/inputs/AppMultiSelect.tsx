@@ -2,7 +2,6 @@ import React, { useMemo, useRef, useState } from "react";
 import {
   Modal,
   Pressable,
-  ScrollView,
   StyleProp,
   StyleSheet,
   useWindowDimensions,
@@ -10,6 +9,7 @@ import {
   ViewInstance,
   ViewStyle,
 } from "react-native";
+import { AppScrollView as ScrollView } from "../layout/AppScroll";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { TouchableRipple, useTheme } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";

@@ -9,7 +9,14 @@
 // intentionally left out until those features keep data on the device.
 
 import React, { useEffect, useRef, useState } from 'react'
-import { Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import {
+	Linking,
+	StyleSheet,
+	Text,
+	TouchableOpacity,
+	View,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../layout/AppScroll'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useNetwork } from '../../../context/NetworkContext'
 import { APP_COLORS } from '../../../config/theme'
@@ -49,7 +56,7 @@ export default function OfflineScreen() {
 
 	return (
 		<SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-			<ScrollView contentContainerStyle={styles.content} bounces={false} showsVerticalScrollIndicator={false}>
+			<ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
 				<View style={styles.hero} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
 					<View style={styles.heroInner}>
 						<AppIcon name="wifiOff" size={52} color={APP_COLORS.primary} />

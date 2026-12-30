@@ -11,12 +11,12 @@ import {
 	PanResponder,
 	Platform,
 	Pressable,
-	ScrollView,
 	StyleSheet,
 	TouchableOpacity,
 	useWindowDimensions,
 	View,
 } from 'react-native'
+import { AppScrollView as ScrollView } from './AppScroll'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { AppTypography } from '../display/AppTypography'

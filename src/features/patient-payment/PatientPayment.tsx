@@ -9,13 +9,13 @@ import React, { useRef, useState } from 'react'
 import {
 	KeyboardAvoidingView,
 	Platform,
-	ScrollView,
 	StatusBar,
 	StyleSheet,
 	Text,
 	TouchableOpacity,
 	View,
 } from 'react-native'
+import { AppScrollView as ScrollView } from '../../components/common/layout/AppScroll'
 import { CommonActions, useNavigation, useRoute } from '@react-navigation/native'
 import type { NavigationProp, RouteProp } from '@react-navigation/native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'

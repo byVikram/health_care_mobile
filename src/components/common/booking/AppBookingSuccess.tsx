@@ -6,7 +6,14 @@
 // line (+ Receipt) and the two footer buttons. The caller supplies all of the content.
 
 import React from 'react'
-import { ScrollView, StatusBar, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
+import {
+	StatusBar,
+	StyleSheet,
+	Text,
+	View,
+	useWindowDimensions,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../layout/AppScroll'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { APP_COLORS, TONES } from '../../../config/theme'
 import { AppButton } from '../buttons/AppButton'

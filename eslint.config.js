@@ -15,6 +15,25 @@ module.exports = defineConfig([
 		rules: { 'import/no-unresolved': 'off' },
 	},
 	{
+		// Every page scrolls through the shared containers so they all get the same elastic overscroll.
+		files: ['src/**/*.{ts,tsx}'],
+		ignores: ['src/components/common/layout/AppScroll.tsx'],
+		rules: {
+			'no-restricted-imports': [
+				'error',
+				{
+					paths: [
+						{
+							name: 'react-native',
+							importNames: ['ScrollView', 'FlatList', 'SectionList'],
+							message: 'Use AppScrollView / AppFlatList / AppSectionList from components/common/layout/AppScroll (elastic overscroll).',
+						},
+					],
+				},
+			],
+		},
+	},
+	{
 		rules: {
 			// Existing code breaks these in bulk (the newer React-Compiler-era hooks rules above all); they stay visible as
 			// warnings. rules-of-hooks, parse errors and the rest of the recommended set still fail the lint step.

@@ -9,6 +9,7 @@ import {
 	TouchableOpacity,
 	View,
 } from 'react-native'
+import { AppAnimatedScrollView } from '../../../components/common/layout/AppScroll'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { useNavigation, useRoute } from '@react-navigation/native'
 import Toast from 'react-native-toast-message'
@@ -423,7 +424,7 @@ export default function DoctorDetailPage() {
 				onToggleFavourite={handleToggleFavourite}
 			/>
 
-			<Animated.ScrollView
+			<AppAnimatedScrollView
 				ref={scrollRef}
 				style={styles.scrollArea}
 				contentContainerStyle={{ paddingBottom: 8 }}
@@ -749,7 +750,7 @@ export default function DoctorDetailPage() {
 						))}
 					</View>
 				</AppSection>
-			</Animated.ScrollView>
+			</AppAnimatedScrollView>
 
 			{/* Footer -- "Fee from" + Book appointment (goes to the Clinic & slot step) */}
 			<AppFooterBar gap={12}>

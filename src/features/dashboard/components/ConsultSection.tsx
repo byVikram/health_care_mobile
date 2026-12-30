@@ -3,7 +3,13 @@
 // Patient Home "Book by speciality" ("1 · Home"): a rail of the first eight specialities from the specialities list (icon tile + name)
 // ending with a "View all" tile that says how many more there are. A tap opens doctor search for that speciality.
 import React from 'react'
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import {
+	StyleSheet,
+	Text,
+	TouchableOpacity,
+	View,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../../../components/common/layout/AppScroll'
 import { useNavigation } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 

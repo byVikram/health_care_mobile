@@ -3,9 +3,9 @@ import {
 	View,
 	StyleSheet,
 	TouchableOpacity,
-	FlatList,
 	useWindowDimensions,
 } from 'react-native'
+import { AppFlatList as FlatList } from '../../../components/common/layout/AppScroll'
 import { useEvent, useEventListener } from 'expo'
 import { useVideoPlayer, VideoView } from 'expo-video'
 

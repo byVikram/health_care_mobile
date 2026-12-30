@@ -5,8 +5,8 @@ import {
   TouchableOpacity,
   Text,
   Image,
-  ScrollView,
 } from "react-native";
+import { AppScrollView as ScrollView } from "../layout/AppScroll";
 import SignatureScreen from "react-native-signature-canvas";
 
 type Props = {

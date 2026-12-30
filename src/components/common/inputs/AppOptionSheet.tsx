@@ -11,7 +11,13 @@
 // just the obvious way out.
 
 import React, { useMemo, useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions } from 'react-native'
+import {
+	Pressable,
+	StyleSheet,
+	Text,
+	useWindowDimensions,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../layout/AppScroll'
 import { APP_COLORS } from '../../../config/theme'
 import { AppBottomSheet } from '../layout/AppBottomSheet'
 import { AppCheckList } from './AppCheckList'

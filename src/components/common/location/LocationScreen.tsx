@@ -4,9 +4,9 @@ import {
 	TouchableOpacity,
 	StyleSheet,
 	ActivityIndicator,
-	FlatList,
 	Keyboard,
 } from 'react-native'
+import { AppFlatList as FlatList } from '../layout/AppScroll'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation } from '@react-navigation/native'
 import { useAuth } from '../../../context/AuthContext'

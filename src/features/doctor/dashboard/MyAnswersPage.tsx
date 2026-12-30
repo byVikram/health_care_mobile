@@ -6,7 +6,13 @@
 // shared QuestionCard (variant 'answered'); a card opens "Question & answers" (MyAnswerDetailPage).
 
 import React, { useCallback, useState } from 'react'
-import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from 'react-native'
+import {
+	ActivityIndicator,
+	RefreshControl,
+	StyleSheet,
+	View,
+} from 'react-native'
+import { AppFlatList as FlatList } from '../../../components/common/layout/AppScroll'
 import { useFocusEffect, useNavigation } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'

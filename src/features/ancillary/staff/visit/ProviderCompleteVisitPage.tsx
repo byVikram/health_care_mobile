@@ -5,7 +5,15 @@
 // confirms the visit happened and records the fee as collected (pay after each visit). Summary: time spent,
 // tasks done, what was recorded, payment; then "Up next" with Navigate and "Back to today".
 import React, { useCallback, useState } from 'react'
-import { ActivityIndicator, BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import {
+	ActivityIndicator,
+	BackHandler,
+	Pressable,
+	StyleSheet,
+	Text,
+	View,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../../../../components/common/layout/AppScroll'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
 import { AppButton, AppFooterBar, AppInfoBanner, AppScreenHeader, AppSection } from '../../../../components/common'

@@ -5,7 +5,13 @@
 // doctor's record carries is drawn: a missing organisation / description / date leaves its line out.
 
 import React from 'react'
-import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
+import {
+	StyleSheet,
+	Text,
+	useWindowDimensions,
+	View,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../../../components/common/layout/AppScroll'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { APP_COLORS, TONES, toneForString } from '../../../config/theme'
 import type { DoctorAchievementItem } from '../../../types/doctor-detail'

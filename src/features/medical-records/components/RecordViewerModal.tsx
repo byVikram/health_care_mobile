@@ -6,7 +6,16 @@
 // the link is fetched. (A PDF is handed to the phone's own viewer instead, by the screen.)
 
 import React, { useEffect, useState } from 'react'
-import { Image, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native'
+import {
+	Image,
+	Modal,
+	StyleSheet,
+	Text,
+	TouchableOpacity,
+	View,
+	useWindowDimensions,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../../../components/common/layout/AppScroll'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Toast from 'react-native-toast-message'
 import { AppPathIcon } from '../../../components/common'

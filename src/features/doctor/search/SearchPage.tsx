@@ -11,6 +11,7 @@ import {
 	useWindowDimensions,
 	View,
 } from 'react-native'
+import { AppAnimatedScrollView } from '../../../components/common/layout/AppScroll'
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
@@ -596,7 +597,7 @@ export default function SearchPage() {
 			</Animated.View>
 
 			<View style={styles.swipeArea}>
-				<Animated.ScrollView
+				<AppAnimatedScrollView
 					showsVerticalScrollIndicator={false}
 					contentContainerStyle={styles.scrollContent}
 					keyboardShouldPersistTaps="handled"
@@ -619,7 +620,7 @@ export default function SearchPage() {
 
 					{/* SPECIALITIES / SYMPTOMS: swipe sideways between the two pages */}
 					{!searching && (
-						<Animated.ScrollView
+						<AppAnimatedScrollView
 							ref={pagerRef}
 							horizontal
 							pagingEnabled
@@ -673,7 +674,7 @@ export default function SearchPage() {
 									{renderSymptomTiles(symptoms, !symptomsReady)}
 								</View>
 							</View>
-						</Animated.ScrollView>
+						</AppAnimatedScrollView>
 					)}
 
 					{/* DOCTORS FOUND BY THE SEARCH */}
@@ -798,7 +799,7 @@ export default function SearchPage() {
 								</TouchableOpacity>
 							</View>
 						)}
-				</Animated.ScrollView>
+				</AppAnimatedScrollView>
 			</View>
 		</View>
 	)

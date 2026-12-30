@@ -7,10 +7,10 @@ import {
   SafeAreaView,
   StatusBar,
   useWindowDimensions,
-  ScrollView,
   ActivityIndicator,
   Alert,
 } from "react-native";
+import { AppScrollView as ScrollView } from "../../components/common/layout/AppScroll";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 
 import ProfileIcon from "../../assets/Register/profile.svg";

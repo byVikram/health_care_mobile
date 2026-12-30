@@ -1,7 +1,15 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 // features/auth/components/OtpForm.tsx
 import React, { useEffect, useRef, useState } from 'react'
-import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import {
+	Keyboard,
+	Platform,
+	Pressable,
+	StyleSheet,
+	Text,
+	View,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../../../components/common/layout/AppScroll'
 import * as Device from 'expo-device'
 import { verifyOtp, sendOtp } from '../authService'
 import { markNotificationPromptShownOnBackend } from '../../../services/notificationPermissionService'

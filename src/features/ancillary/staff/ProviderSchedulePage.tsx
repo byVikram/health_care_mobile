@@ -7,7 +7,15 @@
 // or the rest back) and "Earlier today". "Past" is the history with filters. A provider keeps no weekly hours: the only availability
 // is the online switch on Today. Visits come from GET /provider/me/orders, the open request from GET /provider/requests/available.
 import React, { useCallback, useMemo, useState } from 'react'
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import {
+	ActivityIndicator,
+	RefreshControl,
+	StyleSheet,
+	Text,
+	TouchableOpacity,
+	View,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../../../components/common/layout/AppScroll'
 import { useIsFocused, useNavigation, type NavigationProp } from '@react-navigation/native'
 import {
 	AppInfoBanner,

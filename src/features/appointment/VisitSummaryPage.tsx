@@ -11,7 +11,14 @@
 // entry point into the Laboratory search flow rather than a named test.
 
 import React, { useCallback, useEffect, useState } from 'react'
-import { View, ScrollView, StyleSheet, ActivityIndicator, TextInput, Share } from 'react-native'
+import {
+	View,
+	StyleSheet,
+	ActivityIndicator,
+	TextInput,
+	Share,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../../components/common/layout/AppScroll'
 import { Text } from 'react-native-paper'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import Toast from 'react-native-toast-message'

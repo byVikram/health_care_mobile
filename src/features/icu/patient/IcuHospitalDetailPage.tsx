@@ -1,7 +1,15 @@
 // One hospital for a patient: free beds by type, address and directions, and the call to the ICU helpdesk.
 
 import React, { useCallback, useState } from 'react'
-import { Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, View } from 'react-native'
+import {
+	Pressable,
+	RefreshControl,
+	Share,
+	StyleSheet,
+	Text,
+	View,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../../../components/common/layout/AppScroll'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
 import {

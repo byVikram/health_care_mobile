@@ -17,6 +17,7 @@ import {
 	useWindowDimensions,
 	View,
 } from 'react-native'
+import { AppAnimatedScrollView } from '../../../components/common/layout/AppScroll'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { useNavigation } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
@@ -242,7 +243,7 @@ function HomeHealthReadsSection({ refreshToken }: Props) {
 					variant="underline"
 				/>
 			</View>
-			<Animated.ScrollView
+			<AppAnimatedScrollView
 				ref={pagerRef}
 				horizontal
 				pagingEnabled
@@ -262,7 +263,7 @@ function HomeHealthReadsSection({ refreshToken }: Props) {
 						{renderPanel(t.key)}
 					</View>
 				))}
-			</Animated.ScrollView>
+			</AppAnimatedScrollView>
 		</AppSection>
 	)
 }

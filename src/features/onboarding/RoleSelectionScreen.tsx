@@ -1,5 +1,12 @@
 import React, { useEffect, useRef, useState, type ComponentRef } from 'react'
-import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import {
+	Animated,
+	Pressable,
+	StyleSheet,
+	Text,
+	View,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../../components/common/layout/AppScroll'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { getRoles } from '../auth/authService'
 import type { AuthScreenProps } from '../../navigation/types'

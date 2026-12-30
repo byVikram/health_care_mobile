@@ -13,10 +13,10 @@ import {
 	Keyboard,
 	Platform,
 	ScrollViewInstance,
-	ScrollView,
 	StyleSheet,
 	View,
 } from 'react-native'
+import { AppScrollView as ScrollView } from '../../components/common/layout/AppScroll'
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { APP_COLORS } from '../../config/theme'

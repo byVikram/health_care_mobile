@@ -15,9 +15,15 @@
 // Reached via ROUTES.STACK.ANCILLARY_SERVICES (AncillaryServicesPage) and the Ancillary tab (NursingCarePage,
 // no params -> nursing-care).
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ScrollView, ScrollViewInstance, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
-
-import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated'
+import {
+	ScrollViewInstance,
+	StyleSheet,
+	Text,
+	TouchableOpacity,
+	View,
+} from 'react-native'
+import { AppScrollView as ScrollView, AppAnimatedScrollView } from '../../../components/common/layout/AppScroll'
+import { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated'
 import { useNavigation, useRoute, type NavigationProp, type RouteProp } from '@react-navigation/native'
 import {
 	AppCarousel,
@@ -466,7 +472,7 @@ function HomeCareCatalog({ serviceKey, serviceLabel }: { serviceKey: string; ser
 				/>
 			</View>
 
-			<Animated.ScrollView
+			<AppAnimatedScrollView
 				ref={scrollRef as any}
 				style={styles.scroll}
 				onLayout={(e) => setViewportH(e.nativeEvent.layout.height)}
@@ -594,7 +600,7 @@ function HomeCareCatalog({ serviceKey, serviceLabel }: { serviceKey: string; ser
 						/>
 					</View>
 				)}
-			</Animated.ScrollView>
+			</AppAnimatedScrollView>
 
 			{cart.length > 0 && (
 				<AppCartFooter

@@ -5,7 +5,14 @@
 // provider returns from Settings); "Go online" unlocks once location and notifications are granted and then
 // hands control back to the switch, which carries on going online. Leaving the screen any other way cancels.
 import React, { useCallback, useEffect, useState } from 'react'
-import { AppState, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import {
+	AppState,
+	StyleSheet,
+	Text,
+	TouchableOpacity,
+	View,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../../../../components/common/layout/AppScroll'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { useNavigation } from '@react-navigation/native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'

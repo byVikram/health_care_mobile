@@ -4,7 +4,13 @@
 // first by filter, with a way into the visit screens. Read-only: nobody asks a provider to accept an order here (an offer is taken
 // from Today, the first provider to accept gets it). Refreshes on focus and on filter change.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native'
+import {
+	ActivityIndicator,
+	StyleSheet,
+	Text,
+	View,
+} from 'react-native'
+import { AppScrollView as ScrollView } from '../../../../components/common/layout/AppScroll'
 import { useIsFocused, useNavigation, type NavigationProp } from '@react-navigation/native'
 import { AppChip, AppInfoBanner, AppTextLink } from '../../../../components/common'
 import { APP_COLORS } from '../../../../config/theme'
